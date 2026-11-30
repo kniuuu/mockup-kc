@@ -193,7 +193,7 @@
   function actBtn(kb) {
     return '<button class="icon-btn ek-act-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="ek-row-menu" aria-labelledby="ek-act-lbl kbn-' + kb.id + '">' + ICO_DOTS + '</button>';
   }
-  function detailHref(kb) { return 'ek-knowledge-detail.html?kb=' + encodeURIComponent(kb.id); }
+  function detailHref(kb) { return 'kb-workspace.html?kb=' + encodeURIComponent(kb.id); }
   function itemAttrs(el, kb) {
     el.setAttribute('data-kb', kb.id); el.setAttribute('data-name', kb.name);
     el.setAttribute('data-owner', kb.owners.join(' ')); el.setAttribute('data-steward', kb.stewards.join(' '));

@@ -1,0 +1,190 @@
+/* KB workspace (kb-workspace.html?kb=<id>&tab=<tab>): KB header + 6 tabs (P1 spec §III.2).
+   Built so far: Sources (document list). Other tabs show a "coming next" placeholder. */
+(function () {
+  var KBAPI = window.ECP_KB;
+  var qs = new URLSearchParams(location.search);
+  var kb = (KBAPI && KBAPI.get(qs.get('kb') || 'credit-corp')) || KBAPI.get('credit-corp');
+  var TABS = [
+    ['overview', 'Overview'], ['sources', 'Sources'], ['ontology', 'Ontology'],
+    ['construction', 'Construction'], ['quality', 'Quality'], ['explorer', 'Explorer']
+  ];
+  var TAB_NOTE = {
+    overview: 'Tổng quan tình trạng và quy mô tri thức của Knowledge Base.',
+    ontology: 'Ontology riêng của Knowledge Base: entity types, relationship types (thay cho menu Ontology Studio chung).',
+    construction: 'Các job xử lý của riêng Knowledge Base này (thay cho menu Transformation Job chung).',
+    quality: 'Kiểm tra và hiệu chỉnh chất lượng knowledge.',
+    explorer: 'Tìm kiếm và khám phá Knowledge Graph của Knowledge Base.'
+  };
+  var tab = qs.get('tab') || 'sources';
+
+  /* processing status of one document in P1 (single live graph: no publish step) */
+  var ST = {
+    done:   { label: 'Hoàn tất',     chip: 'chip-success' },
+    running:{ label: 'Đang xử lý',   chip: 'chip-info' },
+    queued: { label: 'Chờ xử lý',    chip: 'chip-neutral' },
+    failed: { label: 'Lỗi',          chip: 'chip-error' }
+  };
+  var KIND = { pdf: 'PDF', word: 'DOC', ppt: 'PPT', img: 'IMG', xls: 'XLS' };
+  var SRC = { up: 'Tải lên', sp: 'SharePoint/TinDung', s3: 's3://ecp-landing/tin-dung/khdn/' };
+  var DOCS = [
+    { id: 'd1', name: 'Quy định cấp tín dụng đối với KHDN', kind: 'pdf', src: 'sp', st: 'done', ent: 142, rel: 318, at: '2026-11-30T05:10' },
+    { id: 'd2', name: 'Hướng dẫn thẩm định hồ sơ vay vốn lưu động', kind: 'word', src: 'sp', st: 'done', ent: 96, rel: 201, at: '2026-11-29T16:20' },
+    { id: 'd3', name: 'Quy trình phê duyệt tín dụng cấp Hội đồng', kind: 'pdf', src: 's3', st: 'running', pct: 62, ent: 0, rel: 0, at: '2026-11-30T07:02' },
+    { id: 'd4', name: 'Đào tạo: Sản phẩm tín dụng SME 2024', kind: 'ppt', src: 'up', st: 'done', ent: 58, rel: 77, at: '2026-11-27T09:00' },
+    { id: 'd5', name: 'Biên bản họp HĐTD 09/2024 (scan)', kind: 'img', src: 'up', st: 'failed', err: 'OCR không đọc được trang 3–5', ent: 0, rel: 0, at: '2026-11-27T08:40' },
+    { id: 'd6', name: 'Mẫu tờ trình đề xuất hạn mức', kind: 'word', src: 'sp', st: 'done', ent: 31, rel: 44, at: '2026-11-23T10:15' },
+    { id: 'd7', name: 'Thông tư 39/2016/TT-NHNN', kind: 'pdf', src: 's3', st: 'done', ent: 210, rel: 486, at: '2026-11-22T14:00' },
+    { id: 'd8', name: 'Phụ lục 02: DN mới thành lập', kind: 'pdf', src: 'up', st: 'queued', ent: 0, rel: 0, at: '2026-11-30T07:30' },
+    { id: 'd9', name: 'Bảng xếp hạng tín dụng nội bộ', kind: 'xls', src: 'sp', st: 'done', ent: 64, rel: 120, at: '2026-11-16T11:45' },
+    { id: 'd10', name: 'Định giá tài sản bảo đảm', kind: 'ppt', src: 'up', st: 'done', ent: 73, rel: 109, at: '2026-11-09T09:30' },
+    { id: 'd11', name: 'Chính sách khách hàng doanh nghiệp lớn', kind: 'pdf', src: 's3', st: 'done', ent: 118, rel: 260, at: '2026-11-08T15:00' },
+    { id: 'd12', name: 'Quy định về tài sản bảo đảm', kind: 'pdf', src: 's3', st: 'done', ent: 87, rel: 190, at: '2026-11-05T08:20' },
+    { id: 'd13', name: 'Hướng dẫn phân loại nợ', kind: 'word', src: 'sp', st: 'failed', err: 'Trích xuất quá thời gian (timeout)', ent: 0, rel: 0, at: '2026-11-04T13:10' },
+    { id: 'd14', name: 'Quy trình giải ngân KHDN', kind: 'pdf', src: 'sp', st: 'done', ent: 66, rel: 131, at: '2026-11-02T10:00' }
+  ];
+  var PAGE = 10, st = { q: '', kind: '', status: '', page: 1 }, sel = {};
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var lang = function () { return document.documentElement.lang || 'vi'; };
+  var num = function (n) { return new Intl.NumberFormat(lang()).format(n); };
+  var date = function (iso) { return new Intl.DateTimeFormat(lang(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)); };
+  var norm = function (s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase(); };
+  function toast(m) { if (KBAPI && KBAPI.toast) KBAPI.toast(m); else alert(m); }
+
+  function header() {
+    var totals = DOCS.reduce(function (a, d) { a.e += d.ent; a.r += d.rel; return a; }, { e: 0, r: 0 });
+    $('[data-ws-name]').textContent = kb.name;
+    $('[data-ws-desc]').textContent = kb.desc;
+    $('[data-ws-crumb]').textContent = kb.name;
+    $('[data-ws-crumb]').href = 'kb-workspace.html?kb=' + kb.id;
+    document.title = kb.name + ' · MSB Context Platform';
+    $('[data-ws-stats]').innerHTML =
+      '<span><b>' + num(DOCS.length) + '</b> tài liệu</span><span><b>' + num(totals.e) + '</b> entities</span><span><b>' + num(totals.r) + '</b> relationships</span>';
+    $('[data-ws-tabs]').innerHTML = TABS.map(function (t) {
+      var on = t[0] === tab;
+      return '<a role="tab" href="kb-workspace.html?kb=' + kb.id + '&amp;tab=' + t[0] + '" aria-selected="' + on + '"' + (on ? ' aria-current="page"' : '') + '>' + t[1] +
+        (t[0] === 'sources' ? '<span class="ws-count">' + DOCS.length + '</span>' : '') + '</a>';
+    }).join('');
+    $('[data-ws-edit]').href = 'kb-create.html?edit=' + encodeURIComponent(kb.id) + '&from=detail';
+  }
+
+  function filtered() {
+    var q = norm(st.q.trim());
+    return DOCS.filter(function (d) {
+      return (!q || norm(d.name).indexOf(q) !== -1) && (!st.kind || d.kind === st.kind) && (!st.status || d.st === st.status);
+    });
+  }
+  function stCell(d) {
+    var s = ST[d.st], h = '<span class="chip ' + s.chip + '">' + s.label + (d.st === 'running' ? ' · ' + d.pct + '%' : '') + '</span>';
+    if (d.st === 'failed') h += '<div class="ws-err" title="' + esc(d.err) + '">' + esc(d.err) + '</div>';
+    return h;
+  }
+  function row(d) {
+    var dash = '<span class="muted">—</span>', ok = d.st === 'done';
+    return '<tr data-doc="' + d.id + '"' + (sel[d.id] ? ' class="selected"' : '') + '>' +
+      '<td class="ws-ck"><input type="checkbox" data-ck="' + d.id + '"' + (sel[d.id] ? ' checked' : '') + ' aria-label="Chọn ' + esc(d.name) + '"></td>' +
+      '<td class="c-type"><span class="file-ico sm ft-' + d.kind + '">' + KIND[d.kind] + '</span></td>' +
+      '<td><a class="link bold ws-doc-link" href="document-workspace.html?kb=' + kb.id + '&amp;doc=' + d.id + '">' + esc(d.name) + '</a><div class="ws-src">' + esc(SRC[d.src]) + '</div></td>' +
+      '<td>' + stCell(d) + '</td>' +
+      '<td class="right tnum">' + (ok ? num(d.ent) : dash) + '</td>' +
+      '<td class="right tnum">' + (ok ? num(d.rel) : dash) + '</td>' +
+      '<td class="nowrap tnum muted">' + date(d.at) + '</td>' +
+      '<td class="ws-act"><button class="btn btn-ghost btn-sm ws-kebab" type="button" aria-haspopup="menu" data-menu-for="' + d.id + '" aria-label="Hành động cho ' + esc(d.name) + '">⋯</button></td></tr>';
+  }
+  function summary() {
+    var c = { done: 0, running: 0, queued: 0, failed: 0 };
+    DOCS.forEach(function (d) { c[d.st]++; });
+    $('[data-ws-summary]').innerHTML = ['done', 'running', 'queued', 'failed'].map(function (k) {
+      return '<button type="button" class="ws-sum' + (st.status === k ? ' on' : '') + '" data-sum="' + k + '" aria-pressed="' + (st.status === k) + '"><span class="chip ' + ST[k].chip + '">' + ST[k].label + '</span><b class="tnum">' + c[k] + '</b></button>';
+    }).join('');
+  }
+  function render() {
+    var rows = filtered(), pages = Math.max(1, Math.ceil(rows.length / PAGE));
+    if (st.page > pages) st.page = pages;
+    var start = (st.page - 1) * PAGE, view = rows.slice(start, start + PAGE);
+    summary();
+    $('#f-status').value = st.status;
+    $('[data-doc-rows]').innerHTML = view.map(row).join('');
+    $('[data-doc-list]').hidden = !rows.length;
+    $('[data-doc-noresult]').hidden = !!rows.length;
+    $('[data-doc-range]').textContent = rows.length ? 'Hiển thị ' + (start + 1) + '–' + (start + view.length) + ' / ' + rows.length + ' tài liệu' : '';
+    var p = ''; for (var i = 1; i <= pages; i++) p += '<button type="button" data-page="' + i + '"' + (i === st.page ? ' aria-current="page"' : '') + '>' + i + '</button>';
+    $('[data-doc-pager]').innerHTML = pages > 1 ? p : '';
+    $('[data-clear]').hidden = !(st.q || st.kind || st.status);
+    var n = Object.keys(sel).length;
+    $('[data-bulk]').hidden = !n;
+    $('[data-bulk-n]').textContent = 'Đã chọn ' + n + ' tài liệu';
+    var all = $('[data-ck-all]'); all.checked = view.length && view.every(function (d) { return sel[d.id]; });
+  }
+
+  var menuDoc = null;
+  function closeMenu() { $('[data-doc-menu]').hidden = true; menuDoc = null; }
+  function openMenu(btn) {
+    var m = $('[data-doc-menu]'), r = btn.getBoundingClientRect();
+    menuDoc = DOCS.filter(function (d) { return d.id === btn.getAttribute('data-menu-for'); })[0];
+    m.querySelector('[data-m-open]').href = 'document-workspace.html?kb=' + kb.id + '&doc=' + menuDoc.id;
+    m.querySelector('[data-m-reprocess]').disabled = menuDoc.st === 'running' || menuDoc.st === 'queued';
+    m.hidden = false;
+    m.style.top = (r.bottom + window.scrollY + 4) + 'px';
+    m.style.left = (r.right + window.scrollX - m.offsetWidth) + 'px';
+  }
+  function reprocess(ids) {
+    DOCS.forEach(function (d) { if (ids.indexOf(d.id) !== -1 && d.st !== 'running') { d.st = 'queued'; d.ent = d.rel = 0; d.at = '2026-11-30T08:05'; } });
+    sel = {}; render();
+    toast('Đã đưa ' + ids.length + ' tài liệu vào hàng chờ xử lý lại. Theo dõi ở tab Construction.');
+  }
+  function removeDocs(ids) {
+    var msg = ids.length === 1 ? 'Xóa tài liệu này? Knowledge trích xuất chỉ từ tài liệu này sẽ bị gỡ khỏi Knowledge Graph.'
+      : 'Xóa ' + ids.length + ' tài liệu? Knowledge trích xuất chỉ từ các tài liệu này sẽ bị gỡ khỏi Knowledge Graph.';
+    var go = function () { DOCS = DOCS.filter(function (d) { return ids.indexOf(d.id) === -1; }); sel = {}; header(); render(); toast('Đã xóa ' + ids.length + ' tài liệu.'); };
+    if (KBAPI && KBAPI.confirm) KBAPI.confirm({ title: 'Xóa tài liệu', body: msg, ok: 'Xóa', danger: true, onOk: go }); else if (confirm(msg)) go();
+  }
+
+  function initSources() {
+    $('[data-pane="sources"]').hidden = false;
+    $('#q-doc').addEventListener('input', function (e) { st.q = e.target.value; st.page = 1; render(); });
+    $('#f-kind').addEventListener('change', function (e) { st.kind = e.target.value; st.page = 1; render(); });
+    $('#f-status').addEventListener('change', function (e) { st.status = e.target.value; st.page = 1; render(); });
+    $('[data-ws-summary]').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-sum]'); if (!b) return;
+      var k = b.getAttribute('data-sum'); st.status = st.status === k ? '' : k; st.page = 1; render();
+    });
+    $$('[data-clear]').forEach(function (b) { b.addEventListener('click', function () {
+      st.q = st.kind = st.status = ''; st.page = 1; $('#q-doc').value = ''; $('#f-kind').value = ''; render();
+    }); });
+    $('[data-doc-pager]').addEventListener('click', function (e) { var b = e.target.closest('[data-page]'); if (b) { st.page = +b.getAttribute('data-page'); render(); } });
+    $('[data-doc-rows]').addEventListener('click', function (e) {
+      var k = e.target.closest('.ws-kebab');
+      if (k) { e.stopPropagation(); if (menuDoc && menuDoc.id === k.getAttribute('data-menu-for')) closeMenu(); else openMenu(k); return; }
+    });
+    $('[data-doc-rows]').addEventListener('change', function (e) {
+      var c = e.target.closest('[data-ck]'); if (!c) return;
+      if (c.checked) sel[c.getAttribute('data-ck')] = 1; else delete sel[c.getAttribute('data-ck')];
+      render();
+    });
+    $('[data-ck-all]').addEventListener('change', function (e) {
+      $$('[data-ck]').forEach(function (c) { if (e.target.checked) sel[c.getAttribute('data-ck')] = 1; else delete sel[c.getAttribute('data-ck')]; });
+      render();
+    });
+    document.addEventListener('click', function (e) { if (!e.target.closest('[data-doc-menu]')) closeMenu(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMenu(); });
+    $('[data-m-reprocess]').addEventListener('click', function () { var d = menuDoc; closeMenu(); reprocess([d.id]); });
+    $('[data-m-del]').addEventListener('click', function () { var d = menuDoc; closeMenu(); removeDocs([d.id]); });
+    $('[data-bulk-reprocess]').addEventListener('click', function () { reprocess(Object.keys(sel)); });
+    $('[data-bulk-del]').addEventListener('click', function () { removeDocs(Object.keys(sel)); });
+    $('[data-bulk-clear]').addEventListener('click', function () { sel = {}; render(); });
+    $$('[data-upload]').forEach(function (b) { b.addEventListener('click', function (e) { e.preventDefault(); toast('Màn Upload tài liệu sẽ dựng ở bước sau.'); }); });
+    render();
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    header();
+    if (tab === 'sources') initSources();
+    else {
+      var p = $('[data-pane="todo"]'); p.hidden = false;
+      $('[data-todo-title]').textContent = TABS.filter(function (t) { return t[0] === tab; })[0][1];
+      $('[data-todo-body]').textContent = TAB_NOTE[tab] + ' Màn này sẽ dựng ở các bước sau.';
+    }
+  });
+})();
