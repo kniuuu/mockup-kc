@@ -1,7 +1,9 @@
 /* Document Detail · tab Metadata.
    One flat list of the document's metadata (no groups). Each field is edited in place (Sửa → Lưu / Hủy) and saved straight
    into the document draft (vX.Y+1), so there is no separate unsaved state here. Fields without a value are not listed;
-   "+ Thêm metadata" picks one from the Metadata Management catalog (standard fields + the KB's Custom Metadata Schema). */
+   "+ Thêm metadata" picks one from the Metadata Management catalog (standard fields + the KB's Custom Metadata Schema).
+   KB metadata (ECP_KB kb.meta, set in Tạo / Chỉnh sửa Knowledge Base) is inherited: a KB field the document has no value for is listed
+   with "Kế thừa từ KB" and follows the KB when it changes; a document value for the same field (same label) wins over the KB value. */
 (function () {
   var KD = window.KD, S = KD.S, DATA = KD.DATA, $ = KD.$, $$ = KD.$$, esc = KD.esc, same = KD.same;
   var MD = { edit: null };
@@ -55,15 +57,29 @@
       '<div class="kd-mval">' + (ed ? input(f, v, id) + '<p class="field-err" data-md-err hidden></p>' : fmt(f, v) + (mod ? ' <span class="kd-modtag-s" title="Giá trị đang dùng: ' + esc(KD.metaVal(get(f, S.P.meta)) || '—') + '">Draft</span>' : '')) + '</div>' +
       '<div class="kd-macts">' + acts + '</div></div>';
   }
+  function kbMeta() { var kb = window.ECP_KB && ECP_KB.get(DATA.doc.kb); return (kb && kb.meta) || []; }
+  function low(x) { return String(x).trim().toLowerCase(); }
+  function inhRow(r) {
+    return '<div class="kd-mrow is-inh" data-md-inh="' + esc(r[0]) + '"><div class="kd-mlbl">' + esc(r[0]) + ' <span class="kd-mtag kd-inh" title="Giá trị lấy từ metadata của Knowledge Base">Kế thừa từ KB</span></div>' +
+      '<div class="kd-mval">' + esc(r[1]) + '</div><div class="kd-macts"><a class="btn btn-ghost btn-sm" href="kb-workspace.html?kb=' + encodeURIComponent(DATA.doc.kb) + '&amp;tab=overview" title="Metadata kế thừa được sửa ở Knowledge Base">Sửa ở KB</a></div></div>';
+  }
   function render() {
     var pane = $('[data-kd-pane="metadata"]'), list = fields().filter(present);
     list = list.filter(function (f) { return !f.ro; }).concat(list.filter(function (f) { return f.ro; }));   /* system-managed fields last */
+    var own = list.map(function (f) { return low(f.l); }), kbm = kbMeta();
+    var inh = kbm.filter(function (r) { return own.indexOf(low(r[0])) === -1; });
+    var KBV = {}; kbm.forEach(function (r) { KBV[low(r[0])] = r[1]; });
     var gone = fields().filter(function (f) { return !f.calc && !present(f) && !empty(get(f, S.P.meta)); });
-    pane.innerHTML = '<section class="card kd-mdcard"><div class="kd-mdhead"><b>Metadata văn bản</b><span class="muted text-sm">' + list.length + ' trường</span><span class="grow"></span><button class="btn btn-secondary btn-sm" type="button" data-md-add>+ Thêm metadata</button></div>' +
-      '<div class="kd-mlist">' + list.map(row).join('') + '</div>' +
+    pane.innerHTML = '<section class="card kd-mdcard"><div class="kd-mdhead"><b>Metadata văn bản</b><span class="muted text-sm">' + (list.length + inh.length) + ' trường' + (inh.length ? ' · ' + inh.length + ' kế thừa từ KB' : '') + '</span><span class="grow"></span><button class="btn btn-secondary btn-sm" type="button" data-md-add>+ Thêm metadata</button></div>' +
+      '<div class="kd-mlist">' + list.filter(function (f) { return !f.ro; }).map(function (f) { return ovr(row(f), f, KBV); }).join('') + inh.map(inhRow).join('') + list.filter(function (f) { return f.ro; }).map(row).join('') + '</div>' +
       (gone.length ? '<p class="muted text-sm kd-mdhid">Sẽ gỡ khi publish: ' + gone.map(function (f) { return esc(f.l); }).join(', ') + '</p>' : '') + '</section>';
     bind(pane);
     var i = $('[data-mf]', pane); if (i) i.focus();
+  }
+  /* the document's own value for a field the KB also sets: the document value is used, the KB value is shown on hover */
+  function ovr(html, f, KBV) {
+    var kv = KBV[low(f.l)]; if (kv === undefined) return html;
+    return html.replace('</div><div class="kd-mval">', ' <span class="kd-mtag kd-own" title="Giá trị KB: ' + esc(kv) + '. Giá trị riêng của tài liệu được ưu tiên.">Riêng tài liệu</span></div><div class="kd-mval">');
   }
   function byKey(k) { return fields().filter(function (f) { return f.k === k; })[0]; }
   function bind(pane) {

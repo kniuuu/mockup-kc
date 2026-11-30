@@ -54,6 +54,7 @@
     { id: 'unsecured-digital', name: 'Tín dụng không TSBĐ kênh số', desc: 'Quy định Gói giải pháp tín dụng không tài sản bảo đảm trên kênh số cho KHCN và các quyết định sửa đổi, bổ sung.',
       srcs: ['s3://ecp-landing/kcds/tin-chap/'], ver: 'v1.1', owners: ['nl'], stewards: ['th'],
       tags: [['LOAN_TYPE', 'Vay tiêu dùng tín chấp'], ['CUST_SEG', 'KH Cá nhân'], ['DOC_TYPE', 'Quy định']],
+      meta: [['Phòng ban', 'Khối Khách hàng cá nhân'], ['Nghiệp vụ', 'Cấp tín dụng'], ['Sản phẩm', 'Vay tiêu dùng tín chấp']],
       counts: { suggest: 1 }, updated: '2026-10-15T13:50', approval: ['changes', 'agent'], stewardAgent: false, delegations: [] },
     { id: 'card', name: 'Sản phẩm thẻ tín dụng', desc: 'Thông tin sản phẩm, biểu phí, ưu đãi và quy trình phát hành thẻ tín dụng cá nhân.',
       srcs: ['s3://ecp-landing/the/tin-dung/'], ver: 'v3.0', owners: ['pm'], stewards: ['la'],
@@ -62,6 +63,7 @@
     { id: 'credit-corp', name: 'Quy trình tín dụng doanh nghiệp', desc: 'Bộ quy trình, quy định và hướng dẫn thẩm định cấp tín dụng cho khách hàng doanh nghiệp lớn và SME.',
       srcs: ['s3://ecp-landing/tin-dung/khdn/', 's3://ecp-landing/tuan-thu/chung/'], ver: 'v2.3', owners: ['nl'], stewards: ['th', 'tt', 'nh'],
       tags: [['BIZ_BLOCK', 'Khối Khách hàng doanh nghiệp'], ['PROCESS', 'Thẩm định tín dụng'], ['RISK', 'Rủi ro tín dụng']],
+      meta: [['Phòng ban', 'Khối Tín dụng'], ['Lĩnh vực', 'Tín dụng doanh nghiệp']],
       counts: { suggest: 1, pending: 3 }, updated: '2026-10-15T12:30', approval: ['changes', 'agent'], stewardAgent: true, pii: ['national_id', 'account_no', 'phone'],
       delegations: [
         { id: 'dl-1', steward: 'th', perms: ['changes'], active: true, by: 'nl', at: '2026-10-02T09:10' },
@@ -97,6 +99,51 @@
   function load() { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } }
   try { if (new URLSearchParams(location.search).get('mock') === 'reset') localStorage.removeItem(KEY); } catch (e) {}
   var STATE = load();
+  /* KBs created in this browser (Tạo Knowledge Base modal): kept in STATE.__new and listed after the sample KBs */
+  (STATE.__new || []).forEach(function (kb) { KBS.push(kb); });
+
+  // ---------- people that CI ACL grants access to Knowledge Center (mock; the Steward picker lists only these) ----------
+  var KC_ACL = ['nl', 'vd', 'dh', 'pm', 'hv', 'bt', 'th', 'pl', 'la', 'nh', 'tt'];
+  // Knowledge Domain of a KB: only Enterprise Knowledge Graph is available in P1
+  var DOMAINS = [{ id: 'ekg', name: 'Enterprise Knowledge Graph' }, { id: 'eag', name: 'Enterprise Architecture Graph', soon: true }];
+
+  function persist() { try { localStorage.setItem(KEY, JSON.stringify(STATE)); return true; } catch (e) { return false; } }
+  function nowIso() { var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + 'T' + z(d.getHours()) + ':' + z(d.getMinutes()); }
+  // change history of a KB (Overview › Lịch sử thay đổi), newest first. Written only after a successful save.
+  // entry: { k: 'kb'|'meta'|'people', t: title, d: summary, at, by, diff: [[label, before, after]] }
+  function logOf(id) { return ((STATE.__log || {})[id] || []).slice(); }
+  function addLog(id, e) {
+    STATE.__log = STATE.__log || {};
+    e.at = e.at || nowIso(); e.by = e.by || me();
+    (STATE.__log[id] = STATE.__log[id] || []).unshift(e);
+    persist();
+  }
+  function slug(name) {
+    var b = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'kb';
+    var id = b, n = 2; while (base(id)) id = b + '-' + n++;
+    return id;
+  }
+  function metaText(m) { return m.length ? m.map(function (r) { return r[0] + ' = ' + r[1]; }).join('; ') : '—'; }
+  function names(ids) { return ids.length ? ids.map(function (i) { return (PEOPLE[i] || [i])[0]; }).join(', ') : '—'; }
+  /* Create KB in one step (POST /knowledge-bases mock): name, domain, desc, tags, stewards, meta. The Owner is the signed-in user
+     (the server takes it from the session, never from the form). An empty KB starts no processing job.
+     Returns { kb } or { err } (duplicate name; ?mock=createfail simulates a server error). */
+  function create(o) {
+    var name = (o.name || '').trim();
+    if (!name) return { err: 'Nhập tên Knowledge Base.', field: 'name' };
+    if (new URLSearchParams(location.search).get('mock') === 'createfail') return { err: 'Không lưu được Knowledge Base (lỗi máy chủ, mã 503). Dữ liệu bạn nhập vẫn được giữ, hãy thử lại.' };
+    if (all().some(function (k) { return k.name.trim().toLowerCase() === name.toLowerCase(); })) return { err: 'Đã có Knowledge Base tên "' + name + '". Hãy đặt tên khác.', field: 'name' };
+    var owner = me() || 'nl', at = nowIso();
+    var kb = { id: slug(name), name: name, desc: (o.desc || '').trim(), domain: o.domain || 'ekg', srcs: [], ver: 'v0.1', owners: [owner],
+      stewards: (o.stewards || []).filter(function (i) { return i !== owner; }), tags: o.tags || [], meta: o.meta || [],
+      counts: {}, updated: at, approval: ['changes', 'agent'], stewardAgent: false, delegations: [], created: { by: owner, at: at } };
+    STATE.__new = (STATE.__new || []).concat([kb]);
+    if (!persist()) { STATE.__new.pop(); return { err: 'Không lưu được Knowledge Base (bộ nhớ trình duyệt đầy). Hãy thử lại.' }; }
+    KBS.push(JSON.parse(JSON.stringify(kb)));
+    addLog(kb.id, { k: 'kb', t: 'Tạo Knowledge Base', d: 'Mã KB: ' + kb.id + ' · Knowledge Domain: ' + DOMAINS[0].name, at: at, by: owner,
+      diff: [['Owner', '', names(kb.owners)], ['Steward', '', names(kb.stewards)], ['Metadata', '', metaText(kb.meta)]] });
+    return { kb: get(kb.id) };
+  }
   function base(id) { for (var i = 0; i < KBS.length; i++) if (KBS[i].id === id) return KBS[i]; return null; }
   function get(id) {
     var b = base(id); if (!b) return null;
@@ -107,6 +154,8 @@
     if (kb.active === undefined) kb.active = true;
     if (kb.pii === undefined) kb.pii = [];
     if (!kb.pkgs) kb.pkgs = ['gwiki', 'sop', 'pwiki', 'concept'];
+    if (!kb.meta) kb.meta = [];
+    if (!kb.domain) kb.domain = 'ekg';
     return kb;
   }
   // keeps the rules that must survive any edit: delegations only for current Stewards and only for delegable permissions
@@ -122,9 +171,9 @@
     for (var k in patch) kb[k] = patch[k];
     clean(kb);
     var o = STATE[id] || {};
-    ['name', 'desc', 'srcs', 'tags', 'owners', 'stewards', 'approval', 'stewardAgent', 'active', 'delegations', 'counts', 'pii', 'pkgs'].forEach(function (f) { o[f] = kb[f]; });
+    ['name', 'desc', 'srcs', 'tags', 'owners', 'stewards', 'approval', 'stewardAgent', 'active', 'delegations', 'counts', 'pii', 'pkgs', 'meta'].forEach(function (f) { o[f] = kb[f]; });
     STATE[id] = o;
-    try { localStorage.setItem(KEY, JSON.stringify(STATE)); } catch (e) { return null; }
+    if (!persist()) return null;
     return kb;
   }
   function all() { return KBS.map(function (b) { return get(b.id); }); }
@@ -351,6 +400,7 @@
     statusTags: statusTags, tagsHtml: tagsHtml, people: people, fillCard: fillCard, gridRows: gridRows, fillRow: fillRow, renderOverview: renderOverview,
     detailHref: detailHref, fmtRel: fmtRel, confirm: confirmDlg, toast: toast, esc: esc,
     PRESETS: PRESETS, presetOf: presetOf,
+    KC_ACL: KC_ACL, DOMAINS: DOMAINS, create: create, logOf: logOf, addLog: addLog, names: names, metaText: metaText,
     choosable: function (kind) { return PRESETS[kind].filter(function (p) { return p.versions.length; }); }
   };
 })();

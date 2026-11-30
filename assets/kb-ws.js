@@ -43,6 +43,8 @@
     { id: 'd14', name: 'Quy trình giải ngân KHDN', kind: 'pdf', src: 'sp', ver: 'v1.5', eff: 'on', by: 'Nguyễn Thị Hà', at: '2026-11-02T10:00' }
   ];
   DOCS.forEach(function (d, i) { d.code = 'DOC-' + String(1021 + i * 7).padStart(5, '0'); });
+  /* a KB created in this browser (Tạo Knowledge Base) starts empty: documents come later via Source Path or upload */
+  if (kb.created) DOCS = [];
   var NOW = new Date('2026-11-30T15:30');
   var datePick;
   var PAGE = 10, st = { q: '', kind: '', eff: '', src: '', from: '', to: '', page: 1 }, sel = {};
@@ -97,6 +99,11 @@
     $('[data-doc-rows]').innerHTML = view.map(row).join('');
     $('[data-doc-list]').hidden = !rows.length;
     $('[data-doc-noresult]').hidden = !!rows.length;
+    /* empty KB (just created): no documents at all, not a filter miss */
+    var none = !DOCS.length, nr = $('[data-doc-noresult]');
+    $('.empty-title', nr).textContent = none ? 'Knowledge Base chưa có tài liệu' : 'Không có tài liệu khớp bộ lọc';
+    $('.empty-body', nr).textContent = none ? 'Thêm Source Path hoặc bấm "Tải tài liệu lên". Tài liệu mới kế thừa metadata của KB.' : 'Thử từ khóa khác hoặc bỏ bớt điều kiện lọc.';
+    $('.empty-actions', nr).hidden = none;
     $('[data-doc-range]').textContent = rows.length ? 'Hiển thị ' + (start + 1) + '–' + (start + view.length) + ' / ' + rows.length + ' tài liệu' : '';
     var p = ''; for (var i = 1; i <= pages; i++) p += '<button type="button" data-page="' + i + '"' + (i === st.page ? ' aria-current="page"' : '') + '>' + i + '</button>';
     $('[data-doc-pager]').innerHTML = pages > 1 ? p : '';
@@ -193,28 +200,81 @@
     render();
   }
 
+  /* Chỉnh sửa Knowledge Base: the same form as Tạo Knowledge Base (kb-form.js). Owner is read-only here (transfer is its own action).
+     Saved through ECP_KB.save; every change is logged to the KB history only after the save succeeded. */
+  function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+  function names(ids) { return KBAPI.names(ids); }
+  function changeLog(before, v) {
+    var L = [], info = [];
+    if (before.name !== v.name) info.push(['Tên KB', before.name, v.name]);
+    if (before.desc !== v.desc) info.push(['Mô tả', before.desc, v.desc]);
+    if (!same(before.tags, v.tags)) info.push(['Tags', before.tags.map(function (t) { return t[1]; }).join(', '), v.tags.map(function (t) { return t[1]; }).join(', ')]);
+    if (info.length) L.push({ k: 'kb', t: 'Cập nhật thông tin KB', d: 'Sửa ' + info.map(function (x) { return x[0]; }).join(', '), diff: info });
+    var bm = {}, vm = {}, md = [];
+    before.meta.forEach(function (r) { bm[r[0]] = r[1]; }); v.meta.forEach(function (r) { vm[r[0]] = r[1]; });
+    v.meta.forEach(function (r) { if (!(r[0] in bm)) md.push([r[0], '', r[1], 'Thêm']); else if (bm[r[0]] !== r[1]) md.push([r[0], bm[r[0]], r[1], 'Sửa']); });
+    before.meta.forEach(function (r) { if (!(r[0] in vm)) md.push([r[0], r[1], '', 'Xóa']); });
+    if (md.length) L.push({ k: 'meta', t: 'Cập nhật metadata KB', d: md.map(function (x) { return x[3] + ' ' + x[0]; }).join(', '), diff: md.map(function (x) { return x.slice(0, 3); }) });
+    var add = v.stewards.filter(function (i) { return before.stewards.indexOf(i) === -1; }), rm = before.stewards.filter(function (i) { return v.stewards.indexOf(i) === -1; });
+    if (add.length || rm.length) L.push({ k: 'people', t: add.length && rm.length ? 'Thay đổi Steward' : add.length ? 'Thêm Steward' : 'Gỡ Steward',
+      d: (add.length ? 'Thêm ' + names(add) : '') + (add.length && rm.length ? ' · ' : '') + (rm.length ? 'Gỡ ' + names(rm) : ''), diff: [['Steward', names(before.stewards), names(v.stewards)]] });
+    return L;
+  }
+  function apply(saved) { ['name', 'desc', 'tags', 'stewards', 'owners', 'meta'].forEach(function (f) { kb[f] = saved[f]; }); header(); if (window.KBWS.onKbSaved) window.KBWS.onKbSaved(); }
   function initEdit() {
-    var d = $('[data-kb-edit]');
     $('[data-ws-edit]').addEventListener('click', function () {
-      $('#kbe-name').value = kb.name; $('#kbe-desc').value = kb.desc;
-      $('#kbe-owner').value = (kb.owners || []).map(function (id) { var p = KBAPI.person(id); return p ? p.name : id; }).join(', ');
-      $('#kbe-steward').value = (kb.stewards || []).map(function (id) { var p = KBAPI.person(id); return p ? p.name : id; }).join(', ');
-      $('[data-kbe-err]').hidden = true; d.showModal(); $('#kbe-name').focus();
+      var d = document.createElement('dialog');
+      d.className = 'q-dialog kf-dlg'; d.setAttribute('aria-labelledby', 'kf-t');
+      d.innerHTML = '<div class="kf-head"><h2 id="kf-t">Chỉnh sửa Knowledge Base</h2><button class="icon-btn" type="button" data-kf-close aria-label="Đóng"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>' +
+        '<div class="kf-body">' + KBF.html(kb, 'edit') + '</div><div class="qd-foot kf-foot"><button class="btn btn-secondary" type="button" data-kf-close>Hủy</button><button class="btn btn-primary" type="button" data-kf-ok>Lưu</button></div>';
+      document.body.appendChild(d);
+      var F = KBF.mount(d, kb, 'edit');
+      d.addEventListener('close', function () { d.remove(); });
+      $$('[data-kf-close]', d).forEach(function (b) { b.addEventListener('click', function () { d.close(); }); });
+      $('[data-kf-ok]', d).addEventListener('click', function () {
+        if (!F.check()) return;
+        var v = F.values(), before = { name: kb.name, desc: kb.desc || '', tags: kb.tags || [], meta: kb.meta || [], stewards: kb.stewards || [] };
+        if (KBAPI.all().some(function (k) { return k.id !== kb.id && k.name.trim().toLowerCase() === v.name.toLowerCase(); })) return F.error('Đã có Knowledge Base tên "' + v.name + '". Hãy đặt tên khác.', 'name');
+        var saved = KBAPI.save(kb.id, { name: v.name, desc: v.desc, tags: v.tags, stewards: v.stewards, meta: v.meta });
+        if (!saved) return F.error('Không lưu được thay đổi. Dữ liệu bạn nhập vẫn được giữ, hãy thử lại.');
+        changeLog(before, v).forEach(function (e) { KBAPI.addLog(kb.id, e); });
+        d.close(); apply(saved); toast('Đã lưu thông tin Knowledge Base.');
+      });
+      d.showModal(); $('#kf-name', d).focus();
     });
-    $('[data-kbe-cancel]').addEventListener('click', function () { d.close(); });
-    $('[data-kbe-save]').addEventListener('click', function () {
-      var n = $('#kbe-name').value.trim();
-      if (!n) { $('[data-kbe-err]').hidden = false; $('#kbe-name').focus(); return; }
-      kb.name = n; kb.desc = $('#kbe-desc').value.trim(); d.close(); header(); if (window.KBWS.onKbSaved) window.KBWS.onKbSaved(); toast('Đã lưu thông tin Knowledge Base.');
+  }
+  /* Chuyển quyền sở hữu (Overview › Owner): a separate action. P1 has one Owner per KB; the previous Owner keeps no role. */
+  function transferOwner() {
+    var cur = (kb.owners || [])[0], d = document.createElement('dialog');
+    var opts = KBAPI.KC_ACL.filter(function (id) { return id !== cur; }).map(function (id) { var p = KBAPI.person(id); return '<option value="' + id + '">' + esc(p.name) + ' · ' + esc(p.email) + '</option>'; }).join('');
+    d.className = 'q-dialog ws-kb-edit'; d.setAttribute('aria-labelledby', 'to-t');
+    d.innerHTML = '<h2 id="to-t">Chuyển quyền sở hữu</h2><p class="qd-body">Owner hiện tại: <b>' + esc(names([cur])) + '</b>. Mỗi Knowledge Base có một Owner; sau khi chuyển, Owner cũ không còn quyền Owner trên KB này.</p>' +
+      '<div class="field"><label for="to-p">Owner mới</label><select id="to-p" class="input"><option value="">Chọn người được CI ACL cấp quyền…</option>' + opts + '</select><span class="field-err" data-to-err hidden></span></div>' +
+      '<div class="qd-foot"><button class="btn btn-secondary" type="button" data-to-cancel>Hủy</button><button class="btn btn-primary" type="button" data-to-ok>Chuyển quyền</button></div>';
+    document.body.appendChild(d);
+    d.addEventListener('close', function () { d.remove(); });
+    $('[data-to-cancel]', d).addEventListener('click', function () { d.close(); });
+    $('[data-to-ok]', d).addEventListener('click', function () {
+      var to = $('#to-p', d).value, e = $('[data-to-err]', d);
+      if (!to) { e.textContent = 'Chọn Owner mới.'; e.hidden = false; return; }
+      var saved = KBAPI.save(kb.id, { owners: [to], stewards: (kb.stewards || []).filter(function (i) { return i !== to; }) });
+      if (!saved) { e.textContent = 'Không chuyển được quyền sở hữu. Hãy thử lại.'; e.hidden = false; return; }
+      KBAPI.addLog(kb.id, { k: 'people', t: 'Chuyển Owner', d: 'Chuyển quyền sở hữu cho ' + names([to]), diff: [['Owner', names([cur]), names([to])]] });
+      d.close(); apply(saved); toast('Đã chuyển quyền sở hữu cho ' + names([to]) + '.');
     });
+    d.showModal(); $('#to-p', d).focus();
   }
 
   /* shared with the Overview and Quality tab scripts (kb-ws-overview.js, kb-ws-quality.js) */
   window.KBWS = { kb: kb, docs: function () { return DOCS; }, NOW: NOW, $: $, $$: $$, esc: esc, num: num, norm: norm, toast: toast,
-    editKb: function () { $('[data-ws-edit]').click(); } };
+    editKb: function () { $('[data-ws-edit]').click(); }, transferOwner: transferOwner };
 
   document.addEventListener('DOMContentLoaded', function () {
     header(); initEdit();
+    if (qs.get('created')) {   /* just created from the Tạo Knowledge Base modal */
+      toast('Đã tạo Knowledge Base "' + kb.name + '". Thêm Source Path hoặc tải tài liệu lên khi sẵn sàng; KB trống chưa chạy job xử lý.');
+      try { history.replaceState(null, '', 'kb-workspace.html?kb=' + encodeURIComponent(kb.id) + '&tab=' + tab); } catch (e) {}
+    }
     /* the upload button sits in the header, so it works on every tab */
     $$('[data-upload]').forEach(function (b) { b.addEventListener('click', function (e) { e.preventDefault(); toast('Màn Upload tài liệu sẽ dựng ở bước sau.'); }); });
     if (tab === 'sources') initSources();
@@ -223,7 +283,9 @@
       pane.hidden = false;
       /* full-height tabs: the pane fills the rest of the viewport */
       if (pane.classList.contains('ws-framepane')) $('#main').classList.add('ws-fill');
-      if (FRAME[tab]) $('[data-ws-frame]', pane).src = FRAME[tab]();
+      /* a new, empty KB has no graph yet */
+      if (tab === 'explorer' && kb.created) pane.innerHTML = '<section class="card empty"><h2 class="empty-title">Chưa có Knowledge Graph</h2><p class="empty-body">Graph được tạo khi tài liệu của Knowledge Base được xử lý xong. Thêm Source Path hoặc tải tài liệu lên để bắt đầu.</p></section>';
+      else if (FRAME[tab]) $('[data-ws-frame]', pane).src = FRAME[tab]();
       if (window.KBWS[tab]) window.KBWS[tab](pane);
     }
   });

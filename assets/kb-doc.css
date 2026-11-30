@@ -354,3 +354,8 @@ button.kd-vseg:hover { background: var(--surface-2); }
 .kd-mrow:hover .kd-macts .btn, .kd-mrow:focus-within .kd-macts .btn { opacity: 1; }
 .kd-mtag { padding: 0 6px; border-radius: var(--r-pill); background: var(--chip-info-bg); color: var(--chip-info-fg); font-size: var(--fs-2xs); }
 @media (max-width: 1200px) { .kd-mlist { grid-template-columns: 1fr; } }
+/* metadata inherited from the KB (kb-doc-meta.js) */
+.kd-mtag.kd-inh, .kd-mtag.kd-own { white-space: nowrap; }
+.kd-mtag.kd-inh { background: var(--chip-success-bg); color: var(--chip-success-fg); }
+.kd-mtag.kd-own { background: var(--chip-warning-bg); color: var(--chip-warning-fg); }
+

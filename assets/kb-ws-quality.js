@@ -107,7 +107,10 @@
   }
 
   window.KBWS.quality = function (p) {
-    W = window.KBWS; pane = p; render();
+    W = window.KBWS; pane = p;
+    /* a new, empty KB has no extracted knowledge to check yet */
+    if (W.kb.created) { pane.innerHTML = '<section class="card empty"><h2 class="empty-title">Chưa có vấn đề cần xử lý</h2><p class="empty-body">Vấn đề chất lượng xuất hiện sau khi tài liệu của Knowledge Base được xử lý.</p></section>'; return; }
+    render();
     pane.addEventListener('click', function (e) {
       var b;
       if ((b = e.target.closest('[data-qa-sev]'))) { var s = b.getAttribute('data-qa-sev'); Q.sev = Q.sev === s ? '' : s; return render(); }

@@ -90,6 +90,14 @@
 .ov-dot.is-doc { background: var(--chip-warning-fg); }
 .ov-dot.is-publish { background: var(--chip-success-fg); }
 .ov-dot.is-kb { background: var(--chip-info-fg); }
+.ov-dot.is-people { background: var(--chip-neutral-fg); }
+.ov-diff { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px var(--sp-2); margin: var(--sp-1) 0 0; font-size: var(--fs-sm); }
+.ov-diff dt { color: var(--muted); }
+.ov-diff dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.ov-before { color: var(--muted); text-decoration: line-through; }
+.ov-meta { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px var(--sp-3); margin-bottom: var(--sp-1); }
+.ov-mk { color: var(--muted); }
+.ov-owner { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); }
 .ov-what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ov-what .muted { font-size: var(--fs-sm); }
 .ov-when, .ov-who { padding-top: 1px; font-size: var(--fs-sm); line-height: var(--lh-body); }

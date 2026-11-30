@@ -10,7 +10,9 @@
 <link rel="stylesheet" href="assets/command-center.css">
 <link rel="stylesheet" href="assets/date-range.css">
 <link rel="stylesheet" href="assets/kb-ws.css">
+<link rel="stylesheet" href="assets/kb-form.css">
 <script src="assets/date-range.js"></script>
+<script src="assets/kb-form.js"></script>
 <script src="assets/kb-ws.js"></script>
 <script src="assets/kb-ws-overview.js"></script>
 <script src="assets/kb-ws-quality.js"></script>
@@ -81,14 +83,6 @@
 <section class="ws-framepane" data-pane="explorer" hidden><iframe class="ws-frame" title="Knowledge Graph của Knowledge Base" data-ws-frame></iframe></section>
 </main>
 </div>
-<dialog class="q-dialog ws-kb-edit" aria-labelledby="kbe-t" data-kb-edit data-i18n-skip>
-  <h2 id="kbe-t">Chỉnh sửa Knowledge Base</h2>
-  <div class="field"><label for="kbe-name">Tên Knowledge Base</label><input id="kbe-name" class="input" maxlength="120"><span class="field-err" data-kbe-err hidden>Nhập tên Knowledge Base.</span></div>
-  <div class="field"><label for="kbe-desc">Mô tả</label><textarea id="kbe-desc" class="textarea input" rows="3"></textarea></div>
-  <div class="field"><label for="kbe-owner">Owner</label><input id="kbe-owner" class="input"></div>
-  <div class="field"><label for="kbe-steward">Steward</label><input id="kbe-steward" class="input"></div>
-  <div class="qd-foot"><button class="btn btn-secondary" type="button" data-kbe-cancel>Hủy</button><button class="btn btn-primary" type="button" data-kbe-save>Lưu</button></div>
-</dialog>
 <dialog class="q-dialog ws-kb-edit" aria-labelledby="dm-t" data-doc-meta data-i18n-skip>
   <h2 id="dm-t">Sửa metadata tài liệu</h2>
   <div data-dm-one>
