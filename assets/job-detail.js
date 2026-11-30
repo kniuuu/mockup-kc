@@ -190,7 +190,11 @@
         item(T('jd.jobId', 'Job ID'), '#' + job.id) +
         item(T('jd.trigger', 'Kích hoạt'), T(job.trigger[0], job.trigger[1])) +
         '<div class="jd-meta-item"><dt>' + esc(T('jd.kb', 'Tri thức')) + '</dt><dd class="job-ell"><a class="link" href="' + esc(TJ.kbHref(job)) + '" title="' + esc(job.kbName) + '">' + esc(job.kbName) + '</a></dd></div>' +
-        item(T('jd.started', 'Bắt đầu'), TJ.fmtStart(job));
+        item(T('jd.started', 'Bắt đầu'), TJ.fmtStart(job)) +
+        // same bar as the Construction list, with the processed / total files under it
+        '<div class="jd-meta-item jd-meta-prog"><dt>' + esc(T('tj.progress', 'Tiến độ')) + '</dt><dd>' + TJ.jobProgressHtml(job) + '</dd>' +
+        '<dd class="jd-meta-sub tnum">' + esc(job.status === 'skipped' ? T('tj.n0Changes', '0 thay đổi') : job.total == null ? '–' : T('web.tj.filesOf', '{a} / {b} file', { a: TJ.fmtInt(job.ok + job.err), b: TJ.fmtInt(job.total) })) + '</dd></div>' +
+        '<div class="jd-meta-item"><dt>' + esc(T('common.status', 'Trạng thái')) + '</dt><dd>' + TJ.jobStatusHtml(job) + '</dd></div>';
     }
     // ---------- compilation of the KB's knowledge packages ----------
     // package type labels: glossary terms, not translated (app job-bits PKG_LABEL)

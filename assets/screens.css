@@ -770,6 +770,13 @@ body.modal-open { overflow: hidden; }
 .job-st.tone-error .job-progress-ring.is-glyph::before { background: var(--ring-c); }
 .job-st .job-progress-pct { font-size: 11px; letter-spacing: -0.02em; }
 .job-st .job-note { margin-top: 0; }
+/* progress bar (Construction runs, run documents, Job detail): tone = status colour, no ring and no % */
+.job-bar { --bar-c: var(--chip-info-fg); width: 100%; max-width: 160px; height: 8px; border-radius: 4px; background: var(--mark-track); overflow: hidden; }
+.job-bar > span { display: block; height: 100%; border-radius: 4px; background: var(--bar-c); }
+.job-bar.tone-warning { --bar-c: var(--chip-warning-fg); }
+.job-bar.tone-error { --bar-c: var(--chip-error-fg); }
+.job-bar.tone-success { --bar-c: var(--chip-success-fg); }
+.job-bar.tone-neutral { --bar-c: var(--muted); }
 .job-note { margin-top: 2px; max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .job-side { display: flex; flex-direction: column; padding: 0; }
 .job-side-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--job-head-h, 48px); padding: 10px 14px; border-bottom: 1px solid var(--border); box-sizing: border-box; }
@@ -1855,11 +1862,12 @@ h1.viewer-title { margin: 0; }
 .tj-main > .job-card { flex: 1; min-height: 0; }
 /* Job Detail (job-detail.html): documents of one job + selected document panel (metadata + pipeline, no log) */
 .jd-main .job-card > .art-head > .art-chips { flex: 0 0 auto; flex-wrap: nowrap; margin-bottom: 0; }
-.jd-meta { flex: none; display: grid; grid-template-columns: auto auto minmax(0, 1.4fr) minmax(0, 1.4fr) auto; margin: 0; padding: var(--sp-3) var(--sp-3); border-bottom: 1px solid var(--border); }
+.jd-meta { flex: none; display: grid; grid-template-columns: auto minmax(0, 1.2fr) minmax(0, 1.4fr) auto minmax(120px, 1fr) auto; margin: 0; padding: var(--sp-3) var(--sp-3); border-bottom: 1px solid var(--border); }
 .jd-meta-item { min-width: 0; padding: 0 var(--sp-4); border-left: 1px solid var(--border); }
 .jd-meta-item:first-child { padding-left: 0; border-left: 0; }
 .jd-meta dt { font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--muted); }
 .jd-meta dd { margin: 0; font-size: var(--fs-body); line-height: var(--lh-body); font-weight: 600; }
+.jd-meta-prog .job-bar { margin: 7px 0 3px; }
 .jd-meta dd.jd-meta-sub { font-size: var(--fs-xs); line-height: var(--lh-xs); font-weight: 400; color: var(--muted); }
 @media (max-width: 1279px) {
   .jd-meta { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); row-gap: var(--sp-3); }
@@ -1874,6 +1882,8 @@ h1.viewer-title { margin: 0; }
 .jd-table { table-layout: fixed; }
 .jd-table .jc-dst { width: 248px; }
 .jd-table .jc-upd { width: 120px; }
+.jd-table .jc-prog { width: 140px; }
+.jd-table col:nth-child(4) { width: 172px; }   /* Bắt đầu: "Hôm qua hh:mm:ss" */
 .jd-table td { padding-top: 8px; padding-bottom: 8px; }
 .jd-table tbody tr[data-doc] { cursor: pointer; }
 .jd-table tbody tr[data-doc]:hover td { background: var(--field-bg); }
@@ -3956,6 +3966,13 @@ body.es-flat .chunk[hidden] { display: none; }
 .tj-main .kbj-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
 .tj-main .job-table .kbj-c-info { width: 120px; }
 .tj-main .job-table .kbj-c-time { width: 120px; }
+.tj-main .job-table .kbj-c-prog { width: 160px; }
+.tj-main .job-table .kbj-c-st { width: 170px; }
+.kbj-tools { flex: none; margin: 0; padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--border); }
+.kbj-search { width: 240px; max-width: 100%; }
+.kbj-tools [hidden] { display: none; }
+.kbj-sel { width: auto; min-width: 160px; }
+.kbj-doc-prog { width: 160px; }
 .tj-main .kbj-st { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .tj-main .kbj-acts { display: inline-flex; gap: var(--sp-1_5); }
 .tj-main .kbj-acts .btn .ico { width: 14px; height: 14px; }

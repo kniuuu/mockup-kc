@@ -12,6 +12,9 @@
   function T(k, v, a) { return I && I.tr ? I.tr(k, v, a) : String(v).replace(/\{(\w+)\}/g, function (m, x) { return a && a[x] !== undefined ? a[x] : m; }); }
   function lang() { return (I && I.lang) || 'vi'; }
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  // labels added with the URD job statuses (EN for the language switch)
+  var ADD = { 'tj.st.pending': ['Chờ xử lý', 'Pending'], 'tj.st.partialError': ['Lỗi một phần', 'Partially failed'] };
+  if (I && I.dict) Object.keys(ADD).forEach(function (k) { if (!I.dict.vi[k]) { I.dict.vi[k] = ADD[k][0]; I.dict.en[k] = ADD[k][1]; } });
 
   var STAGES = [
     { k: 'acquisition', key: 'tj.stg.acquisition', label: 'Acquisition' },
@@ -187,25 +190,33 @@
   function fileIco(name) { var f = FT[fileType(name)]; return '<span class="file-ico sm ' + f[1] + '" aria-hidden="true">' + f[0] + '</span>'; }
   function formatLabel(name) { return FT[fileType(name)][2]; }
 
-  // ---------- status: ring + label ----------
-  // tone → ring / label colour; glyph replaces the percentage (Completed ✓, Skipped –, error without progress !)
+  // ---------- status label + progress bar ----------
+  // URD job statuses: Đang chạy / Chờ xử lý / Lỗi / Lỗi một phần while a run needs attention; a finished run shows Hoàn tất
+  // (a deduplicated run with 0 changes counts as finished). Tone → label and bar colour.
   var CHECK = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
   var JOB_ST = {
     running: ['common.running', 'Đang chạy', 'info'],
-    queued: ['common.waiting', 'Đang chờ', 'neutral'],
+    queued: ['tj.st.pending', 'Chờ xử lý', 'warning'],
     failed: ['common.errors', 'Lỗi', 'error'],
-    partial: ['tj.partiallyCompleted', 'Hoàn tất một phần', 'warning'],
+    partial: ['tj.st.partialError', 'Lỗi một phần', 'error'],
     done: ['common.completed', 'Hoàn tất', 'success'],
-    skipped: ['tj.skipped', 'Bỏ qua', 'neutral'],
+    skipped: ['common.completed', 'Hoàn tất', 'success'],
     cancelled: ['tj.st.cancelled', 'Đã hủy', 'neutral']
   };
   var DOC_ST = {
-    waiting: ['common.waiting', 'Đang chờ', 'neutral'],
+    waiting: ['tj.st.pending', 'Chờ xử lý', 'warning'],
     processing: ['jd.st.processing', 'Đang xử lý', 'info'],
     error: ['common.errors', 'Lỗi', 'error'],
     done: ['common.completed', 'Hoàn tất', 'success']
   };
   function jobPct(job) { return job.total ? Math.round((job.ok + job.err) / job.total * 100) : 0; }
+  // progress shown on the bar: a finished run is full, a pending one empty
+  function jobBarPct(job) { return job.status === 'done' || job.status === 'skipped' ? 100 : job.status === 'queued' ? 0 : jobPct(job); }
+  function docBarPct(d) { return d.st === 'done' ? 100 : d.st === 'waiting' ? 0 : d.pct != null ? d.pct : 100; }
+  // Progress column: a bar only (no ring, no %); the value is in aria-valuenow and the tooltip
+  function barHtml(tone, pct, label) {
+    return '<div class="job-bar tone-' + tone + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '" aria-label="' + esc(label) + '" title="' + esc(label) + ' · ' + pct + '%"><span style="width:' + pct + '%"></span></div>';
+  }
   // pct: number or null (no meaningful value); glyph: 'check' | 'dash' | 'alert' | null
   function ringHtml(tone, pct, glyph, aria) {
     var inner = glyph === 'check' ? CHECK : glyph === 'dash' ? '–' : glyph === 'alert' ? '!' : pct + '%';
@@ -249,15 +260,13 @@
     return statusHtml(st[2], '', st[0], st[1], (s.status === 'failed' || s.status === 'partial') && s.err ? T('tj.nFailed', '{n} file lỗi', { n: fmtInt(s.err) }) : '');
   }
   function kbProgressHtml(s) {
-    var st = JOB_ST[s.status], label = T(st[0], st[1]), pct = s.total ? Math.round(s.ok / s.total * 100) : 0;
-    var glyph = s.status === 'done' ? 'check' : s.status === 'skipped' ? 'dash' : null;
-    return '<div class="job-st job-prog tone-' + st[2] + '">' + ringHtml(st[2], pct, glyph, glyph ? label : label + ' ' + pct + '%') + '</div>';
+    var st = JOB_ST[s.status], pct = s.status === 'done' || s.status === 'skipped' ? 100 : s.status === 'queued' ? 0 : s.total ? Math.round(s.ok / s.total * 100) : 0;
+    return barHtml(st[2], pct, T(st[0], st[1]));
   }
-  // Progress column: the ring only (status label + note sit in their own Status column)
+  // Progress column: the bar only (status label + note sit in their own Status column)
   function jobProgressHtml(job) {
-    var s = JOB_ST[job.status] || JOB_ST.queued, pct = jobPct(job), label = T(s[0], s[1]);
-    var glyph = job.status === 'done' ? 'check' : job.status === 'skipped' ? 'dash' : null;
-    return '<div class="job-st job-prog tone-' + s[2] + '">' + ringHtml(s[2], pct, glyph, glyph ? label : label + ' ' + pct + '%') + '</div>';
+    var s = JOB_ST[job.status] || JOB_ST.queued;
+    return barHtml(s[2], jobBarPct(job), T(s[0], s[1]));
   }
   function docErr(d) { return d.err && ERR[d.err] ? T(ERR[d.err][0], ERR[d.err][1]) : ''; }
   function docStatusHtml(d) {
@@ -268,15 +277,13 @@
     return statusHtml(s[2], '', s[0], s[1], docErr(d));
   }
   function docProgressHtml(d) {
-    var s = DOC_ST[d.st], label = T(s[0], s[1]);
-    var pct = d.st === 'waiting' ? 0 : d.pct != null ? d.pct : null;
-    var glyph = d.st === 'done' ? 'check' : (d.st === 'error' && pct == null) ? 'alert' : null;
-    return '<div class="job-st job-prog tone-' + s[2] + '">' + ringHtml(s[2], pct, glyph, pct != null && !glyph ? label + ' ' + pct + '%' : label) + '</div>';
+    var s = DOC_ST[d.st];
+    return barHtml(s[2], docBarPct(d), T(s[0], s[1]));
   }
 
   window.ECP_TJ = {
     STAGES: STAGES, JOBS: JOBS, DOC_ST: DOC_ST, JOB_ST: JOB_ST,
-    job: jobById, docs: docsFor, comps: function (job) { return COMP[job.kb] || []; }, ringHtml: ringHtml, statusHtml: statusHtml, kbSummaries: kbSummaries, kbStatusHtml: kbStatusHtml, kbProgressHtml: kbProgressHtml, jobPct: jobPct, jobStatusHtml: jobStatusHtml, docStatusHtml: docStatusHtml, jobProgressHtml: jobProgressHtml, docProgressHtml: docProgressHtml, docErr: docErr,
+    job: jobById, docs: docsFor, comps: function (job) { return COMP[job.kb] || []; }, ringHtml: ringHtml, barHtml: barHtml, jobBarPct: jobBarPct, statusHtml: statusHtml, kbSummaries: kbSummaries, kbStatusHtml: kbStatusHtml, kbProgressHtml: kbProgressHtml, jobPct: jobPct, jobStatusHtml: jobStatusHtml, docStatusHtml: docStatusHtml, jobProgressHtml: jobProgressHtml, docProgressHtml: docProgressHtml, docErr: docErr,
     fmtTime: fmtTime, fmtStart: fmtStart, fmtClock: fmtClock, fmtDur: fmtDur, fmtSize: fmtSize, fmtInt: fmtInt, fileType: fileType, fileIco: fileIco, formatLabel: formatLabel,
     kbHref: function (job) { return 'ek-knowledge-detail.html?kb=' + encodeURIComponent(job.kb); },
     detailHref: function (job) { return 'job-detail.html?job=' + encodeURIComponent(job.id); },
