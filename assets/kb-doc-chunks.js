@@ -3,7 +3,7 @@
    Selection is two-way: chunk card ↔ the parsed blocks it was built from. */
 (function () {
   var KD = window.KD, S = KD.S, $ = KD.$, $$ = KD.$$, esc = KD.esc, byId = KD.byId;
-  var CK = { sel: null, q: '', lq: '', f: '', edit: null, det: {} };
+  var CK = { sel: null, q: '', lq: '', edit: null, det: {}, add: null, drag: null };
   var ST = {
     done: ['chip-success', 'Đã embed'], pending: ['chip-neutral', 'Chưa embed'], rechunk: ['chip-warning', 'Cần tạo lại'],
     processing: ['chip-info', 'Đang xử lý'], error: ['chip-error', 'Lỗi xử lý']
@@ -45,27 +45,20 @@
     if (lq && !$$('.kd-hit', $('[data-ck-parsed]')).length) $('[data-ck-parsed]').insertAdjacentHTML('afterbegin', '<p class="kd-empty-inline">Không có đoạn nào chứa "' + esc(lq) + '".</p>');
     /* right: list */
     var dcP = KD.diffChunks(S.P, S.W), q = KD.norm(CK.q);
-    var list = S.W.chunks.filter(function (c) {
-      if (q && KD.norm(c.id + ' ' + c.text).indexOf(q) === -1) return false;
-      if (CK.f === 'override') return c.override || c.manual;
-      return !CK.f || status(c, affIds) === CK.f;
-    });
-    var cnt = {}; S.W.chunks.forEach(function (c) { var s = status(c, affIds); cnt[s] = (cnt[s] || 0) + 1; });
-    $('[data-ck-count]').textContent = S.W.chunks.length + ' chunk' + (dcP.rem.length ? ' · ' + dcP.rem.length + ' sẽ xóa khi publish' : '');
-    var f = $('[data-ck-f]');
-    f.innerHTML = [['', 'Tất cả trạng thái'], ['done', 'Đã embed'], ['pending', 'Chưa embed'], ['rechunk', 'Cần tạo lại'], ['processing', 'Đang xử lý'], ['error', 'Lỗi xử lý'], ['override', 'Đã chỉnh sửa thủ công']].map(function (o) {
-      var n = o[0] === 'override' ? S.W.chunks.filter(function (c) { return c.override || c.manual; }).length : o[0] ? cnt[o[0]] || 0 : S.W.chunks.length;
-      return '<option value="' + o[0] + '"' + (CK.f === o[0] ? ' selected' : '') + '>' + o[1] + ' (' + n + ')</option>';
-    }).join('');
-    $('[data-ck-list]').innerHTML = list.length ? list.map(function (c) { return card(c, affIds, dcP); }).join('') :
-      '<div class="kd-empty"><b>Không có chunk phù hợp</b><span class="muted text-sm">Thử bỏ bộ lọc hoặc từ khóa tìm kiếm.</span><button class="btn btn-ghost btn-sm" type="button" data-ck-clear>Xóa bộ lọc</button></div>';
+    var list = S.W.chunks.filter(function (c) { return !q || KD.norm(c.id + ' ' + c.text).indexOf(q) !== -1; });
+    $('[data-ck-count]').textContent = S.W.chunks.length + ' chunk' + (dcP.rem.length ? ' · ' + dcP.rem.length + ' sẽ xóa khi publish' : '') + (dcP.ord ? ' · đã đổi thứ tự' : '');
+    var html = list.map(function (c) { return card(c, affIds, dcP) + (CK.add && CK.add.after === c.id ? newCard() : ''); }).join('');
+    if (CK.add && !CK.add.after) html = newCard() + html;
+    $('[data-ck-list]').innerHTML = html ||
+      '<div class="kd-empty"><b>Không có chunk phù hợp</b><span class="muted text-sm">Thử từ khóa khác.</span><button class="btn btn-ghost btn-sm" type="button" data-ck-clear>Xóa tìm kiếm</button></div>';
+    var nt = $('[data-nc-t]'); if (nt && !nt.value) nt.focus();
     var ta = $('[data-ck-ta]'); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
   }
   function card(c, affIds, dcP) {
     var on = c.id === CK.sel, st = status(c, affIds), ch = dcP.upd.indexOf(c.id) !== -1, cr = dcP.cre.indexOf(c.id) !== -1, det = CK.det[c.id], ed = CK.edit === c.id;
     var flags = (c.override ? '<span class="kd-flag" title="Nội dung đã sửa tay, khác nội dung parse">Sửa tay</span>' : '') + (c.manual ? '<span class="kd-flag">Thêm thủ công</span>' : '') + (cr ? '<span class="kd-flag is-new">Mới · nháp</span>' : ch ? '<span class="kd-flag is-new">Đã đổi · nháp</span>' : '');
-    var h = '<article class="kd-ck' + (on ? ' is-sel' : '') + (st === 'rechunk' ? ' is-aff' : '') + (st === 'error' ? ' is-err' : '') + '" data-ck="' + c.id + '">' +
-      '<div class="kd-ck-top"><button type="button" class="kd-ck-id" data-ck-open="' + c.id + '" aria-pressed="' + on + '">' + c.id + '</button><span class="muted text-sm">' + esc(KD.secOf(c.blocks, S.W.blocks)) + ' · ' + KD.tokens(c.text) + ' tokens</span>' + flags + '<span class="grow"></span><span class="chip ' + ST[st][0] + '">' + ST[st][1] + '</span></div>' +
+    var h = '<article class="kd-ck' + (on ? ' is-sel' : '') + (st === 'rechunk' ? ' is-aff' : '') + (st === 'error' ? ' is-err' : '') + '" data-ck="' + c.id + '"' + (ed ? '' : ' draggable="true"') + '>' +
+      '<div class="kd-ck-top">' + (ed ? '' : '<span class="kd-ck-drag" data-ck-handle tabindex="0" role="button" aria-label="Kéo để đổi vị trí ' + c.id + ' (hoặc Alt + mũi tên lên/xuống)" title="Kéo để đổi vị trí">⋮⋮</span>') + '<button type="button" class="kd-ck-id" data-ck-open="' + c.id + '" aria-pressed="' + on + '">' + c.id + '</button><span class="muted text-sm">' + esc(KD.secOf(c.blocks, S.W.blocks)) + ' · ' + KD.tokens(c.text) + ' tokens</span>' + flags + '</div>' +
       '<div class="kd-ck-title">' + esc(title(c)) + '</div>';
     if (ed) {
       return h + '<div class="kd-ck-edit"><label class="text-sm muted" for="ck-ed">Nội dung chunk</label><textarea id="ck-ed" class="textarea input kd-ck-ta" data-ck-ta rows="6">' + esc(c.text) + '</textarea>' +
@@ -90,29 +83,33 @@
         '<div class="kd-pbody kd-parsed is-ro" data-ck-parsed></div></section>' +
       '<section class="card kd-panel"><div class="kd-phead"><b>Chunks</b><span class="muted text-sm" data-ck-count></span></div>' +
         '<div class="kd-ptool"><span class="kd-sbox">' + KD.ICO.search + '<input class="input input-sm" type="search" placeholder="Tìm theo Chunk ID hoặc nội dung…" data-ck-q aria-label="Tìm chunk"></span>' +
-        '<select class="input input-sm kd-ck-f" data-ck-f aria-label="Lọc theo trạng thái"></select><button class="btn btn-secondary btn-sm" type="button" data-ck-add>+ Thêm chunk</button></div>' +
+        '<button class="btn btn-secondary btn-sm" type="button" data-ck-add>+ Thêm chunk</button></div>' +
         '<div class="kd-pbody kd-cklist" data-ck-list></div></section></div>';
     $('[data-ck-banner]', pane).addEventListener('click', function (e) { if (e.target.closest('[data-ck-plan]')) rechunkDialog(); });
     $('[data-ck-q]', pane).addEventListener('input', function (e) { CK.q = e.target.value.trim(); render(); });
     $('[data-ck-lq]', pane).addEventListener('input', function (e) { CK.lq = e.target.value.trim(); render(); var h = $('.kd-hit', $('[data-ck-parsed]')); if (h) h.scrollIntoView({ block: 'center' }); });
-    $('[data-ck-f]', pane).addEventListener('change', function (e) { CK.f = e.target.value; render(); });
-    $('[data-ck-add]', pane).addEventListener('click', function () { addDialog(); });
+    $('[data-ck-add]', pane).addEventListener('click', startAdd);
     $('[data-ck-parsed]', pane).addEventListener('click', function (e) {
       var b = e.target.closest('[data-ckb]'); if (!b) return;
-      if (CK.edit) return KD.toast('Đang sửa ' + CK.edit + ': lưu hoặc hủy trước.');
+      if (CK.edit || CK.add) return KD.toast('Đang ' + (CK.add ? 'thêm chunk' : 'sửa ' + CK.edit) + ': lưu hoặc hủy trước.');
       var id = b.getAttribute('data-ckb'), c = S.W.chunks.filter(function (x) { return x.blocks.indexOf(id) !== -1; });
       if (!c.length) return KD.toast('Đoạn này chưa thuộc chunk nào.');
       var i = c.map(function (x) { return x.id; }).indexOf(CK.sel);   /* a block shared by several chunks: each click moves to the next one */
       selectChunk(c[(i + 1) % c.length].id, 'left');
     });
     $('[data-ck-list]', pane).addEventListener('input', function (e) {
+      if (e.target.matches('[data-nc-t]')) return newTok();
       if (!e.target.matches('[data-ck-ta]')) return;
       var c = byId(S.W.chunks, CK.edit), v = e.target.value;
       $('[data-ck-tok]').textContent = KD.tokens(v) + ' tokens';
       $('[data-ck-diff]').innerHTML = v.trim() === c.text ? '<span class="muted">Chưa có thay đổi.</span>' : KD.diffHtml(c.text, v.trim());
     });
     $('[data-ck-list]', pane).addEventListener('click', function (e) {
-      if (e.target.closest('[data-ck-clear]')) { CK.f = ''; CK.q = ''; $('[data-ck-q]').value = ''; render(); return; }
+      if (e.target.closest('[data-ck-clear]')) { CK.q = ''; $('[data-ck-q]').value = ''; render(); return; }
+      if (e.target.closest('[data-nc-cancel]')) { CK.add = null; render(); return; }
+      if (e.target.closest('[data-nc-ok]')) return commitAdd();
+      if (e.target.closest('[data-ck-new]')) return;
+      if (CK.add) return KD.toast('Đang thêm chunk: thêm hoặc hủy trước.');
       var art = e.target.closest('[data-ck]'); if (!art) return;
       var id = art.getAttribute('data-ck'), c = byId(S.W.chunks, id);
       if (CK.edit && CK.edit !== id) return KD.toast('Đang sửa ' + CK.edit + ': lưu hoặc hủy trước.');
@@ -126,6 +123,48 @@
       if (e.target.closest('textarea, button:not([data-ck-open])')) return;
       selectChunk(id, 'right');
     });
+    $('[data-ck-list]', pane).addEventListener('change', function (e) {
+      if (!e.target.closest('[data-src]')) return;
+      var ids = $$('[data-src] input:checked').map(function (i) { return i.value; });
+      CK.add.src = ids; $('[data-nc-t]').value = KD.srcOf(ids, S.W.blocks); $('[data-src-n]').textContent = ids.length ? ids.length + ' đoạn đã chọn' : 'chưa chọn'; newTok();
+    });
+    /* drag & drop to reorder; Alt + arrow keys on the handle does the same from the keyboard */
+    var list = $('[data-ck-list]', pane);
+    list.addEventListener('dragstart', function (e) {
+      var art = e.target.closest && e.target.closest('[data-ck]');
+      if (!art || CK.edit || CK.add) { e.preventDefault(); return; }
+      CK.drag = art.getAttribute('data-ck'); art.classList.add('is-dragging');
+      e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', CK.drag);
+    });
+    list.addEventListener('dragover', function (e) {
+      if (!CK.drag) return; var art = e.target.closest('[data-ck]'); e.preventDefault();
+      $$('.kd-drop-before, .kd-drop-after', list).forEach(function (x) { x.classList.remove('kd-drop-before', 'kd-drop-after'); });
+      if (!art || art.getAttribute('data-ck') === CK.drag) return;
+      var r = art.getBoundingClientRect(); art.classList.add(e.clientY < r.top + r.height / 2 ? 'kd-drop-before' : 'kd-drop-after');
+    });
+    list.addEventListener('drop', function (e) {
+      if (!CK.drag) return; e.preventDefault();
+      var art = $('.kd-drop-before, .kd-drop-after', list);
+      if (art) move(CK.drag, art.getAttribute('data-ck'), art.classList.contains('kd-drop-after'));
+    });
+    list.addEventListener('dragend', function () { CK.drag = null; $$('.is-dragging, .kd-drop-before, .kd-drop-after', list).forEach(function (x) { x.classList.remove('is-dragging', 'kd-drop-before', 'kd-drop-after'); }); });
+    list.addEventListener('keydown', function (e) {
+      var h = e.target.closest('[data-ck-handle]'); if (!h || !e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+      e.preventDefault();
+      var id = h.closest('[data-ck]').getAttribute('data-ck'), i = S.W.chunks.indexOf(byId(S.W.chunks, id)), j = i + (e.key === 'ArrowUp' ? -1 : 1);
+      if (j < 0 || j >= S.W.chunks.length) return;
+      move(id, S.W.chunks[j].id, e.key === 'ArrowDown');
+      var nh = $('[data-ck="' + id + '"] [data-ck-handle]'); if (nh) nh.focus();
+    });
+  }
+  function move(id, target, after) {
+    var c = byId(S.W.chunks, id); if (!c || id === target) return;
+    S.W.chunks.splice(S.W.chunks.indexOf(c), 1);
+    var t = S.W.chunks.indexOf(byId(S.W.chunks, target));
+    S.W.chunks.splice(t + (after ? 1 : 0), 0, c);
+    S.W.chunks.forEach(function (x, i) { x.idx = i + 1; });
+    CK.sel = id; KD.rerender();
+    KD.toast('Đã chuyển ' + id + ' tới vị trí #' + c.idx + ' (chưa lưu).');
   }
   function selectChunk(id, from) {
     CK.sel = CK.sel === id && from === 'right' ? null : id;
@@ -161,29 +200,37 @@
       S.W.chunks = S.W.chunks.filter(function (x) { return x !== c; }); S.W.chunks.forEach(function (x, i) { x.idx = i + 1; }); CK.sel = null; KD.rerender(); KD.toast('Đã xóa ' + c.id + ' khỏi bản nháp (chưa lưu).');
     }, true);
   }
-  function addDialog() {
-    var blocks = S.W.blocks.filter(function (b) { return b.type !== 'h1'; });
-    var id = 'CH-' + String(S.cid).padStart(3, '0');
-    KD.dlg({ title: 'Thêm chunk', size: 'md', html: '<p class="muted text-sm">Chunk mới được tạo ID tự động: <b class="mono">' + id + '</b>. Chọn đoạn nguồn để giữ khả năng truy vết, nội dung được điền sẵn và có thể sửa.</p>' +
-      '<div class="field"><span class="field-label">Nội dung nguồn (từ kết quả parse)</span><div class="kd-evpick" data-src>' + blocks.map(function (b) { return '<label class="check"><input type="checkbox" value="' + b.id + '"> <span><b>' + esc(b.sec) + '</b> <span class="muted text-sm">' + esc((b.type === 'table' ? b.caption : b.text).slice(0, 70)) + '…</span></span></label>'; }).join('') + '</div></div>' +
-      '<div class="field"><label for="nc-t">Nội dung chunk</label><textarea id="nc-t" class="textarea input" rows="5" placeholder="Chọn nội dung nguồn ở trên hoặc nhập trực tiếp"></textarea><span class="field-hint" data-tok>0 tokens · tối đa 512</span></div>' +
-      '<div class="field"><label for="nc-p">Vị trí</label><select id="nc-p" class="input">' + S.W.chunks.map(function (c) { return '<option value="' + c.idx + '"' + (c.id === CK.sel ? ' selected' : '') + '>Sau ' + c.id + ' · ' + esc(title(c).slice(0, 40)) + '</option>'; }).join('') + '</select></div><p class="field-err" data-err hidden></p>',
-      mount: function (d) {
-        var ta = $('#nc-t', d), tok = function () { $('[data-tok]', d).textContent = KD.tokens(ta.value || ' ') + ' tokens · tối đa 512'; };
-        $('[data-src]', d).addEventListener('change', function () { var ids = $$('[data-src] input:checked', d).map(function (i) { return i.value; }); ta.value = KD.srcOf(ids, S.W.blocks); tok(); });
-        ta.addEventListener('input', tok);
-      },
-      actions: [{ l: 'Hủy' }, { l: 'Thêm vào bản nháp', cls: 'btn-primary', fn: function (d) {
-        var t = $('#nc-t', d).value.trim(), err = $('[data-err]', d), ids = $$('[data-src] input:checked', d).map(function (i) { return i.value; });
-        function fail(m) { err.textContent = m; err.hidden = false; return false; }
-        if (!t) return fail('Nhập nội dung chunk hoặc chọn nội dung nguồn.');
-        if (t.length < 20) return fail('Nội dung quá ngắn (tối thiểu 20 ký tự) để tạo embedding có ý nghĩa.');
-        if (KD.tokens(t) > 512) return fail('Nội dung vượt 512 tokens. Hãy chọn ít đoạn nguồn hơn.');
-        if (S.W.chunks.some(function (c) { return c.text === t; })) return fail('Đã có chunk với nội dung giống hệt.');
-        var at = +$('#nc-p', d).value; S.cid++;
-        S.W.chunks.splice(at, 0, { id: id, idx: 0, blocks: ids, text: t, src: t, emb: 'stale', err: '', override: false, manual: true, mark: 'created' });
-        S.W.chunks.forEach(function (x, i) { x.idx = i + 1; }); CK.sel = id; KD.rerender(); KD.toast('Đã thêm ' + id + ' (chưa lưu). Chunk sẽ được embed khi publish.');
-      } }] });
+  /* + Thêm chunk: an inline editor card appears right after the selected chunk (or at the end); it can be dragged elsewhere once added */
+  function startAdd() {
+    if (CK.edit) return KD.toast('Đang sửa ' + CK.edit + ': lưu hoặc hủy trước.');
+    if (CK.add) { var t = $('[data-nc-t]'); if (t) t.focus(); return; }
+    var last = S.W.chunks[S.W.chunks.length - 1];
+    CK.q = ''; $('[data-ck-q]').value = '';
+    CK.add = { id: 'CH-' + String(S.cid).padStart(3, '0'), after: CK.sel || (last && last.id) || null, src: [] };
+    render();
+    var n = $('[data-ck-new]'); if (n) { var list = $('[data-ck-list]'); list.scrollTop = n.offsetTop - list.offsetTop - 60; }
+  }
+  function newCard() {
+    var a = CK.add, blocks = S.W.blocks.filter(function (b) { return b.type !== 'h1'; });
+    return '<article class="kd-ck is-new is-sel" data-ck-new><div class="kd-ck-top"><span class="kd-ck-id">' + a.id + '</span><span class="kd-flag is-new">Chunk mới</span><span class="muted text-sm">' + (a.after ? 'Chèn sau ' + a.after : 'Chèn ở đầu danh sách') + ' · có thể kéo thả để đổi vị trí sau khi thêm</span></div>' +
+      '<details class="kd-ncsrc"><summary>Nội dung nguồn từ kết quả parse · <span data-src-n>' + (a.src.length ? a.src.length + ' đoạn đã chọn' : 'chưa chọn') + '</span></summary><div class="kd-evpick" data-src>' +
+        blocks.map(function (b) { return '<label class="check"><input type="checkbox" value="' + b.id + '"' + (a.src.indexOf(b.id) !== -1 ? ' checked' : '') + '> <span><b>' + esc(b.sec) + '</b> <span class="muted text-sm">' + esc((b.type === 'table' ? b.caption : b.text).slice(0, 60)) + '…</span></span></label>'; }).join('') + '</div></details>' +
+      '<textarea class="textarea input kd-ck-ta" rows="4" data-nc-t aria-label="Nội dung chunk mới" placeholder="Chọn nội dung nguồn ở trên hoặc nhập trực tiếp"></textarea>' +
+      '<p class="field-err" data-nc-err hidden></p>' +
+      '<div class="kd-ck-acts"><span class="muted text-sm" data-nc-tok>0 tokens · tối đa 512</span><span class="grow"></span><button class="btn btn-ghost btn-sm" type="button" data-nc-cancel>Hủy</button><button class="btn btn-primary btn-sm" type="button" data-nc-ok>Thêm chunk</button></div></article>';
+  }
+  function newTok() { var t = $('[data-nc-t]').value; $('[data-nc-tok]').textContent = KD.tokens(t || ' ') + ' tokens · tối đa 512'; }
+  function commitAdd() {
+    var a = CK.add, t = $('[data-nc-t]').value.trim(), err = $('[data-nc-err]');
+    function fail(m) { err.textContent = m; err.hidden = false; }
+    if (!t) return fail('Nhập nội dung chunk hoặc chọn nội dung nguồn.');
+    if (t.length < 20) return fail('Nội dung quá ngắn (tối thiểu 20 ký tự) để tạo embedding có ý nghĩa.');
+    if (KD.tokens(t) > 512) return fail('Nội dung vượt 512 tokens. Hãy chọn ít đoạn nguồn hơn.');
+    if (S.W.chunks.some(function (c) { return c.text === t; })) return fail('Đã có chunk với nội dung giống hệt.');
+    var at = a.after ? S.W.chunks.indexOf(byId(S.W.chunks, a.after)) + 1 : 0; S.cid++;
+    S.W.chunks.splice(at, 0, { id: a.id, idx: 0, blocks: a.src, text: t, src: t, emb: 'stale', err: '', override: false, manual: true, mark: 'created' });
+    S.W.chunks.forEach(function (x, i) { x.idx = i + 1; });
+    CK.add = null; CK.sel = a.id; KD.rerender(); KD.toast('Đã thêm ' + a.id + ' (chưa lưu). Chunk sẽ được embed khi publish.');
   }
   function rechunkDialog() {
     var tmp = KD.clone(S.W), plan = KD.rechunk(tmp, false), ovr = plan.filter(function (p) { return p.ovr; });
@@ -194,7 +241,7 @@
       '<p class="kd-note is-warn">Các chunk được tạo lại sẽ chuyển sang "Chưa embed" và được embed lại khi publish.</p>',
       actions: [{ l: 'Đóng' }, { l: 'Xác nhận re-chunk', cls: 'btn-primary', fn: function (d) {
         var keep = $('[data-keep]', d) && $('[data-keep]', d).checked, pl = KD.rechunk(S.W, keep);
-        CK.f = ''; CK.sel = pl[0] && pl[0].id; KD.rerender();
+        CK.sel = pl[0] && pl[0].id; KD.rerender();
         KD.toast('Đã re-chunk ' + pl.length + ' chunk trong bản nháp (chưa lưu).');
       } }] });
   }
@@ -218,5 +265,5 @@
     });
   }
   KD.pane('chunks', render);
-  KD.goChunk = function (id) { KD.go('chunks', function () { CK.sel = id; CK.f = ''; CK.q = ''; var q = $('[data-ck-q]'); if (q) q.value = ''; selectChunk(id, 'right-open'); }); };
+  KD.goChunk = function (id) { KD.go('chunks', function () { CK.sel = id; CK.q = ''; var q = $('[data-ck-q]'); if (q) q.value = ''; selectChunk(id, 'right-open'); }); };
 })();

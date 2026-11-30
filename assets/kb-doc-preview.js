@@ -3,7 +3,7 @@
    Block state: unchanged from the parser output · edited (published) · saved in draft · unsaved. */
 (function () {
   var KD = window.KD, S = KD.S, DATA = KD.DATA, $ = KD.$, $$ = KD.$$, esc = KD.esc, byId = KD.byId, same = KD.same;
-  var PV = { oq: '', oi: 0, pq: '', pi: 0, page: 1, zoom: 100, sel: null, find: false };
+  var PV = { oq: '', oi: 0, pq: '', pi: 0, page: 1, zoom: 100, sel: null, find: false, pfind: false };
   var TYPE = { h1: 'Tiêu đề', h2: 'Chương', h3: 'Điều', p: 'Đoạn văn', table: 'Bảng' };
 
   /* per-block state, from the most pressing to the calmest */
@@ -33,10 +33,10 @@
         '<div class="kd-findbar" data-o-findbar hidden><input class="input input-sm" type="search" placeholder="Tìm trong tài liệu gốc…" data-o-q aria-label="Tìm trong tài liệu gốc"><span class="kd-cnt" data-o-cnt></span><button class="icon-btn is-sm" type="button" data-o-prev aria-label="Kết quả trước">‹</button><button class="icon-btn is-sm" type="button" data-o-next aria-label="Kết quả sau">›</button><button class="icon-btn is-sm" type="button" data-o-close aria-label="Đóng tìm kiếm">' + KD.ICO.close + '</button></div>' +
         '<div class="kd-pbody kd-orig" data-orig></div></section>' +
       '<section class="card kd-panel">' +
-        '<div class="kd-phead"><b>Kết quả Parse</b><span data-p-state></span><span class="grow"></span><button class="btn btn-ghost btn-sm" type="button" data-p-cmp>Xem so sánh</button></div>' +
-        '<div class="kd-stats" data-p-stats></div>' +
-        '<div class="kd-ptool"><span class="kd-sbox">' + KD.ICO.search + '<input class="input input-sm" type="search" placeholder="Tìm trong nội dung parse…" data-p-q aria-label="Tìm trong nội dung parse"></span><span class="kd-cnt" data-p-cnt></span><button class="icon-btn is-sm" type="button" data-p-prev aria-label="Kết quả trước">‹</button><button class="icon-btn is-sm" type="button" data-p-next aria-label="Kết quả sau">›</button>' +
-          '<select class="input input-sm kd-jump" data-p-jump aria-label="Đi tới mục"></select></div>' +
+        '<div class="kd-phead"><b>Kết quả Parse</b><span data-p-state></span><span class="grow"></span>' +
+          '<button class="icon-btn is-sm" type="button" data-p-find aria-label="Tìm trong nội dung parse" title="Tìm trong nội dung parse">' + KD.ICO.search + '</button><span class="kd-tsep"></span>' +
+          '<button class="btn btn-ghost btn-sm" type="button" data-p-cmp>Xem so sánh</button></div>' +
+        '<div class="kd-findbar" data-p-findbar hidden><input class="input input-sm" type="search" placeholder="Tìm trong nội dung parse…" data-p-q aria-label="Tìm trong nội dung parse"><span class="kd-cnt" data-p-cnt></span><button class="icon-btn is-sm" type="button" data-p-prev aria-label="Kết quả trước">‹</button><button class="icon-btn is-sm" type="button" data-p-next aria-label="Kết quả sau">›</button><button class="icon-btn is-sm" type="button" data-p-close aria-label="Đóng tìm kiếm">' + KD.ICO.close + '</button></div>' +
         '<div class="kd-pbody kd-parsed" data-parsed></div>' +
         '<div class="kd-ref" data-p-ref hidden></div></section>' +
       '</div>';
@@ -72,17 +72,11 @@
     var hits = $$('.kd-hit', box); $('[data-p-cnt]').textContent = PV.pq ? (hits.length ? (Math.min(PV.pi, hits.length - 1) + 1) + '/' + hits.length : 'Không thấy') : '';
     if (PV.pq && hits.length) { var h = hits[Math.min(PV.pi, hits.length - 1)]; h.classList.add('is-cur'); scrollIn(box, h); }
     if (PV.pq && !hits.length) box.insertAdjacentHTML('afterbegin', '<p class="kd-empty-inline">Không có đoạn nào chứa "' + esc(PV.pq) + '".</p>');
-    var jump = $('[data-p-jump]');
-    jump.innerHTML = '<option value="">Đi tới mục…</option>' + S.W.blocks.filter(function (b) { return b.type === 'h2' || b.type === 'h3' || b.type === 'table'; }).map(function (b) { return '<option value="' + b.id + '">' + (b.type === 'h2' ? '' : '  ') + esc((b.type === 'table' ? b.caption : b.text).slice(0, 48)) + '</option>'; }).join('');
     status();
   }
-  /* stats, panel state chip, block tags, selection reference — without re-rendering the editable blocks */
+  /* panel state chip, block tags, selection reference — without re-rendering the editable blocks */
   function status() {
-    var total = S.W.blocks.length, edited = S.W.blocks.filter(function (b) { return !same(byId(S.raw, b.id), b); }).length;
-    $('[data-p-stats]').innerHTML =
-      '<div class="kd-stat"><span class="kd-stat-ico is-total">≡</span><span><b class="tnum">' + total + '</b><small>Tổng số khối</small></span></div>' +
-      '<div class="kd-stat"><span class="kd-stat-ico is-ok">✓</span><span><b class="tnum">' + (total - edited) + '</b><small>Chưa chỉnh sửa</small></span></div>' +
-      '<div class="kd-stat"><span class="kd-stat-ico is-ed">✎</span><span><b class="tnum">' + edited + '</b><small>Đã chỉnh sửa</small></span></div>';
+    var edited = S.W.blocks.filter(function (b) { return !same(byId(S.raw, b.id), b); }).length;
     var u = KD.unsaved('blocks'), d = !same(S.D.blocks, S.P.blocks);
     $('[data-p-state]').innerHTML = u ? '<span class="chip chip-error">Có thay đổi chưa lưu</span>' : d ? '<span class="chip chip-warning">Đã lưu vào Draft</span>' : edited ? '<span class="chip chip-info">Đã chỉnh sửa</span>' : '<span class="chip chip-neutral">Chưa chỉnh sửa</span>';
     $$('[data-pb]').forEach(function (el) {
@@ -129,7 +123,9 @@
     $$('[data-zoom]', pane).forEach(function (b) { b.addEventListener('click', function () { PV.zoom = Math.max(60, Math.min(160, PV.zoom + +b.getAttribute('data-zoom'))); $('[data-orig]').style.setProperty('--z', PV.zoom / 100); $('[data-zoomv]').textContent = PV.zoom + '%'; }); });
     $('[data-o-dl]', pane).addEventListener('click', function () { KD.toast('Đang tải bản gốc ' + DATA.doc.file + '.'); });
     $('[data-p-cmp]', pane).addEventListener('click', compare);
-    $('[data-p-jump]', pane).addEventListener('change', function (e) { var id = e.target.value; if (!id) return; var el = $('[data-pb="' + id + '"]'); if (el) { $('[data-parsed]').scrollTop = el.offsetTop - $('[data-parsed]').offsetTop - 8; select(id); } e.target.value = ''; });
+    function pfind(on) { PV.pfind = on; $('[data-p-findbar]').hidden = !on; if (on) pq.focus(); else if (PV.pq) { pq.value = ''; PV.pq = ''; renderParsed(); } }
+    $('[data-p-find]', pane).addEventListener('click', function () { pfind(!PV.pfind); });
+    $('[data-p-close]', pane).addEventListener('click', function () { pfind(false); });
     var parsed = $('[data-parsed]', pane);
     parsed.addEventListener('focusin', function (e) { var el = e.target.closest('[data-pb]'); if (el && PV.sel !== el.getAttribute('data-pb')) select(el.getAttribute('data-pb')); });
     parsed.addEventListener('click', function (e) { var el = e.target.closest('[data-pb]'); if (el && PV.sel !== el.getAttribute('data-pb')) select(el.getAttribute('data-pb')); });
