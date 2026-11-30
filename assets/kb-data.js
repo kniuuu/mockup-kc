@@ -207,7 +207,7 @@
       '<p class="kb-desc clamp-2" data-i18n-skip>' + esc(kb.desc) + '</p>' +
       ((kb.tags || []).length ? '<div class="row-wrap kb-tags">' + tagsHtml(kb) + '</div>' : '') + // left out when there are no tags
       '<div class="people">' + people(kb.owners, 'Owner') + people(kb.stewards, 'Steward', true) + '</div>' +
-      ((kb.active ? '' : inactiveChip()) + statusTags(kb) ? '<div class="badges kb-status">' + (kb.active ? '' : inactiveChip()) + statusTags(kb) + '</div>' : '') + // left out when there is no status
+      (kb.active ? '' : '<div class="badges kb-status">' + inactiveChip() + '</div>') + // KB list shows no workflow status chips (Đề xuất, Chờ duyệt, Unverified…); only "Ngừng hoạt động"
       '<div class="kb-foot"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg><span class="grow"><time datetime="' + kb.updated + '" data-kb-rel="' + kb.updated + '" data-kb-rel-pre></time></span>' +
         // web: the version chip is green on an active KB, neutral on an inactive one
         '<span class="chip ' + (kb.active ? 'chip-success' : 'chip-neutral') + ' kb-ver" data-ecp-tip tabindex="0" data-i18n-attr="title:ek.stActive" title="' + esc(T('ek.stActive', 'Đang hiệu lực')) + '">' + esc(kb.ver) + '</span></div>';

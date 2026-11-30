@@ -45,3 +45,23 @@
 .ws-todo { border: 1px dashed var(--border-strong); }
 .ws-doc-link { color: var(--text); text-decoration: none; }
 .ws-doc-link:hover { color: var(--link); text-decoration: underline; }
+
+/* "Ngày cập nhật" range picker: one field + popover calendar */
+.ws-date { position: relative; display: inline-flex; }
+.ws-date-btn { display: inline-flex; align-items: center; gap: var(--sp-2); color: var(--muted); text-align: left; cursor: pointer; }
+.ws-date-btn.is-set { color: var(--text); }
+.ws-date-btn .ico { width: 16px; height: 16px; }
+.ws-dp { top: calc(100% + var(--sp-1)); left: 0; width: 280px; }
+.ws-dp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--sp-2); text-transform: capitalize; }
+.ws-dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.ws-dp-dow { font-size: var(--fs-xs); color: var(--muted); padding: var(--sp-1) 0; }
+.ws-dp-day { height: var(--h-sm); border: 0; border-radius: var(--r-control); background: none; color: var(--text); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.ws-dp-day:hover:not(:disabled) { background: var(--field-bg); }
+.ws-dp-day:disabled { color: var(--border-strong); cursor: default; }
+.ws-dp-day.is-today { box-shadow: inset 0 0 0 1px var(--border-strong); }
+.ws-dp-day.in-range { background: var(--active-bg); border-radius: 0; }
+.ws-dp-day.is-end, .ws-dp-day.is-end:hover { background: var(--action); color: var(--on-action); }
+.ws-dp-hint { margin: var(--sp-2) 0 0; color: var(--muted); font-size: var(--fs-sm); }
+.ws-dp-foot { display: flex; justify-content: flex-end; gap: var(--sp-2); margin-top: var(--sp-2); }
+#f-src { width: 190px; }
+.ws-search { width: 280px; }

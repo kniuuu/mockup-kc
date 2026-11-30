@@ -148,16 +148,62 @@
     if (KBAPI && KBAPI.confirm) KBAPI.confirm({ title: 'Xóa khỏi Knowledge Base', body: msg, ok: 'Xóa khỏi KB', danger: true, onOk: go }); else if (confirm(msg)) go();
   }
 
+  /* "Ngày cập nhật": one field; the popover calendar takes two clicks (from, then to) and Áp dụng filters */
+  var dp = { y: NOW.getFullYear(), m: NOW.getMonth(), from: '', to: '' };
+  var ymd = function (y, m, d) { return y + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0'); };
+  var dmy = function (v) { return new Intl.DateTimeFormat(lang(), { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(v + 'T00:00')); };
+  function dateLabel() {
+    $('[data-date-label]').textContent = st.from ? dmy(st.from) + ' – ' + dmy(st.to || st.from) : 'Ngày cập nhật';
+    $('#f-date').classList.toggle('is-set', !!st.from);
+  }
+  function drawCal() {
+    var first = new Date(dp.y, dp.m, 1), days = new Date(dp.y, dp.m + 1, 0).getDate(), lead = (first.getDay() + 6) % 7;
+    $('[data-dp-month]').textContent = new Intl.DateTimeFormat(lang(), { month: 'long', year: 'numeric' }).format(first);
+    var h = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map(function (d) { return '<span class="ws-dp-dow">' + d + '</span>'; }).join('');
+    for (var i = 0; i < lead; i++) h += '<span></span>';
+    var today = ymd(NOW.getFullYear(), NOW.getMonth(), NOW.getDate());
+    for (var d = 1; d <= days; d++) {
+      var v = ymd(dp.y, dp.m, d), end = dp.to || dp.from;
+      var cls = (v === dp.from || v === dp.to ? ' is-end' : '') + (dp.from && v > dp.from && v < end ? ' in-range' : '') + (v === today ? ' is-today' : '');
+      h += '<button type="button" class="ws-dp-day' + cls + '" data-day="' + v + '"' + (v > today ? ' disabled' : '') + '>' + d + '</button>';
+    }
+    $('[data-dp-grid]').innerHTML = h;
+    $('[data-dp-hint]').textContent = !dp.from ? 'Chọn ngày bắt đầu' : !dp.to ? 'Chọn ngày kết thúc' : dmy(dp.from) + ' – ' + dmy(dp.to);
+  }
+  function initDatePicker() {
+    var pop = $('#dp-pop'), btn = $('#f-date');
+    var close = function () { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (!pop.hidden) { close(); return; }
+      dp.from = st.from; dp.to = st.to; pop.hidden = false; btn.setAttribute('aria-expanded', 'true'); drawCal();
+    });
+    pop.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var day = e.target.closest('[data-day]');
+      if (day) {
+        var v = day.getAttribute('data-day');
+        if (!dp.from || dp.to) { dp.from = v; dp.to = ''; } else if (v < dp.from) { dp.to = dp.from; dp.from = v; } else dp.to = v;
+        drawCal(); return;
+      }
+      if (e.target.closest('[data-dp-prev]')) { if (--dp.m < 0) { dp.m = 11; dp.y--; } drawCal(); }
+      if (e.target.closest('[data-dp-next]')) { if (++dp.m > 11) { dp.m = 0; dp.y++; } drawCal(); }
+      if (e.target.closest('[data-dp-clear]')) { dp.from = dp.to = ''; st.from = st.to = ''; dateLabel(); close(); st.page = 1; render(); }
+      if (e.target.closest('[data-dp-apply]')) { st.from = dp.from; st.to = dp.to || dp.from; dateLabel(); close(); st.page = 1; render(); }
+    });
+    document.addEventListener('click', close);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+  }
+
   function initSources() {
     $('[data-pane="sources"]').hidden = false;
     $('#q-doc').addEventListener('input', function (e) { st.q = e.target.value; st.page = 1; render(); });
     $('#f-src').addEventListener('change', function (e) { st.src = e.target.value; st.page = 1; render(); });
-    $('#f-from').addEventListener('change', function (e) { st.from = e.target.value; st.page = 1; render(); });
-    $('#f-to').addEventListener('change', function (e) { st.to = e.target.value; st.page = 1; render(); });
+    initDatePicker();
     $('#f-kind').addEventListener('change', function (e) { st.kind = e.target.value; st.page = 1; render(); });
     $('#f-eff').addEventListener('change', function (e) { st.eff = e.target.value; st.page = 1; render(); });
     $$('[data-clear]').forEach(function (b) { b.addEventListener('click', function () {
-      st.q = st.kind = st.eff = st.src = st.from = st.to = ''; st.page = 1; ['#q-doc', '#f-kind', '#f-eff', '#f-src', '#f-from', '#f-to'].forEach(function (x) { $(x).value = ''; }); render();
+      st.q = st.kind = st.eff = st.src = st.from = st.to = ''; st.page = 1; ['#q-doc', '#f-kind', '#f-eff', '#f-src'].forEach(function (x) { $(x).value = ''; }); dateLabel(); render();
     }); });
     $('[data-doc-pager]').addEventListener('click', function (e) { var b = e.target.closest('[data-page]'); if (b) { st.page = +b.getAttribute('data-page'); render(); } });
     $('[data-doc-rows]').addEventListener('click', function (e) {
