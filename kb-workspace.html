@@ -26,9 +26,14 @@
 <section data-pane="sources" hidden data-i18n-skip>
   <div class="page-toolbar">
     <label class="sr-only" for="q-doc">Tìm tài liệu</label>
-    <input id="q-doc" class="input ws-search" type="search" placeholder="Tìm theo tên tài liệu…" autocomplete="off">
+    <input id="q-doc" class="input ws-search" type="search" placeholder="Tìm theo tên, mã tài liệu hoặc người tải lên…" autocomplete="off">
     <label class="sr-only" for="f-kind">Loại tài liệu</label>
     <select id="f-kind" class="input ws-select"><option value="">Tất cả loại</option><option value="pdf">PDF</option><option value="word">Word</option><option value="ppt">PowerPoint</option><option value="xls">Excel</option><option value="img">Ảnh / scan</option></select>
+    <label class="sr-only" for="f-src">Nguồn tài liệu</label>
+    <select id="f-src" class="input ws-select"><option value="">Tất cả nguồn</option><option value="up">Tải lên</option><option value="sp">SharePoint</option><option value="s3">S3 (landing)</option></select>
+    <label class="sr-only" for="f-upd">Ngày cập nhật</label>
+    <select id="f-upd" class="input ws-select"><option value="">Mọi thời điểm cập nhật</option><option value="7">7 ngày qua</option><option value="30">30 ngày qua</option><option value="custom">Chọn khoảng ngày…</option></select>
+    <span class="ws-range" data-range-inputs hidden><label class="sr-only" for="f-from">Từ ngày</label><input id="f-from" class="input" type="date"><span aria-hidden="true">–</span><label class="sr-only" for="f-to">Đến ngày</label><input id="f-to" class="input" type="date"></span>
     <label class="sr-only" for="f-eff">Hiệu lực</label>
     <select id="f-eff" class="input ws-select"><option value="">Tất cả hiệu lực</option><option value="on">Có hiệu lực</option><option value="off">Hết hiệu lực</option></select>
     <button class="btn btn-ghost" type="button" data-clear hidden>Xóa lọc</button>
@@ -44,6 +49,7 @@
         <th class="c-type" scope="col">Loại</th>
         <th scope="col">Tên tài liệu</th>
         <th scope="col">Version</th>
+        <th scope="col">Hiệu lực</th>
         <th class="right" scope="col">Entities</th>
         <th class="right" scope="col">Relationships</th>
         <th scope="col">Người tải lên</th>

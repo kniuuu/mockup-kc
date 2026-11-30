@@ -16,7 +16,9 @@
 .tnum { font-variant-numeric: tabular-nums; }
 .right { text-align: right; }
 
-.ws-search { width: 300px; max-width: 100%; }
+.ws-range { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.ws-range .input { width: auto; }
+.ws-search { width: 340px; max-width: 100%; }
 .ws-select { width: auto; min-width: 160px; }
 .ws-table td { vertical-align: top; }
 .ws-table .c-type { width: 44px; }

@@ -40,7 +40,9 @@
     { id: 'd13', name: 'Hướng dẫn phân loại nợ', kind: 'word', src: 'sp', ver: 'v2.2', eff: 'on', by: 'Trần Minh Tuấn', ent: 52, rel: 98, at: '2026-11-04T13:10' },
     { id: 'd14', name: 'Quy trình giải ngân KHDN', kind: 'pdf', src: 'sp', ver: 'v1.5', eff: 'on', by: 'Nguyễn Thị Hà', ent: 66, rel: 131, at: '2026-11-02T10:00' }
   ];
-  var PAGE = 10, st = { q: '', kind: '', eff: '', page: 1 }, sel = {};
+  DOCS.forEach(function (d, i) { d.code = 'DOC-' + String(1021 + i * 7).padStart(5, '0'); });
+  var NOW = new Date('2026-11-30T15:30');
+  var PAGE = 10, st = { q: '', kind: '', eff: '', src: '', upd: '', from: '', to: '', page: 1 }, sel = {};
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
@@ -67,10 +69,18 @@
     }).join('');
   }
 
+  /* "Cập nhật" filter: last 7 / 30 days, or a custom from–to range (dates inclusive) */
+  function inRange(iso) {
+    var t = new Date(iso);
+    if (st.upd === '7' || st.upd === '30') return NOW - t <= st.upd * 864e5;
+    if (st.upd === 'custom') return (!st.from || t >= new Date(st.from + 'T00:00')) && (!st.to || t <= new Date(st.to + 'T23:59:59'));
+    return true;
+  }
   function filtered() {
     var q = norm(st.q.trim());
     return DOCS.filter(function (d) {
-      return (!q || norm(d.name).indexOf(q) !== -1) && (!st.kind || d.kind === st.kind) && (!st.eff || d.eff === st.eff);
+      return (!q || norm(d.name + ' ' + d.code + ' ' + d.by).indexOf(q) !== -1) && (!st.kind || d.kind === st.kind) &&
+        (!st.eff || d.eff === st.eff) && (!st.src || d.src === st.src) && inRange(d.at);
     });
   }
   function verChip(d) {
@@ -81,8 +91,9 @@
     return '<tr data-doc="' + d.id + '"' + (sel[d.id] ? ' class="selected"' : '') + (d.eff === 'off' ? ' data-off' : '') + '>' +
       '<td class="ws-ck"><input type="checkbox" data-ck="' + d.id + '"' + (sel[d.id] ? ' checked' : '') + ' aria-label="Chọn ' + esc(d.name) + '"></td>' +
       '<td class="c-type"><span class="file-ico sm ft-' + d.kind + '">' + KIND[d.kind] + '</span></td>' +
-      '<td><a class="link bold ws-doc-link" href="document-workspace.html?kb=' + kb.id + '&amp;doc=' + d.id + '">' + esc(d.name) + '</a><div class="ws-src">' + esc(SRC[d.src]) + '</div></td>' +
+      '<td><a class="link bold ws-doc-link" href="document-workspace.html?kb=' + kb.id + '&amp;doc=' + d.id + '">' + esc(d.name) + '</a><div class="ws-src"><span class="mono">' + d.code + '</span> · ' + esc(SRC[d.src]) + '</div></td>' +
       '<td>' + verChip(d) + '</td>' +
+      '<td><button type="button" role="switch" class="switch switch-sm" data-eff-switch="' + d.id + '" aria-checked="' + (d.eff === 'on') + '" aria-label="Hiệu lực của ' + esc(d.name) + '" title="' + (d.eff === 'on' ? 'Có hiệu lực: bấm để chuyển sang hết hiệu lực' : 'Hết hiệu lực: bấm để chuyển sang có hiệu lực') + '"></button></td>' +
       '<td class="right tnum">' + num(d.ent) + '</td>' +
       '<td class="right tnum">' + num(d.rel) + '</td>' +
       '<td class="nowrap">' + esc(d.by) + '</td>' +
@@ -99,7 +110,7 @@
     $('[data-doc-range]').textContent = rows.length ? 'Hiển thị ' + (start + 1) + '–' + (start + view.length) + ' / ' + rows.length + ' tài liệu' : '';
     var p = ''; for (var i = 1; i <= pages; i++) p += '<button type="button" data-page="' + i + '"' + (i === st.page ? ' aria-current="page"' : '') + '>' + i + '</button>';
     $('[data-doc-pager]').innerHTML = pages > 1 ? p : '';
-    $('[data-clear]').hidden = !(st.q || st.kind || st.eff);
+    $('[data-clear]').hidden = !(st.q || st.kind || st.eff || st.src || st.upd);
     var n = Object.keys(sel).length;
     $('[data-bulk]').hidden = !n;
     $('[data-bulk-n]').textContent = 'Đã chọn ' + n + ' tài liệu';
@@ -130,15 +141,27 @@
   function initSources() {
     $('[data-pane="sources"]').hidden = false;
     $('#q-doc').addEventListener('input', function (e) { st.q = e.target.value; st.page = 1; render(); });
+    $('#f-src').addEventListener('change', function (e) { st.src = e.target.value; st.page = 1; render(); });
+    $('#f-upd').addEventListener('change', function (e) {
+      st.upd = e.target.value; $('[data-range-inputs]').hidden = st.upd !== 'custom'; st.page = 1; render();
+    });
+    $('#f-from').addEventListener('change', function (e) { st.from = e.target.value; st.page = 1; render(); });
+    $('#f-to').addEventListener('change', function (e) { st.to = e.target.value; st.page = 1; render(); });
     $('#f-kind').addEventListener('change', function (e) { st.kind = e.target.value; st.page = 1; render(); });
     $('#f-eff').addEventListener('change', function (e) { st.eff = e.target.value; st.page = 1; render(); });
     $$('[data-clear]').forEach(function (b) { b.addEventListener('click', function () {
-      st.q = st.kind = st.eff = ''; st.page = 1; $('#q-doc').value = ''; $('#f-kind').value = ''; $('#f-eff').value = ''; render();
+      st.q = st.kind = st.eff = st.src = st.upd = st.from = st.to = ''; st.page = 1; ['#q-doc', '#f-kind', '#f-eff', '#f-src', '#f-upd', '#f-from', '#f-to'].forEach(function (x) { $(x).value = ''; }); $('[data-range-inputs]').hidden = true; render();
     }); });
     $('[data-doc-pager]').addEventListener('click', function (e) { var b = e.target.closest('[data-page]'); if (b) { st.page = +b.getAttribute('data-page'); render(); } });
     $('[data-doc-rows]').addEventListener('click', function (e) {
       var k = e.target.closest('.ws-kebab');
       if (k) { e.stopPropagation(); if (menuDoc && menuDoc.id === k.getAttribute('data-menu-for')) closeMenu(); else openMenu(k); return; }
+    });
+    $('[data-doc-rows]').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-eff-switch]'); if (!b) return;
+      var d = DOCS.filter(function (x) { return x.id === b.getAttribute('data-eff-switch'); })[0];
+      d.eff = d.eff === 'on' ? 'off' : 'on'; render();
+      toast('"' + d.name + '" ' + (d.eff === 'on' ? 'đã chuyển sang có hiệu lực.' : 'đã chuyển sang hết hiệu lực.'));
     });
     $('[data-doc-rows]').addEventListener('change', function (e) {
       var c = e.target.closest('[data-ck]'); if (!c) return;
