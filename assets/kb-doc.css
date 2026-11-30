@@ -259,6 +259,20 @@ button.kd-vseg:hover { background: var(--surface-2); }
 .kd-ge.is-new .kd-ge-l { stroke: var(--chip-success-fg); stroke-dasharray: 5 3; opacity: 1; }
 .kd-ge.is-mod .kd-ge-l { stroke: var(--chip-warning-fg); stroke-dasharray: 5 3; opacity: 1; }
 .kd-gn.is-dim, .kd-ge.is-dim { opacity: .22; }
+/* lexical layer (read-only): documents = squared boxes, chunks = pills, links dashed */
+.kd-glayers { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.kd-gl { cursor: pointer; outline: none; }
+.kd-gl rect { fill: var(--surface); stroke: var(--muted); stroke-width: 1.5; }
+.kd-gl.is-doc rect { fill: var(--chip-neutral-bg); stroke-width: 2; }
+.kd-gl text { fill: var(--text); font-size: 11px; font-weight: 600; text-anchor: middle; pointer-events: none; }
+.kd-gl.is-chunk text { font-family: var(--font-mono, monospace); font-weight: 500; }
+.kd-gl.is-sel rect, .kd-gl:focus-visible rect { stroke: var(--text); stroke-width: 2.5; }
+.kd-gle line { stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+.kd-gle.is-on line { stroke: var(--text); stroke-width: 1.6; }
+.kd-gl.is-dim, .kd-gle.is-dim { opacity: .22; }
+.kd-lsw { display: inline-block; width: 12px; height: 10px; margin-right: 6px; border: 1.5px solid var(--muted); border-radius: 2px; background: var(--chip-neutral-bg); vertical-align: -1px; flex: none; box-sizing: border-box; }
+.kd-lsw.is-chunk { border-radius: 5px; background: var(--surface); }
+.kd-lsw.is-link { height: 0; border-width: 1.5px 0 0; border-style: dashed; border-radius: 0; background: none; vertical-align: 3px; }
 .kd-glist { margin: 0; padding-left: var(--sp-4); font-size: var(--fs-sm); }
 .kd-glist li { margin-bottom: var(--sp-1); }
 .kd-req { color: var(--chip-error-fg); }

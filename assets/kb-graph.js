@@ -153,6 +153,16 @@
     unsaved: function () { return !same(S.GW, S.GD); }, hasGraphDraft: function () { return !same(S.GD, S.GP); },
     refreshChrome: empty, rerender: rerender,
     pane: function (name, fn) { PANE = fn; },
+    /* Lexical layer at KB level: the source documents; each entity links to the documents it was extracted from.
+       Chunks are one level down: the document's own graph (Document Detail › Knowledge Graph) shows them. */
+    lexical: function (G) {
+      var used = {}, nodes = [], edges = [];
+      G.nodes.forEach(function (n) { (n.ev || []).forEach(function (d) { if (DOCS[d]) { used[d] = 1; edges.push({ from: n.id, to: 'L:' + d, type: 'MENTIONED_IN' }); } }); });
+      Object.keys(DOCS).filter(function (d) { return used[d]; }).forEach(function (d) {
+        nodes.push({ id: 'L:' + d, kind: 'doc', name: DOCS[d], sub: d.toUpperCase(), href: 'kb-document.html?kb=' + encodeURIComponent(kb.id) + '&doc=' + d + '&tab=graph' });
+      });
+      return { nodes: nodes, edges: edges };
+    },
     /* evidence at KB level = the source documents; a link opens that document's own graph */
     evHtml: function (ev) {
       return ev && ev.length ? ev.map(function (d) { return '<a class="link text-sm" target="_top" href="kb-document.html?kb=' + encodeURIComponent(kb.id) + '&amp;doc=' + d + '&amp;tab=graph">' + esc(DOCS[d] || d) + '</a>'; }).join('<br>') : '<span class="muted">Thêm thủ công, chưa có tài liệu nguồn</span>';
