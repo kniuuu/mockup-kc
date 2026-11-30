@@ -1,8 +1,11 @@
 /* Per-KB Transformation Job (transformation-job-kb.html, as kb-jobs-screen.tsx): the runs of one Knowledge Base in
- * Running | History tabs (opens on Running while a run is active); a run expands to its documents. Mock data: ECP_TJ. */
+ * Running | History tabs (opens on Running while a run is active); a run expands to its documents. Mock data: ECP_TJ.
+ * Also the Construction tab of kb-workspace.html: there the markup sits in [data-kbj-root] and the page title is left alone. */
 (function () {
   function boot() {
   var TJ = window.ECP_TJ, I = window.ECP_I18N; if (!TJ) return;
+  var host = document.querySelector('[data-kbj-root]'), root = host || document;
+  if (!root.querySelector('[data-kbj-body]')) return;
   var E = TJ.esc, T = TJ.T;
   var D = I && I.dict;
   var add = {
@@ -19,11 +22,10 @@
   var counts = { running: 0, history: 0 };
   jobs.forEach(function (j) { counts[tabOf(j)]++; });
   var tab = counts.running ? 'running' : 'history', open = null;
-  var body = document.querySelector('[data-kbj-body]');
-  document.querySelectorAll('[data-kb-name]').forEach(function (n) { n.textContent = name; });
-  var h1 = document.querySelector('#main h1'); if (h1) h1.textContent = 'Transformation Job · ' + name;
-  var up = document.querySelector('[data-kbj-upload]'); if (up) up.href = 'kb-upload.html?kb=' + encodeURIComponent(kb);
-  document.title = name + ' · Transformation Job';
+  var body = root.querySelector('[data-kbj-body]');
+  root.querySelectorAll('[data-kb-name]').forEach(function (n) { n.textContent = name; });
+  var up = root.querySelector('[data-kbj-upload]'); if (up) up.href = 'kb-upload.html?kb=' + encodeURIComponent(kb);
+  if (!host) { var h1 = document.querySelector('#main h1'); if (h1) h1.textContent = 'Transformation Job · ' + name; document.title = name + ' · Transformation Job'; }
 
   function docs(j) {
     var rows = TJ.docs(j).slice(0, 100).map(function (d) {
@@ -64,7 +66,7 @@
       }).join('') + '</tbody></table>';
     if (I) I.apply(body);
   }
-  document.querySelector('[role=tablist]').addEventListener('click', function (e) {
+  root.querySelector('[role=tablist]').addEventListener('click', function (e) {
     var b = e.target.closest('[role=tab]'); if (!b) return;
     tab = b.id.replace('kbj-tab-', ''); open = null; render();
   });

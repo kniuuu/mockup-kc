@@ -15,6 +15,8 @@
 <script src="assets/kb-ws-overview.js"></script>
 <script src="assets/kb-ws-quality.js"></script>
 <script src="assets/kb-ws-quality-fix.js"></script>
+<script src="assets/tj-data.js"></script>
+<script src="assets/tj-kb.js"></script>
 </head>
 <body>
 <div class="app">
@@ -67,10 +69,16 @@
 <section data-pane="overview" hidden data-i18n-skip></section>
 <section data-pane="quality" hidden data-i18n-skip></section>
 
-<section class="card empty ws-todo" data-pane="todo" hidden data-i18n-skip>
-  <h2 class="empty-title" data-todo-title></h2>
-  <p class="empty-body" data-todo-body></p>
+<!-- Ontology and Explorer reuse the Ontology Studio and Knowledge Graph screens in embed mode (?embed=1), set by kb-ws.js -->
+<section class="ws-framepane" data-pane="ontology" hidden><iframe class="ws-frame" title="Ontology của Knowledge Base" data-ws-frame></iframe></section>
+<!-- Construction: the per-KB Transformation Job list (transformation-job-kb.html), filled by tj-kb.js -->
+<section class="tj-main ws-framepane" data-pane="construction" hidden>
+<section class="card fill-card job-card is-flush" aria-labelledby="kbj-h" data-kbj-root><h2 id="kbj-h" class="sr-only">Construction</h2>
+<div class="art-head"><div data-i18n-attr="aria-label:tj.runs" class="tabs" role="tablist" aria-label="Lượt chạy"><button data-i18n="common.running" role="tab" type="button" id="kbj-tab-running" aria-controls="kbj-panel" aria-selected="false">Đang chạy</button><button data-i18n="common.history" role="tab" type="button" id="kbj-tab-history" aria-controls="kbj-panel" aria-selected="false">Lịch sử</button></div></div>
+<div class="art-panel" role="tabpanel" id="kbj-panel"><div class="fill-body" data-kbj-body></div></div>
 </section>
+</section>
+<section class="ws-framepane" data-pane="explorer" hidden><iframe class="ws-frame" title="Knowledge Graph của Knowledge Base" data-ws-frame></iframe></section>
 </main>
 </div>
 <dialog class="q-dialog ws-kb-edit" aria-labelledby="kbe-t" data-kb-edit data-i18n-skip>

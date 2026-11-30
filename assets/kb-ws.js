@@ -1,6 +1,6 @@
 /* KB workspace (kb-workspace.html?kb=<id>&tab=<tab>): KB header + 6 tabs (P1 spec §III.2).
-   Built so far: Overview (kb-ws-overview.js), Document (tab key 'sources': the KB's successfully processed documents) and Quality (kb-ws-quality.js).
-   Ontology, Construction and Explorer show a "coming next" placeholder. */
+   Overview (kb-ws-overview.js), Document (tab key 'sources': the KB's successfully processed documents), Quality (kb-ws-quality.js),
+   Construction (the per-KB Transformation Job list, tj-kb.js), Ontology and Explorer (Ontology Studio / Knowledge Graph in an embed frame). */
 (function () {
   var KBAPI = window.ECP_KB;
   var qs = new URLSearchParams(location.search);
@@ -9,10 +9,12 @@
     ['overview', 'Overview'], ['sources', 'Document'], ['ontology', 'Ontology'],
     ['construction', 'Construction'], ['quality', 'Quality'], ['explorer', 'Explorer']
   ];
-  var TAB_NOTE = {
-    ontology: 'Ontology riêng của Knowledge Base: entity types, relationship types (thay cho menu Ontology Studio chung).',
-    construction: 'Các job xử lý của riêng Knowledge Base này (thay cho menu Transformation Job chung).',
-    explorer: 'Tìm kiếm và khám phá Knowledge Graph của Knowledge Base.'
+  /* Ontology Studio scope per KB (mock: only these KBs have their own ontology; the rest use Global).
+     The Knowledge Graph fixture is one shared sample graph (ecp-graph-data.js), not split per KB yet. */
+  var ONT_KB = { 'credit-corp': 'tddn', card: 'the' };
+  var FRAME = {
+    ontology: function () { return 'config-ontology.html?embed=1' + (ONT_KB[kb.id] ? '&kb=' + ONT_KB[kb.id] : ''); },
+    explorer: function () { return 'knowledge-graph.html?embed=1'; }
   };
   var tab = qs.get('tab') || 'sources';
 
@@ -216,11 +218,13 @@
     /* the upload button sits in the header, so it works on every tab */
     $$('[data-upload]').forEach(function (b) { b.addEventListener('click', function (e) { e.preventDefault(); toast('Màn Upload tài liệu sẽ dựng ở bước sau.'); }); });
     if (tab === 'sources') initSources();
-    else if (window.KBWS[tab]) { $('[data-pane="' + tab + '"]').hidden = false; window.KBWS[tab]($('[data-pane="' + tab + '"]')); }
     else {
-      var p = $('[data-pane="todo"]'); p.hidden = false;
-      $('[data-todo-title]').textContent = TABS.filter(function (t) { return t[0] === tab; })[0][1];
-      $('[data-todo-body]').textContent = TAB_NOTE[tab] + ' Màn này sẽ dựng ở các bước sau.';
+      var pane = $('[data-pane="' + tab + '"]'); if (!pane) return;
+      pane.hidden = false;
+      /* full-height tabs: the pane fills the rest of the viewport */
+      if (pane.classList.contains('ws-framepane')) $('#main').classList.add('ws-fill');
+      if (FRAME[tab]) $('[data-ws-frame]', pane).src = FRAME[tab]();
+      if (window.KBWS[tab]) window.KBWS[tab](pane);
     }
   });
 })();

@@ -203,3 +203,8 @@
 }
 .table.qa-table thead th { white-space: nowrap; }
 .ov-tl li { grid-template-columns: 16px minmax(0, 1fr) 128px 140px; }
+/* Ontology / Construction / Explorer: the pane fills the viewport below the KB header */
+.ws-main.ws-fill { height: calc(100vh - 64px); box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; }
+.ws-fill > .ws-head { flex: none; }
+.ws-framepane:not([hidden]) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ws-frame { flex: 1; width: 100%; min-height: 0; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }

@@ -3961,3 +3961,22 @@ body.es-flat .chunk[hidden] { display: none; }
 .tj-main .kbj-acts .btn .ico { width: 14px; height: 14px; }
 .jd-main .art-chips[hidden] { display: none; }
 .jd-main .jd-checksum { word-break: break-all; }
+
+/* ?embed=1 (screens.js): screen inside a KB workspace tab frame. Keeps only the screen's own tools. */
+html.is-embed .sidebar, html.is-embed .hdr-brand, html.is-embed .sb-toggle, html.is-embed .hdr-back, html.is-embed .user-menu,
+html.is-embed .breadcrumb > a, html.is-embed .breadcrumb > .sep, html.is-embed .breadcrumb > .crumb-current, html.is-embed #crumb-preset { display: none; }
+html.is-embed .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; }
+html.is-embed .app-main { grid-column: 1; }
+html.is-embed .app-header { height: 48px; }
+html.is-embed .app-main.cfg-main { height: calc(100vh - 48px); }
+html.is-embed .app:has(.kg-main) .app-header { display: none; }
+html.is-embed .kg-layout { height: 100vh; }
+html.is-embed .breadcrumb .crumb-slot::before { content: none; }
+html.is-embed .app .hdr-main { padding-left: var(--sp-4); }
+html.is-embed .kg-layout .chat-panel { top: 0; }
+/* the frame is narrower than the window: keep the chat column beside the graph (as on desktop) instead of the overlay drawer */
+@media (min-width: 900px) {
+  html.is-embed .kg-layout:not(.chat-collapsed) { grid-template-columns: minmax(0, 1fr) minmax(0, min(var(--kg-chat-w, 360px), 40%)); }
+  html.is-embed .kg-layout .chat-panel { position: relative; top: auto; width: auto; box-shadow: none; }
+}
+

@@ -2091,7 +2091,7 @@
     var v = params.get('version'); if (VERSIONS.some(function (x) { return x.v === v; })) state.version = v;
     // ≤1280px: tree collapsed by default (session-persisted user choice wins); minimap hidden via CSS
     var trPref = null; try { trPref = sessionStorage.getItem('os-tree-open'); } catch (e) { }
-    if (trPref === '0' || (trPref === null && window.innerWidth <= 1280)) state.treeOpen = false;
+    if (trPref === '0' || (trPref === null && window.innerWidth <= 1280 && params.get('embed') !== '1')) state.treeOpen = false;   // embedded in a KB tab: tree open
     document.addEventListener('click', function (ev) { if (ev.target.closest && ev.target.closest('[data-tree-reopen]')) setTreeOpen(true); });
     document.addEventListener('click', function (ev) { var b = ev.target.closest && ev.target.closest('[data-cview]'); if (!b || b.getAttribute('data-cview') === state.cview) return; state.cview = b.getAttribute('data-cview'); applyCView(); renderTree(); var nb = document.querySelector('#os-tree [data-cview="' + state.cview + '"]'); if (nb) nb.focus(); });
     // <1200px the property panel is an overlay drawer (assets/ontology.css): start closed, open on selection

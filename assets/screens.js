@@ -8,6 +8,8 @@
   var SRC = (I18N && I18N.src) || function (el, v) { if (el) el.textContent = v; };
   function onLang(fn) { if (I18N) I18N.onChange(fn); }
   var params = new URLSearchParams(location.search);
+  // ?embed=1: the screen is shown inside another screen's frame (KB workspace Ontology / Explorer tabs): no sidebar, brand or breadcrumb
+  if (params.get('embed') === '1') root.classList.add('is-embed');
   var saved = params.get('theme') || localStorage.getItem('ecp-theme') ||
     (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   root.setAttribute('data-theme', saved === 'dark' ? 'dark' : 'light');
