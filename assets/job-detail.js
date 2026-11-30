@@ -134,10 +134,23 @@
 
     // ---------- selected document panel ----------
     function note(text, err) { return text ? '<div class="text-xs ' + (err ? 'jstep-note-err' : 'muted') + '">' + esc(text) + '</div>' : ''; }
-    function stepLi(cls, sub, key, label, notes) {
+    function stepLi(cls, sub, key, label, notes, err) {
       var glyph = cls === 'is-done' ? '✓' : cls === 'is-running' ? '●' : cls === 'is-failed' ? '!' : '';
-      return '<li class="jstep' + (sub ? ' jstep-sub' : '') + ' ' + cls + '"><span class="jstep-dot" aria-hidden="true">' + glyph + '</span><div><div class="jstep-t">' + esc(T(key, label)) +
-        '<span class="sr-only"> · ' + esc(T('jd.stepState.' + cls, { 'is-done': 'Hoàn tất', 'is-running': 'Đang chạy', 'is-failed': 'Lỗi', 'is-pending': 'Chưa chạy' }[cls])) + '</span></div>' + notes + '</div></li>';
+      var t = esc(T(key, label)) + '<span class="sr-only"> · ' + esc(T('jd.stepState.' + cls, { 'is-done': 'Hoàn tất', 'is-running': 'Đang chạy', 'is-failed': 'Lỗi', 'is-pending': 'Chưa chạy' }[cls])) + '</span>';
+      // the step where the error happened: a toggle; its detail opens right under the row, the tree stays as it is
+      var head = err ? '<button class="jstep-errbtn" type="button" data-step-err="' + err.k + '" aria-expanded="' + err.open + '" aria-controls="jd-err-' + err.k + '"><span class="jstep-t">' + t + '</span><span class="chip chip-error">' + esc(T('common.errors', 'Lỗi')) + '</span></button>'
+        : '<div class="jstep-t">' + t + '</div>';
+      return '<li class="jstep' + (sub ? ' jstep-sub' : '') + ' ' + cls + (err && err.open ? ' is-open' : '') + '"><span class="jstep-dot" aria-hidden="true">' + glyph + '</span><div class="jstep-body">' + head + notes + (err && err.open ? errBox(err) : '') + '</div></li>';
+    }
+    // error detail of one step: message, error code (+ copy), result of that step, time; missing result / time rows are hidden
+    function errBox(err) {
+      var d = err.d, code = TJ.docErrCode(d), r = d.res;
+      var row = function (l, v) { return '<dt>' + esc(l) + '</dt><dd>' + v + '</dd>'; };
+      return '<div class="jd-errbox" id="jd-err-' + err.k + '" role="region" aria-label="' + esc(T('jd.errDetail', 'Chi tiết lỗi')) + '">' +
+        '<p class="jd-errbox-msg"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/></svg>' + esc(TJ.docErr(d)) + '</p><dl>' +
+        row(T('jd.errCode', 'Mã lỗi'), code ? '<span class="jd-errcode"><code class="mono">' + esc(code) + '</code><button class="icon-btn is-sm" type="button" data-copy-code="' + esc(code) + '" title="' + esc(T('jd.copyCode', 'Sao chép mã lỗi')) + '" aria-label="' + esc(T('jd.copyCode', 'Sao chép mã lỗi')) + '"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg></button></span>' : '<span class="muted">' + esc(T('jd.errNoCode', 'Chưa có mã lỗi')) + '</span>') +
+        (r ? row(T('jd.errResult', 'Kết quả'), esc(T('jd.errResultLine', '{ok}/{total} {unit} thành công · {err} lỗi', { ok: TJ.fmtInt(r[0]), total: TJ.fmtInt(r[1]), unit: r[2], err: TJ.fmtInt(r[1] - r[0]) }))) : '') +
+        (d.at ? row(T('jd.errAt', 'Thời điểm'), '<span class="tnum">' + esc(TJ.fmtAt(job, d.at)) + '</span>') : '') + '</dl></div>';
     }
     function pipelineHtml(d) {
       var info = d.info || {}, html = '';
@@ -150,14 +163,19 @@
           else if (cls === 'is-done' && info.acq) n = note(T('jd.n.downloaded', 'Đã tải · checksum mới · {t}', { t: TJ.fmtTime(job, info.acq) }));
         }
         if (s.k === 'processing' && cls === 'is-done' && info.pages != null) n = note(T('jd.n.pages', '{p} trang · OCR {o} trang', { p: TJ.fmtInt(info.pages), o: TJ.fmtInt(info.ocr || 0) }));
-        if (cls === 'is-failed') n = note(TJ.docErr(d), true);
-        html += stepLi(cls, false, s.key, s.label, n);
+        // the error sits on the deepest step that failed: a sub-step when the document records one, else the stage.
+        // A parent with a failed sub-step is Lỗi too (never Hoàn tất), but only the sub-step opens the detail.
+        var subFail = cls === 'is-failed' && s.subs && d.sub != null;
+        var err = cls === 'is-failed' && !subFail ? { k: s.k, d: d, open: S.err === s.k } : null;
+        if (err && !err.open) n = note(TJ.docErr(d), true);
+        html += stepLi(cls, false, s.key, s.label, n, err);
         (s.subs || []).forEach(function (sb, j) {
-          var c2 = cls === 'is-running' ? (j < d.sub ? 'is-done' : j === d.sub ? 'is-running' : 'is-pending') : cls === 'is-done' ? 'is-done' : 'is-pending';
-          var n2 = '';
+          var c2 = cls === 'is-running' || subFail ? (j < d.sub ? 'is-done' : j === d.sub ? (subFail ? 'is-failed' : 'is-running') : 'is-pending') : cls === 'is-done' ? 'is-done' : 'is-pending';
+          var n2 = '', e2 = c2 === 'is-failed' ? { k: sb[0], d: d, open: S.err === sb[0] } : null;
           if (sb[0] === 'chunking' && c2 !== 'is-pending' && info.chunks != null) n2 = note(T('jd.n.chunks', '{n} chunk', { n: TJ.fmtInt(info.chunks) }));
-          if (sb[0] === 'embedding' && c2 !== 'is-pending' && info.vectors != null) n2 = note(T('jd.n.vectors', '{a} / {b} vector', { a: TJ.fmtInt(info.vectors), b: TJ.fmtInt(info.chunks) }));
-          html += stepLi(c2, true, sb[1], sb[2], n2);
+          if (sb[0] === 'embedding' && c2 !== 'is-pending' && c2 !== 'is-failed' && info.vectors != null) n2 = note(T('jd.n.vectors', '{a} / {b} vector', { a: TJ.fmtInt(info.vectors), b: TJ.fmtInt(info.chunks) }));
+          if (e2 && !e2.open) n2 = note(TJ.docErr(d), true);
+          html += stepLi(c2, true, sb[1], sb[2], n2, e2);
         });
       });
       return '<ol class="jsteps jd-pipe">' + html + '</ol>';
@@ -166,22 +184,19 @@
       var d = docById(S.doc);
       split.classList.toggle('side-closed', !(S.open && d));
       if (!d) return;
+      if (S.errFor !== d.id) { S.err = null; S.errFor = d.id; }   // another document: never show the previous one's error
       $('jd-d-name').textContent = d.name; $('jd-d-id').textContent = d.id;
       var st = TJ.DOC_ST[d.st], stLabel = T(st[0], st[1]) + (d.st === 'processing' && d.pct != null ? ' · ' + d.pct + '%' : '');
       var fmt = TJ.formatLabel(d.name), type = d.docType ? d.docType + ' · ' + fmt : fmt;
       var change = d.change === 'new' ? '<span class="jd-change-new">' + esc(T('jd.change.new', 'Mới')) + '</span>' : esc(T('jd.change.modified', 'Đã sửa'));
-      var err = TJ.docErr(d), stage = d.st === 'error' ? TJ.STAGES[d.stage] : null;
       body.innerHTML = '<dl class="kv">' +
         '<dt>' + esc(T('jd.size', 'Kích thước')) + '</dt><dd>' + esc(TJ.fmtSize(d.mb)) + '</dd>' +
-        '<dt>' + esc(T('qap.dChange', 'Thay đổi')) + '</dt><dd>' + change + '</dd>' +
-        '<dt>' + esc(T('web.tj.checksum', 'Mã kiểm tra (SHA-256)')) + '</dt><dd class="mono jd-checksum text-xs">' + esc(sum(d.id)) + '</dd></dl>' +
-        (err ? '<p class="jd-errsum" role="note"><b>' + esc(T(stage.key, stage.label)) + ':</b> ' + esc(err) + '</p>' : '') +
+        '<dt>' + esc(T('qap.dChange', 'Thay đổi')) + '</dt><dd>' + change + '</dd></dl>' +
         '<h3 class="sub-h jd-pipe-h">' + esc(T('jd.pipeline', 'Pipeline xử lý')) + '</h3>' + pipelineHtml(d);
       sideFoot.innerHTML = TJ.docActHtml(d) +
         '<a class="btn btn-secondary" href="' + esc(TJ.kbHref(job)) + '">' + esc(T('tj.openKb', 'Mở tri thức')) + '</a>';
     }
     // compact job + KB context row: job ID, trigger, KB, source (name, path as secondary + tooltip), start date
-    function sum(id) { var h = '', n = 0, i; for (i = 0; i < id.length; i++) n = (n * 31 + id.charCodeAt(i)) >>> 0; for (i = 0; i < 8; i++) { n = (n * 1103515245 + 12345) >>> 0; h += ('00000000' + n.toString(16)).slice(-8); } return h; } // mock SHA-256
     function renderMeta() {
       function item(label, value, sub, title) {
         return '<div class="jd-meta-item"><dt>' + esc(label) + '</dt><dd class="job-ell" title="' + esc(title || value) + '">' + esc(value) +
@@ -277,6 +292,18 @@
       render();
     }
     sideFoot.addEventListener('click', docAction);
+    // pipeline: open / close the error detail of a step (click the open row again to close); copy its error code
+    body.addEventListener('click', function (e) {
+      var c = e.target.closest('[data-copy-code]');
+      if (c) {
+        var code = c.getAttribute('data-copy-code'), ok = function () { toast(T('jd.codeCopied', 'Đã sao chép mã lỗi')); };
+        if (navigator.clipboard) navigator.clipboard.writeText(code).then(ok, function () { toast(T('esa.copyFailed', 'Không sao chép được, hãy thử lại.')); }); else ok();
+        return;
+      }
+      var b = e.target.closest('[data-step-err]'); if (!b) return;
+      var k = b.getAttribute('data-step-err'); S.err = S.err === k ? null : k; renderPanel();
+      var again = body.querySelector('[data-step-err="' + k + '"]'); if (again) again.focus();
+    });
     rowsBox.addEventListener('click', docAction, true);
     // compilation Re-run: no confirm (as the app); the type starts again, planning its packages
     if ($('jd-comp')) $('jd-comp').addEventListener('click', function (e) {

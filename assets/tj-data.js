@@ -13,7 +13,11 @@
   function lang() { return (I && I.lang) || 'vi'; }
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   // labels added with the URD job statuses (EN for the language switch)
-  var ADD = { 'tj.st.pending': ['Chờ xử lý', 'Pending'], 'tj.st.partialError': ['Lỗi một phần', 'Partially failed'] };
+  var ADD = { 'tj.st.pending': ['Chờ xử lý', 'Pending'], 'tj.st.partialError': ['Lỗi một phần', 'Partially failed'],
+    'jd.err.embedTimeout': ['Hết thời gian chờ khi tạo embedding', 'Timed out while creating embeddings'],
+    'jd.errCode': ['Mã lỗi', 'Error code'], 'jd.errResult': ['Kết quả', 'Result'], 'jd.errAt': ['Thời điểm', 'Time'],
+    'jd.errNoCode': ['Chưa có mã lỗi', 'No error code yet'], 'jd.copyCode': ['Sao chép mã lỗi', 'Copy error code'], 'jd.codeCopied': ['Đã sao chép mã lỗi', 'Error code copied'],
+    'jd.errResultLine': ['{ok}/{total} {unit} thành công · {err} lỗi', '{ok}/{total} {unit} succeeded · {err} failed'] };
   if (I && I.dict) Object.keys(ADD).forEach(function (k) { if (!I.dict.vi[k]) { I.dict.vi[k] = ADD[k][0]; I.dict.en[k] = ADD[k][1]; } });
 
   var STAGES = [
@@ -24,15 +28,16 @@
     { k: 'compilation', key: 'tj.stg.compilation', label: 'Compilation' }
   ];
 
-  // error reasons: [i18n key, vi]
+  // error reasons: [i18n key, vi, error code returned by the system (null = none yet)]
   var ERR = {
-    ocrBlurry: ['jd.err.ocrBlurry', 'Lỗi OCR (ảnh mờ)'],
-    corrupted: ['jd.err.corrupted', 'Tệp bị hỏng'],
-    over50: ['jd.err.over50', 'Vượt 50 MB'],
-    ocrTimeout: ['jd.err.ocrTimeout', 'Lỗi OCR (quá thời gian, trang 41–58)'],
-    lowRes: ['tj.lowResolutionImage96Dpi', 'Ảnh độ phân giải thấp (96 dpi)'],
-    ocrRetryable: ['jd.err.ocrRetryable', 'Lỗi OCR (có thể chạy lại)'],
-    unsupportedZip: ['jd.err.unsupportedZip', 'Định dạng không hỗ trợ (.zip)']
+    ocrBlurry: ['jd.err.ocrBlurry', 'Lỗi OCR (ảnh mờ)', 'OCR_LOW_QUALITY'],
+    corrupted: ['jd.err.corrupted', 'Tệp bị hỏng', null],
+    over50: ['jd.err.over50', 'Vượt 50 MB', 'FILE_TOO_LARGE'],
+    ocrTimeout: ['jd.err.ocrTimeout', 'Lỗi OCR (quá thời gian, trang 41–58)', 'OCR_TIMEOUT'],
+    lowRes: ['tj.lowResolutionImage96Dpi', 'Ảnh độ phân giải thấp (96 dpi)', 'IMAGE_LOW_RESOLUTION'],
+    ocrRetryable: ['jd.err.ocrRetryable', 'Lỗi OCR (có thể chạy lại)', 'OCR_RETRYABLE'],
+    unsupportedZip: ['jd.err.unsupportedZip', 'Định dạng không hỗ trợ (.zip)', 'UNSUPPORTED_FORMAT'],
+    embedTimeout: ['jd.err.embedTimeout', 'Hết thời gian chờ khi tạo embedding', 'EMBEDDING_TIMEOUT']
   };
 
   // status: running | queued | failed | partial | done | skipped (+ cancelled, set in-session by Cancel)
@@ -68,8 +73,8 @@
       { id: 'DOC-001963', name: 'quy-trinh-dao-tao.pdf', docType: 'Quy trình', mb: 1.3, change: 'modified', st: 'processing', pct: 85, stage: 3, sub: 1, at: [10, 48, 12], info: {} }
     ],
     '4826': [
+      { id: 'DOC-001983', name: 'huong-dan-tham-dinh-ho-so.pdf', docType: 'Hướng dẫn', mb: 3.6, change: 'new', st: 'error', pct: 58, stage: 2, sub: 1, err: 'embedTimeout', res: [12, 14, 'chunk'], at: [10, 46, 20], info: { acq: [10, 42, 9], pages: 22, ocr: 0, chunks: 14, vectors: 12 } },
       { id: 'DOC-001982', name: 'quy-dinh-cap-tin-dung-khdn.png', docType: 'Quy định', mb: 4.2, change: 'new', st: 'error', pct: 27, stage: 1, err: 'ocrBlurry', at: [10, 42, 48], info: { acq: [10, 42, 31] } },
-      { id: 'DOC-001983', name: 'huong-dan-tham-dinh-ho-so.png', docType: 'Hướng dẫn', mb: 3.6, change: 'new', st: 'error', pct: 31, stage: 1, err: 'ocrBlurry', at: [10, 42, 18], info: { acq: [10, 42, 9] } },
       { id: 'DOC-001984', name: 'quy-trinh-phe-duyet-hoi-dong.docx', docType: 'Quy trình', mb: 1.1, change: 'modified', st: 'error', pct: 43, stage: 1, err: 'corrupted', at: [10, 42, 18], info: { acq: [10, 42, 6] } },
       { id: 'DOC-001985', name: 'mau-to-trinh-han-muc.png', docType: 'Biểu mẫu', mb: 57.3, change: 'new', st: 'error', pct: 28, stage: 1, err: 'over50', at: [10, 42, 7], info: { acq: [10, 42, 2] } },
       { id: 'DOC-001986', name: 'bang-xep-hang-tin-dung.pdf', docType: 'Quy định', mb: 2.4, change: 'modified', st: 'processing', pct: 86, stage: 3, sub: 2, at: [10, 42, 35], info: { acq: [10, 42, 3], pages: 18, ocr: 0, chunks: 64, vectors: 64 } },
@@ -85,7 +90,7 @@
       { id: 'DOC-002303', name: 'uu-dai-the-tin-dung-q4.pptx', docType: 'Hướng dẫn', mb: 6.1, change: 'new', st: 'processing', pct: 18, stage: 1, at: [10, 49, 30], info: { acq: [10, 38, 44] } }
     ],
     '4823': [
-      { id: 'DOC-000771', name: 'so-tay-T24-p3.pdf', docType: 'Hướng dẫn', mb: 22.5, change: 'modified', st: 'error', stage: 1, err: 'ocrTimeout', at: [10, 12, 40], info: { acq: [9, 55, 30] } },
+      { id: 'DOC-000771', name: 'so-tay-T24-p3.pdf', docType: 'Hướng dẫn', mb: 22.5, change: 'modified', st: 'error', stage: 1, err: 'ocrTimeout', res: [40, 58, 'trang'], at: [10, 12, 40], info: { acq: [9, 55, 30] } },
       { id: 'DOC-000772', name: 'bieu-mau-scan-12.jpg', docType: 'Biểu mẫu', mb: 0.9, change: 'new', st: 'error', stage: 1, err: 'lowRes', at: [10, 14, 5], info: { acq: [9, 55, 30] } }
     ],
     '4822': [
@@ -166,6 +171,13 @@
     var d = new Date(2026, 9, 21 + (job.day || 0), hms[0], hms[1], hms[2] || 0);
     var t = new Intl.DateTimeFormat(loc(), { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(d);
     return job.day ? T('common.yesterday', 'Hôm qua') + ' ' + t : t;
+  }
+  // error time: "10:46:20 · 21/10/2026"
+  function fmtAt(job, hms) {
+    if (!hms) return '';
+    var d = new Date(2026, 9, 21 + (job.day || 0), hms[0], hms[1], hms[2] || 0);
+    return new Intl.DateTimeFormat(loc(), { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(d) + ' · ' +
+      new Intl.DateTimeFormat(loc(), { day: '2-digit', month: '2-digit', year: 'numeric' }).format(d);
   }
   function fmtStart(job) {
     var d = new Date(2026, 9, 21 + (job.day || 0), job.start[0], job.start[1]);
@@ -269,6 +281,7 @@
     return barHtml(s[2], jobBarPct(job), T(s[0], s[1]));
   }
   function docErr(d) { return d.err && ERR[d.err] ? T(ERR[d.err][0], ERR[d.err][1]) : ''; }
+  function docErrCode(d) { return d.err && ERR[d.err] ? ERR[d.err][2] : null; }
   function docStatusHtml(d) {
     var s = DOC_ST[d.st], label = T(s[0], s[1]);
     var pct = d.st === 'waiting' ? 0 : d.pct != null ? d.pct : null;
@@ -310,7 +323,7 @@
   window.ECP_TJ = {
     jobAct: jobAct, docAct: docAct, jobActHtml: jobActHtml, docActHtml: docActHtml, rerunJob: rerunJob, rerunDoc: rerunDoc, cancelDoc: cancelDoc, requeueDoc: requeueDoc,
     STAGES: STAGES, JOBS: JOBS, DOC_ST: DOC_ST, JOB_ST: JOB_ST,
-    job: jobById, docs: docsFor, comps: function (job) { return COMP[job.kb] || []; }, ringHtml: ringHtml, barHtml: barHtml, jobBarPct: jobBarPct, statusHtml: statusHtml, kbSummaries: kbSummaries, kbStatusHtml: kbStatusHtml, kbProgressHtml: kbProgressHtml, jobPct: jobPct, jobStatusHtml: jobStatusHtml, docStatusHtml: docStatusHtml, jobProgressHtml: jobProgressHtml, docProgressHtml: docProgressHtml, docErr: docErr,
+    job: jobById, docs: docsFor, comps: function (job) { return COMP[job.kb] || []; }, ringHtml: ringHtml, barHtml: barHtml, jobBarPct: jobBarPct, statusHtml: statusHtml, kbSummaries: kbSummaries, kbStatusHtml: kbStatusHtml, kbProgressHtml: kbProgressHtml, jobPct: jobPct, jobStatusHtml: jobStatusHtml, docStatusHtml: docStatusHtml, jobProgressHtml: jobProgressHtml, docProgressHtml: docProgressHtml, docErr: docErr, docErrCode: docErrCode, fmtAt: fmtAt,
     fmtTime: fmtTime, fmtStart: fmtStart, fmtClock: fmtClock, fmtDur: fmtDur, fmtSize: fmtSize, fmtInt: fmtInt, fileType: fileType, fileIco: fileIco, formatLabel: formatLabel,
     kbHref: function (job) { return 'ek-knowledge-detail.html?kb=' + encodeURIComponent(job.kb); },
     detailHref: function (job) { return 'job-detail.html?job=' + encodeURIComponent(job.id); },

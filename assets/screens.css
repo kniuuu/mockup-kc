@@ -1901,6 +1901,19 @@ h1.viewer-title { margin: 0; }
 .jd-pipe-h { margin: var(--sp-4) 0 var(--sp-2); }
 .jsteps.jd-pipe { margin-bottom: 0; }
 .jstep-note-err { color: var(--chip-error-fg); }
+/* pipeline error detail (Job detail): the failed step is a toggle, its box opens under the row */
+.jstep-body { flex: 1; min-width: 0; }
+.jstep-errbtn { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); width: 100%; margin: -2px 0; padding: 2px var(--sp-2) 2px 0; border: 0; border-radius: var(--r-sm); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.jstep-errbtn:hover, .jstep.is-open .jstep-errbtn { background: var(--surface-2); }
+.jstep-errbtn .chip { flex: none; }
+.jd-errbox { margin: var(--sp-2) 0 var(--sp-1); padding: var(--sp-3); border: 1px solid var(--chip-error-fg); border-radius: var(--r-md); background: var(--chip-error-bg); font-size: var(--fs-sm); line-height: var(--lh-sm); }
+.jd-errbox-msg { display: flex; align-items: flex-start; gap: var(--sp-2); margin: 0 0 var(--sp-2); color: var(--chip-error-fg); font-weight: 700; }
+.jd-errbox-msg .ico { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.jd-errbox dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-1) var(--sp-3); margin: 0; align-items: center; }
+.jd-errbox dt { color: var(--muted); }
+.jd-errbox dd { margin: 0; min-width: 0; color: var(--text); }
+.jd-errcode { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.jd-errcode code { padding: 1px 6px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface); font-size: var(--fs-xs); }
 .jd-change-new { color: var(--chip-info-fg); font-weight: 700; }
 @media (max-width: 1439px) {
   /* drawer overlays the table instead of squeezing it (shared by every .job-main split page) */
