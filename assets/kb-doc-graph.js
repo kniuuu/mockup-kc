@@ -6,14 +6,15 @@
    Also the KB-level graph (kb-graph.html, KB workspace › Ontology): KD.scope === 'kb', the instances of every document of the KB,
    evidence = source documents (KD.evHtml / KD.evPick), versions not tied to one document version.
    Graph layers: Semantic (entities + relationships, editable) and Lexical (read-only: the text the entities come from).
-   Lexical here = Document → Chunk (PART_OF, NEXT_CHUNK) with entity → chunk (FROM_CHUNK); at KB level KD.lexical gives
-   Document nodes with entity → document (MENTIONED_IN). Lexical nodes can be moved and inspected, not edited. */
+   Lexical = the structure of the text: Document → Section → Heading / Title → Paragraph → Chunk → Point (the chunk's vector),
+   with entity → chunk (FROM_CHUNK). At KB level KD.lexical gives one such tree per expanded document (collapsed: the document
+   only, entity → document MENTIONED_IN). Lexical nodes can be moved and inspected, not edited. */
 (function () {
   var KD = window.KD, S = KD.S, DATA = KD.DATA, ONT = DATA.ontology, $ = KD.$, $$ = KD.$$, esc = KD.esc, KBS = KD.scope === 'kb';
   var VIEW = { k: 1, tx: 0, ty: 0, fitted: false, mode: 'graph' }, SEL = null, EDIT = false, Q = '', R = 24, OPEN = {};
   var drag = null, END = null, ETYPE = null;
   var LAYER = { sem: true, lex: false }, LEXPOS = {};   /* graph layers shown; positions of moved lexical nodes */
-  var LREL = { PART_OF: 'thuộc tài liệu', NEXT_CHUNK: 'chunk kế tiếp', FROM_CHUNK: 'trích từ chunk', MENTIONED_IN: 'xuất hiện trong' };   /* END: an end of the selected relationship being dragged to another entity */
+  var LREL = { HAS_SECTION: 'có section', HAS_HEADING: 'có heading', HAS_PARAGRAPH: 'có paragraph', IN_CHUNK: 'nằm trong chunk', HAS_POINT: 'có point', FROM_CHUNK: 'trích từ chunk', MENTIONED_IN: 'xuất hiện trong' };   /* END: an end of the selected relationship being dragged to another entity */
 
   function T(t) { return ONT.types[t]; }
   function REL(t) { return ONT.rels[t]; }
@@ -25,32 +26,76 @@
   }
   function evLinks(ev) { if (KD.evHtml) return KD.evHtml(ev); return ev && ev.length ? ev.map(function (c) { return '<button type="button" class="kd-linkbtn mono" data-ev="' + c + '" title="Mở chunk nguồn">' + c + '</button>'; }).join(' ') : '<span class="muted">Thêm thủ công, chưa có nguồn</span>'; }
 
-  /* ---------- lexical layer (read-only) ---------- */
-  /* document level: this document and its chunks; entities link to the chunks they were extracted from */
-  function lexDoc(G) {
-    var d = DATA.doc, nodes = [{ id: 'L:doc', kind: 'doc', name: d.file.replace(/\.[a-z]+$/i, ''), sub: d.id + ' · ' + S.docVer }], edges = [];
-    S.P.chunks.forEach(function (c, i, all) {
-      nodes.push({ id: 'L:' + c.id, kind: 'chunk', name: c.id, sub: c.text.slice(0, 140), chunk: c.id });
-      edges.push({ from: 'L:' + c.id, to: 'L:doc', type: 'PART_OF' });
-      if (i) edges.push({ from: 'L:' + all[i - 1].id, to: 'L:' + c.id, type: 'NEXT_CHUNK' });
+  /* ---------- lexical layer (read-only): the structure of the text ---------- */
+  var LK = ['doc', 'section', 'heading', 'para', 'chunk', 'point'];
+  var LKN = { doc: 'Tài liệu', section: 'Section', heading: 'Heading / Title', para: 'Paragraph', chunk: 'Chunk', point: 'Point' };
+  var LW = { doc: 176, section: 104, heading: 96, para: 88, chunk: 76, point: 66 };
+  var HIER = { HAS_SECTION: 1, HAS_HEADING: 1, HAS_PARAGRAPH: 1, IN_CHUNK: 1, HAS_POINT: 1 };
+  /* the tree of one document from its parsed blocks (h1 title, h2 section, h3 heading, p / table paragraph) and its chunks;
+     p = id prefix, always starting with "L:" (one per document at KB level) */
+  function lexTree(p, doc, blocks, chunks) {
+    var root = p + 'doc', nodes = [{ id: root, kind: 'doc', name: doc.name, sub: doc.sub, href: doc.href }], edges = [], sec = null, head = null, np = 0, pid = {};
+    blocks.forEach(function (b) {
+      var txt = b.type === 'table' ? b.caption : b.text;
+      if (b.type === 'h1') { nodes.push({ id: p + b.id, kind: 'heading', name: 'Title', sub: txt, page: b.page }); edges.push({ from: root, to: p + b.id, type: 'HAS_HEADING' }); return; }
+      if (b.type === 'h2') { sec = p + b.id; head = null; nodes.push({ id: sec, kind: 'section', name: txt.split('.')[0], sub: txt, page: b.page }); edges.push({ from: root, to: sec, type: 'HAS_SECTION' }); return; }
+      if (b.type === 'h3') { head = p + b.id; nodes.push({ id: head, kind: 'heading', name: txt.split('.')[0], sub: txt, page: b.page }); edges.push({ from: sec || root, to: head, type: 'HAS_HEADING' }); return; }
+      var id = p + b.id; np++; pid[b.id] = id;
+      nodes.push({ id: id, kind: 'para', name: b.type === 'table' ? txt.split('.')[0] : '¶ ' + np, sub: txt, page: b.page });
+      edges.push({ from: head || sec || root, to: id, type: 'HAS_PARAGRAPH' });
     });
-    G.nodes.forEach(function (n) { (n.ev || []).forEach(function (c) { if (KD.byId(nodes, 'L:' + c)) edges.push({ from: n.id, to: 'L:' + c, type: 'FROM_CHUNK' }); }); });
+    chunks.forEach(function (c) {
+      var cid = p + c.id;
+      nodes.push({ id: cid, kind: 'chunk', name: c.id, sub: c.text, err: c.emb === 'error' ? c.err || 'Embedding lỗi' : '', chunk: p === 'L:' ? c.id : null });
+      c.blocks.forEach(function (b) { if (pid[b]) edges.push({ from: pid[b], to: cid, type: 'IN_CHUNK' }); });
+      if (c.emb !== 'error') { nodes.push({ id: p + 'pt-' + c.id, kind: 'point', name: 'pt-' + c.id.slice(3), sub: 'Vector 1024 chiều · bge-m3 · ' + c.id }); edges.push({ from: cid, to: p + 'pt-' + c.id, type: 'HAS_POINT' }); }
+    });
     return { nodes: nodes, edges: edges };
   }
-  /* positions: a band under the entities, chunks first then documents; a node the user moved keeps its place */
+  KD.lexTree = lexTree;
+  /* document level: this document's tree; entities link to the chunks they were extracted from */
+  function lexDoc(G) {
+    var L = lexTree('L:', { name: DATA.doc.file.replace(/\.[a-z]+$/i, ''), sub: DATA.doc.id + ' · ' + S.docVer }, S.P.blocks, S.P.chunks);
+    G.nodes.forEach(function (n) { (n.ev || []).forEach(function (c) { if (KD.byId(L.nodes, 'L:' + c)) L.edges.push({ from: n.id, to: 'L:' + c, type: 'FROM_CHUNK' }); }); });
+    return L;
+  }
+  function isLex(L, id) { return !!KD.byId(L.nodes, id); }
+  /* tree layout in a band under the entities: one row per level; paragraphs (or a collapsed document) are the leaves,
+     a parent sits over its children, a chunk over its paragraphs, a point under its chunk. A node the user moved keeps its place. */
   function lex() {
     if (!LAYER.lex) return { nodes: [], edges: [] };
-    var L = (KD.lexical || lexDoc)(S.GW), xs = S.GW.nodes.map(function (n) { return n.x; }), ys = S.GW.nodes.map(function (n) { return n.y; });
-    var x0 = xs.length ? Math.min.apply(0, xs) : 0, x1 = xs.length ? Math.max.apply(0, xs) : 700, y = (ys.length ? Math.max.apply(0, ys) : 0) + 150;
-    ['chunk', 'doc'].forEach(function (k) {
-      var row = L.nodes.filter(function (n) { return n.kind === k; }); if (!row.length) return;
-      var step = row.length > 1 ? Math.max(k === 'doc' ? 180 : 80, (x1 - x0) / (row.length - 1)) : 0, start = row.length > 1 ? x0 : (x0 + x1) / 2;
-      row.forEach(function (n, i) { var p = LEXPOS[n.id]; n.x = p ? p.x : start + i * step; n.y = p ? p.y : y; });
-      y += 110;
+    var L = (KD.lexical || lexDoc)(S.GW), X = {}, cur = 0, kind = {};
+    L.nodes.forEach(function (n) { kind[n.id] = n.kind; });
+    var kids = function (id) { return L.edges.filter(function (e) { return e.from === id && (e.type === 'HAS_SECTION' || e.type === 'HAS_HEADING' || e.type === 'HAS_PARAGRAPH'); }).map(function (e) { return e.to; }); };
+    function place(id) {
+      var ch = kids(id);
+      if (!ch.length) { X[id] = cur + LW[kind[id]] / 2; cur += LW[kind[id]] + 14; return X[id]; }
+      var xs = ch.map(place); return (X[id] = (xs[0] + xs[xs.length - 1]) / 2);
+    }
+    L.nodes.filter(function (n) { return n.kind === 'doc'; }).forEach(function (d) { place(d.id); cur += 30; });
+    L.nodes.filter(function (n) { return n.kind === 'chunk'; }).forEach(function (c) {
+      var ps = L.edges.filter(function (e) { return e.to === c.id && e.type === 'IN_CHUNK'; }).map(function (e) { return X[e.from]; });
+      X[c.id] = ps.length ? (Math.min.apply(0, ps) + Math.max.apply(0, ps)) / 2 : cur;
     });
+    L.edges.forEach(function (e) { if (e.type === 'HAS_POINT') X[e.to] = X[e.from]; });
+    var xs = S.GW.nodes.map(function (n) { return n.x; }), ys = S.GW.nodes.map(function (n) { return n.y; }), vals = L.nodes.map(function (n) { return X[n.id]; });
+    var mid = xs.length ? (Math.min.apply(0, xs) + Math.max.apply(0, xs)) / 2 : 400, off = vals.length ? mid - (Math.min.apply(0, vals) + Math.max.apply(0, vals)) / 2 : 0;
+    var y0 = (ys.length && LAYER.sem ? Math.max.apply(0, ys) : -40) + 140;
+    L.nodes.forEach(function (n) { var p = LEXPOS[n.id]; n.x = p ? p.x : X[n.id] + off; n.y = p ? p.y : y0 + LK.indexOf(n.kind) * 86; });
     return L;
   }
   function lnode(L, id) { return KD.byId(L.nodes, id) || node(S.GW, id); }
+  /* what a selected node is tied to: its ancestors and descendants in the tree, the chunks below them, the entities from those chunks */
+  function lexRel(L, id) {
+    if (!id) return null;
+    var set = {}, ent = !isLex(L, id), down = [id], up = [id];
+    set[id] = 1;
+    if (ent) L.edges.forEach(function (e) { if (e.from === id) { set[e.to] = 1; up.push(e.to); } });
+    while (down.length) { var a = down.pop(); L.edges.forEach(function (e) { if (e.from === a && HIER[e.type] && !set[e.to]) { set[e.to] = 1; down.push(e.to); } }); }
+    while (up.length) { var b = up.pop(); L.edges.forEach(function (e) { if (e.to === b && HIER[e.type] && !set[e.from]) { set[e.from] = 1; up.push(e.from); } }); }
+    if (!ent) L.edges.forEach(function (e) { if (!HIER[e.type] && set[e.to]) set[e.from] = 1; });
+    return set;
+  }
 
   /* ---------- diff / validation ---------- */
   function strip(x) { var o = KD.clone(x); delete o.x; delete o.y; return o; }
@@ -244,7 +289,7 @@
     var all = (LAYER.sem ? S.GW.nodes : []).concat(lex().nodes), xs = all.map(function (n) { return n.x; }), ys = all.map(function (n) { return n.y; });
     if (!xs.length) { VIEW.k = 1; VIEW.tx = 0; VIEW.ty = 0; draw(); return; }
     var x0 = Math.min.apply(0, xs) - 90, x1 = Math.max.apply(0, xs) + 90, y0 = Math.min.apply(0, ys) - 50, y1 = Math.max.apply(0, ys) + 50;
-    var hh = r.height - 64;   /* the legend sits over the bottom of the canvas */
+    draw(); var lg = $('[data-g-legend]'), hh = r.height - (lg && lg.offsetHeight ? lg.offsetHeight + 20 : 64);   /* the legend sits over the bottom of the canvas */
     VIEW.k = Math.max(0.4, Math.min(1.3, Math.min(r.width / (x1 - x0), hh / (y1 - y0))));
     VIEW.tx = (r.width - (x1 - x0) * VIEW.k) / 2 - x0 * VIEW.k; VIEW.ty = (hh - (y1 - y0) * VIEW.k) / 2 - y0 * VIEW.k;
     draw();
@@ -267,20 +312,21 @@
     root.setAttribute('transform', 'translate(' + VIEW.tx + ' ' + VIEW.ty + ') scale(' + VIEW.k + ')');
     $('[data-gzv]').textContent = Math.round(VIEW.k * 100) + '%';
     var G = S.GW, selN = SEL && SEL.k === 'n' ? SEL.id : null, selE = SEL && SEL.k === 'e' ? SEL.id : null, selL = SEL && SEL.k === 'l' ? SEL.id : null, L = lex();
-    /* lexical links: dashed, drawn under everything; a link to an entity only while the Semantic layer is on */
+    /* lexical: tree links solid and light, entity → chunk / document links dashed; all under the entities */
+    var rel = lexRel(L, selL || (LAYER.lex ? selN : null));
     var lh = L.edges.map(function (e) {
       var a = lnode(L, e.from), b = lnode(L, e.to); if (!a || !b) return '';
-      var toEnt = !KD.byId(L.nodes, e.from); if (toEnt && !LAYER.sem) return '';
-      var dx = b.x - a.x, dy = b.y - a.y, len = Math.sqrt(dx * dx + dy * dy) || 1, ux = dx / len, uy = dy / len, ra = toEnt ? R : 16, rb = 18;
-      var on = selL && (e.from === selL || e.to === selL) || selN && e.from === selN;
-      return '<g class="kd-gle' + (on ? ' is-on' : '') + ((selL || selN) && !on ? ' is-dim' : '') + '"><line x1="' + (a.x + ux * ra) + '" y1="' + (a.y + uy * ra) + '" x2="' + (b.x - ux * rb) + '" y2="' + (b.y - uy * rb) + '" marker-end="url(#kd-arr)"><title>' + esc(LREL[e.type] || e.type) + '</title></line>' +
-        (on ? '<text class="kd-ge-t" x="' + (a.x + b.x) / 2 + '" y="' + ((a.y + b.y) / 2 - 4) + '">' + esc(LREL[e.type] || e.type) + '</text>' : '') + '</g>';
+      var ent = !isLex(L, e.from); if (ent && !LAYER.sem) return '';
+      var on = rel && rel[e.from] && rel[e.to], x1, y1, x2, y2;
+      if (HIER[e.type]) { x1 = a.x; y1 = a.y + 14; x2 = b.x; y2 = b.y - 14; }
+      else { var dx = b.x - a.x, dy = b.y - a.y, len = Math.sqrt(dx * dx + dy * dy) || 1; x1 = a.x + dx / len * R; y1 = a.y + dy / len * R; x2 = b.x - dx / len * 16; y2 = b.y - dy / len * 16; }
+      return '<g class="kd-gle' + (HIER[e.type] ? ' is-tree' : '') + (on ? ' is-on' : '') + (rel && !on ? ' is-dim' : '') + '"><line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '"' + (HIER[e.type] ? '' : ' marker-end="url(#kd-arr)"') + '><title>' + esc(LREL[e.type] || e.type) + '</title></line>' +
+        (on && !HIER[e.type] && selL ? '<text class="kd-ge-t" x="' + (a.x + b.x) / 2 + '" y="' + ((a.y + b.y) / 2 - 4) + '">' + esc(LREL[e.type] || e.type) + '</text>' : '') + '</g>';
     }).join('');
     var lnodes = L.nodes.map(function (n) {
-      var w = n.kind === 'doc' ? 168 : 72, nm = n.kind === 'doc' && n.name.length > 24 ? n.name.slice(0, 23) + '…' : n.name;
-      var rel = !(selL || selN) || selL === n.id || L.edges.some(function (e) { return (e.from === (selL || selN) && e.to === n.id) || (e.to === selL && e.from === n.id); });
-      return '<g class="kd-gl is-' + n.kind + (selL === n.id ? ' is-sel' : '') + (rel ? '' : ' is-dim') + '" data-gl="' + esc(n.id) + '" transform="translate(' + n.x + ' ' + n.y + ')" tabindex="0" role="button" aria-label="' + esc((n.kind === 'doc' ? 'Tài liệu ' : 'Chunk ') + n.name) + '">' +
-        '<rect x="' + (-w / 2) + '" y="-15" width="' + w + '" height="30" rx="' + (n.kind === 'doc' ? 4 : 15) + '"/><text y="4">' + esc(nm) + '</text></g>';
+      var w = LW[n.kind], max = Math.floor(w / 6.6), nm = n.name.length > max ? n.name.slice(0, max - 1) + '…' : n.name;
+      return '<g class="kd-gl is-' + n.kind + (n.err ? ' is-err' : '') + (selL === n.id ? ' is-sel' : '') + (rel && !rel[n.id] ? ' is-dim' : '') + '" data-gl="' + esc(n.id) + '" transform="translate(' + n.x + ' ' + n.y + ')" tabindex="0" role="button" aria-label="' + esc(LKN[n.kind] + ' ' + n.name) + '"><title>' + esc(LKN[n.kind] + ': ' + (n.sub || n.name)) + '</title>' +
+        '<rect x="' + (-w / 2) + '" y="-14" width="' + w + '" height="28" rx="' + (n.kind === 'doc' || n.kind === 'section' ? 4 : 14) + '"/><text y="4">' + esc(nm) + '</text></g>';
     }).join('');
     var h = !LAYER.sem ? '' : G.edges.map(function (e) {
       var a = node(G, e.from), b = node(G, e.to); if (!a || !b) return '';
@@ -301,11 +347,12 @@
         '<text class="kd-gn-t" y="' + (R + 16) + '">' + esc(nm) + '</text>' + (st ? '<text class="kd-gn-b" x="' + (R - 2) + '" y="' + (-R + 4) + '">' + (st === 'new' ? 'Mới' : 'Sửa') + '</text>' : '') + '</g>';
     }).join(''));
     root.innerHTML = lh + h + lnodes;
-    var nd = L.nodes.filter(function (n) { return n.kind === 'doc'; }).length, nc = L.nodes.length - nd;
-    $('[data-g-count]').textContent = (LAYER.sem ? G.nodes.length + ' entity · ' + G.edges.length + ' quan hệ' : '') + (LAYER.lex ? (LAYER.sem ? ' · ' : '') + nd + ' tài liệu' + (nc ? ' · ' + nc + ' chunk' : '') : '');
+    var kc = {}; L.nodes.forEach(function (n) { kc[n.kind] = (kc[n.kind] || 0) + 1; });
+    var nd = kc.doc || 0, nc = (kc.chunk || 0) ? ' · ' + kc.chunk + ' chunk · ' + (kc.point || 0) + ' point' : '';
+    $('[data-g-count]').textContent = (LAYER.sem ? G.nodes.length + ' entity · ' + G.edges.length + ' quan hệ' : '') + (LAYER.lex ? (LAYER.sem ? ' · ' : '') + nd + ' tài liệu' + nc : '');
     var used = {}; if (LAYER.sem) G.nodes.forEach(function (n) { used[n.type] = 1; });
     $('[data-g-legend]').innerHTML = Object.keys(used).map(function (k) { return '<span><i style="background:' + T(k).color + '"></i>' + esc(T(k).label) + '</span>'; }).join('') +
-      (LAYER.lex ? '<span><i class="kd-lsw is-doc"></i>Tài liệu</span>' + (nc ? '<span><i class="kd-lsw is-chunk"></i>Chunk</span>' : '') + '<span><i class="kd-lsw is-link"></i>Liên kết lexical</span>' : '');
+      (LAYER.lex ? LK.filter(function (k) { return kc[k]; }).map(function (k) { return '<span><i class="kd-lsw is-' + k + '"></i>' + LKN[k] + '</span>'; }).join('') + (LAYER.sem ? '<span><i class="kd-lsw is-link"></i>Entity ↔ văn bản</span>' : '') : '');
   }
   function tableView() {
     if (VIEW.mode !== 'table') return;
@@ -354,13 +401,19 @@
   }
   /* lexical node: read-only; which entities come from it, and a way to its text */
   function lexInsp(id) {
-    var L = lex(), n = KD.byId(L.nodes, id), ents = L.edges.filter(function (e) { return e.to === id && !KD.byId(L.nodes, e.from); }).map(function (e) { return node(S.GW, e.from); }).filter(Boolean);
-    var parts = L.edges.filter(function (e) { return e.to === id && e.type === 'PART_OF'; }).length;
-    var head = '<div class="kd-ihead"><i class="kd-lsw is-' + n.kind + '"></i><div class="grow"><b>' + esc(n.name) + '</b><div class="muted text-sm">' + (n.kind === 'doc' ? 'Tài liệu' : 'Chunk') + ' · Lexical layer · chỉ xem</div></div><button class="icon-btn is-sm" type="button" data-gi-x aria-label="Đóng">' + KD.ICO.close + '</button></div>';
-    return head + '<div class="kd-ibody"><dl class="kd-kv">' + (n.sub ? '<dt>' + (n.kind === 'doc' ? 'Mã / phiên bản' : 'Nội dung') + '</dt><dd class="text-sm">' + esc(n.sub) + (n.kind === 'chunk' ? '…' : '') + '</dd>' : '') +
-      (parts ? '<dt>Chunk</dt><dd>' + parts + '</dd>' : '') + '</dl>' +
-      '<h3 class="kd-sub">Entity trích từ ' + (n.kind === 'doc' ? 'tài liệu' : 'chunk') + ' này (' + ents.length + ')</h3><ul class="kd-glist">' + (ents.length ? ents.map(function (x) { return '<li><button type="button" class="kd-linkbtn" data-gsel="' + x.id + '">' + esc(x.name) + '</button> <span class="muted text-sm">' + esc(T(x.type).label) + '</span></li>'; }).join('') : '<li class="muted text-sm">Không có entity nào.</li>') + '</ul>' +
-      '<div class="kd-ck-acts">' + (n.href ? '<a class="btn btn-secondary btn-sm" target="_top" href="' + esc(n.href) + '">Mở graph của tài liệu</a>' : n.chunk ? '<button class="btn btn-secondary btn-sm" type="button" data-ev="' + esc(n.chunk) + '">Mở chunk</button>' : '') + '</div></div>';
+    var L = lex(), n = KD.byId(L.nodes, id), set = lexRel(L, id), down = {}, q = [id];
+    while (q.length) { var a = q.pop(); L.edges.forEach(function (e) { if (e.from === a && HIER[e.type] && !down[e.to]) { down[e.to] = 1; q.push(e.to); } }); }
+    var cnt = LK.filter(function (k) { return k !== n.kind; }).map(function (k) { var c = L.nodes.filter(function (x) { return down[x.id] && x.kind === k; }).length; return c ? c + ' ' + LKN[k].toLowerCase() : ''; }).filter(Boolean).join(' · ');
+    var ents = S.GW.nodes.filter(function (x) { return set[x.id]; });
+    var parent = L.edges.filter(function (e) { return e.to === id && HIER[e.type]; }).map(function (e) { return KD.byId(L.nodes, e.from); })[0];
+    var open = KD.lexOpen && n.kind === 'doc' ? KD.lexOpen(id) : null;
+    var head = '<div class="kd-ihead"><i class="kd-lsw is-' + n.kind + '"></i><div class="grow"><b>' + esc(n.name) + '</b><div class="muted text-sm">' + LKN[n.kind] + ' · Lexical layer · chỉ xem</div></div><button class="icon-btn is-sm" type="button" data-gi-x aria-label="Đóng">' + KD.ICO.close + '</button></div>';
+    return head + '<div class="kd-ibody"><dl class="kd-kv">' + (n.sub ? '<dt>' + (n.kind === 'doc' ? 'Mã / phiên bản' : n.kind === 'point' ? 'Vector' : 'Nội dung') + '</dt><dd class="text-sm">' + esc(n.sub.length > 220 ? n.sub.slice(0, 219) + '…' : n.sub) + '</dd>' : '') +
+      (n.page ? '<dt>Trang</dt><dd>' + n.page + '</dd>' : '') + (parent ? '<dt>Thuộc</dt><dd><button type="button" class="kd-linkbtn" data-glsel="' + esc(parent.id) + '">' + esc(LKN[parent.kind] + ' · ' + parent.name) + '</button></dd>' : '') +
+      (cnt ? '<dt>Bên dưới</dt><dd class="text-sm">' + cnt + '</dd>' : '') + (n.err ? '<dt>Point</dt><dd class="jstep-note-err text-sm">Chưa có point: ' + esc(n.err) + '</dd>' : '') + '</dl>' +
+      '<h3 class="kd-sub">Entity liên quan (' + ents.length + ')</h3><ul class="kd-glist">' + (ents.length ? ents.map(function (x) { return '<li><button type="button" class="kd-linkbtn" data-gsel="' + x.id + '">' + esc(x.name) + '</button> <span class="muted text-sm">' + esc(T(x.type).label) + '</span></li>'; }).join('') : '<li class="muted text-sm">Không có entity nào.</li>') + '</ul>' +
+      '<div class="kd-ck-acts">' + (open !== null ? '<button class="btn btn-secondary btn-sm" type="button" data-lex-exp="' + esc(id) + '">' + (open ? 'Thu gọn cấu trúc' : 'Xem cấu trúc văn bản') + '</button>' : '') +
+      (n.href ? '<a class="btn btn-ghost btn-sm" target="_top" href="' + esc(n.href) + '">Mở graph của tài liệu</a>' : n.chunk ? '<button class="btn btn-secondary btn-sm" type="button" data-ev="' + esc(n.chunk) + '">Mở chunk</button>' : '') + '</div></div>';
   }
   function nodeInsp(n) {
     var t = T(n.type), s = nstatus(n), rels = S.GW.edges.filter(function (e) { return e.from === n.id || e.to === n.id; });
@@ -398,6 +451,8 @@
     };
     box.onclick = function (e) {
       var b;
+      if ((b = e.target.closest('[data-lex-exp]'))) { KD.lexToggle(b.getAttribute('data-lex-exp')); fit(); tableView(); inspector(); return; }
+      if ((b = e.target.closest('[data-glsel]'))) { SEL = { k: 'l', id: b.getAttribute('data-glsel') }; draw(); inspector(); return; }
       if ((b = e.target.closest('[data-ev]'))) return KD.goChunk(b.getAttribute('data-ev'));
       if ((b = e.target.closest('[data-gsel]'))) { var id = b.getAttribute('data-gsel'); SEL = { k: id[0] === 'n' ? 'n' : 'e', id: id }; EDIT = false; ETYPE = null; draw(); inspector(); entities(); tableView(); return; }
       if (e.target.closest('[data-gi-x]')) { SEL = null; EDIT = false; ETYPE = null; draw(); inspector(); entities(); tableView(); return; }

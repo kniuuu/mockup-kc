@@ -69,7 +69,7 @@
   function fixture() {
     if (kb.created) return { nodes: [], edges: [] };
     if (pre.id === 'tin-dung-dn') {
-      var g = clone(D0.graph), ev = function (x) { x.ev = x.ev.map(function (c) { return CH[c] || 'd1'; }).filter(function (v, i, a) { return a.indexOf(v) === i; }); };
+      var g = clone(D0.graph), ev = function (x) { x.evc = x.ev.slice(); x.ev = x.ev.map(function (c) { return CH[c] || 'd1'; }).filter(function (v, i, a) { return a.indexOf(v) === i; }); };
       g.nodes.forEach(ev); g.edges.forEach(ev);
       g.nodes.push(N('n11', 'DieuKhoan', 'Điều 5 – Hồ sơ vay vốn lưu động', { so_hieu: 'Điều 5', tieu_de: 'Hồ sơ vay vốn lưu động' }, ['d2'], 980, 220),
         N('n12', 'HoSo', 'Báo cáo tài chính 2 năm gần nhất', { loai: 'Báo cáo tài chính' }, ['d2', 'd6'], 1000, 380),
@@ -136,6 +136,22 @@
     })();
   }
   var PANE = null;
+  /* parsed structure of a document: the sample document (d1) has its real blocks and chunks; the others a short generated one */
+  var EXP = {}, STRUCT = {};
+  function structure(d) {
+    if (STRUCT[d]) return STRUCT[d];
+    if (d === 'd1') {
+      var bl = D0.blocks;
+      return (STRUCT[d] = { blocks: bl, chunks: D0.chunks.map(function (c) { return { id: c.id, blocks: c.blocks, emb: c.emb, err: c.err, text: c.blocks.map(function (b) { var x = byId(bl, b); return x.type === 'table' ? x.caption : x.text; }).join(' ') }; }) });
+    }
+    var nm = DOCS[d], B = [
+      { id: 'b1', type: 'h1', page: 1, text: nm }, { id: 'b2', type: 'h2', page: 1, text: 'Chương I. Quy định chung' },
+      { id: 'b3', type: 'h3', page: 1, text: 'Điều 1. Phạm vi và đối tượng' }, { id: 'b4', type: 'p', page: 1, text: 'Văn bản này quy định ' + nm.toLowerCase() + ' áp dụng trong toàn hệ thống MSB.' },
+      { id: 'b5', type: 'h3', page: 1, text: 'Điều 2. Giải thích từ ngữ' }, { id: 'b6', type: 'p', page: 1, text: 'Các thuật ngữ trong văn bản được hiểu theo quy định nội bộ hiện hành.' },
+      { id: 'b7', type: 'h2', page: 2, text: 'Chương II. Nội dung chính' }, { id: 'b8', type: 'h3', page: 2, text: 'Điều 5. Quy định cụ thể' },
+      { id: 'b9', type: 'p', page: 2, text: 'Đơn vị nghiệp vụ thực hiện theo các bước và ngưỡng nêu tại văn bản.' }, { id: 'b10', type: 'p', page: 2, text: 'Trường hợp vượt ngưỡng phải trình cấp có thẩm quyền phê duyệt.' }];
+    return (STRUCT[d] = { blocks: B, chunks: [{ id: 'CH-001', blocks: ['b1', 'b2', 'b3', 'b4'], text: B[3].text }, { id: 'CH-002', blocks: ['b5', 'b6'], text: B[5].text }, { id: 'CH-003', blocks: ['b7', 'b8', 'b9', 'b10'], text: B[8].text + ' ' + B[9].text }] });
+  }
   function rerender() { persist(); if (PANE) PANE(); empty(); }
   /* a graph with no entity yet (new KB): say why, and how to start */
   function empty() {
@@ -153,16 +169,26 @@
     unsaved: function () { return !same(S.GW, S.GD); }, hasGraphDraft: function () { return !same(S.GD, S.GP); },
     refreshChrome: empty, rerender: rerender,
     pane: function (name, fn) { PANE = fn; },
-    /* Lexical layer at KB level: the source documents; each entity links to the documents it was extracted from.
-       Chunks are one level down: the document's own graph (Document Detail › Knowledge Graph) shows them. */
+    /* Lexical layer at KB level: the source documents. A document opens into its structure (Section → Heading → Paragraph →
+       Chunk → Point) from its panel; then its entities link to their chunks, else to the document (MENTIONED_IN). */
     lexical: function (G) {
       var used = {}, nodes = [], edges = [];
-      G.nodes.forEach(function (n) { (n.ev || []).forEach(function (d) { if (DOCS[d]) { used[d] = 1; edges.push({ from: n.id, to: 'L:' + d, type: 'MENTIONED_IN' }); } }); });
+      G.nodes.forEach(function (n) { (n.ev || []).forEach(function (d) { if (DOCS[d]) used[d] = 1; }); });
       Object.keys(DOCS).filter(function (d) { return used[d]; }).forEach(function (d) {
-        nodes.push({ id: 'L:' + d, kind: 'doc', name: DOCS[d], sub: d.toUpperCase(), href: 'kb-document.html?kb=' + encodeURIComponent(kb.id) + '&doc=' + d + '&tab=graph' });
+        var p = 'L:' + d + ':', info = { name: DOCS[d], sub: d.toUpperCase(), href: 'kb-document.html?kb=' + encodeURIComponent(kb.id) + '&doc=' + d + '&tab=graph' };
+        var t = EXP[d] ? KD.lexTree(p, info, structure(d).blocks, structure(d).chunks) : { nodes: [{ id: p + 'doc', kind: 'doc', name: info.name, sub: info.sub, href: info.href }], edges: [] };
+        nodes = nodes.concat(t.nodes); edges = edges.concat(t.edges);
+        G.nodes.forEach(function (n, i) {
+          if ((n.ev || []).indexOf(d) === -1) return;
+          if (!EXP[d]) return edges.push({ from: n.id, to: p + 'doc', type: 'MENTIONED_IN' });
+          var cs = structure(d).chunks, hit = (n.evc || []).filter(function (c) { return cs.some(function (x) { return x.id === c; }); });
+          (hit.length ? hit : [cs[i % cs.length].id]).forEach(function (c) { edges.push({ from: n.id, to: p + c, type: 'FROM_CHUNK' }); });
+        });
       });
       return { nodes: nodes, edges: edges };
     },
+    lexOpen: function (id) { return !!EXP[id.split(':')[1]]; },
+    lexToggle: function (id) { var d = id.split(':')[1]; EXP[d] = !EXP[d]; },
     /* evidence at KB level = the source documents; a link opens that document's own graph */
     evHtml: function (ev) {
       return ev && ev.length ? ev.map(function (d) { return '<a class="link text-sm" target="_top" href="kb-document.html?kb=' + encodeURIComponent(kb.id) + '&amp;doc=' + d + '&amp;tab=graph">' + esc(DOCS[d] || d) + '</a>'; }).join('<br>') : '<span class="muted">Thêm thủ công, chưa có tài liệu nguồn</span>';
