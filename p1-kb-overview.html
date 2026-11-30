@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="vi" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KB Overview · Enterprise Knowledge Platform</title>
+<link rel="stylesheet" href="assets/shell.css">
+<link rel="stylesheet" href="assets/p1.css">
+<script src="assets/p1-data.js"></script>
+<script src="assets/p1-shell.js"></script>
+</head>
+<body data-nav="kb" data-active="overview" data-title="Overview">
+<div class="app">
+<div id="p1-header"></div>
+<div id="p1-sidebar"></div>
+<main class="app-main" id="main">
+<div class="p1-page">
+  <header class="page-header"><div class="page-header-main"><h1 class="page-title" data-kb-name></h1><p class="page-subtitle" data-kb-desc></p></div></header>
+  <section class="card empty p1-todo">
+    <h2 class="empty-title">Knowledge Base Overview</h2>
+    <p class="empty-body">Màn này sẽ dựng ở bước 3 của luồng 1. Hiện chỉ để xem khung điều hướng bên trong một Knowledge Base.</p>
+    <div class="empty-actions"><a class="btn btn-secondary" href="p1-kb-list.html">Về danh sách Knowledge Base</a></div>
+  </section>
+</div>
+</main>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var kb = P1.kb(new URLSearchParams(location.search).get('kb'));
+  document.querySelector('[data-kb-name]').textContent = kb.name;
+  document.querySelector('[data-kb-desc]').textContent = kb.domain + ' · ' + kb.desc;
+});
+</script>
+</body>
+</html>

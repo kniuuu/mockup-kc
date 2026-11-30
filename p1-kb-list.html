@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="vi" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Knowledge Base · Enterprise Knowledge Platform</title>
+<link rel="stylesheet" href="assets/shell.css">
+<link rel="stylesheet" href="assets/p1.css">
+<script src="assets/p1-data.js"></script>
+<script src="assets/p1-shell.js"></script>
+</head>
+<body data-nav="platform" data-active="kb-list" data-title="Knowledge Base">
+<div class="app">
+<div id="p1-header"></div>
+<div id="p1-sidebar"></div>
+<main class="app-main" id="main">
+<div class="p1-page">
+  <header class="page-header">
+    <div class="page-header-main">
+      <h1 class="page-title">Knowledge Base</h1>
+      <p class="page-subtitle">Các Knowledge Base bạn có quyền truy cập. Mỗi Knowledge Base có tài liệu, ontology và Knowledge Graph riêng.</p>
+    </div>
+    <div class="page-actions">
+      <a class="btn btn-primary" href="#" data-create><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Tạo Knowledge Base</a>
+    </div>
+  </header>
+
+  <div class="page-toolbar" role="search">
+    <label class="sr-only" for="q">Tìm Knowledge Base</label>
+    <input id="q" class="input p1-search" type="search" placeholder="Tìm theo tên hoặc mô tả…" autocomplete="off">
+    <label class="sr-only" for="f-domain">Domain</label>
+    <select id="f-domain" class="input p1-select"><option value="">Tất cả domain</option></select>
+    <label class="sr-only" for="f-status">Trạng thái</label>
+    <select id="f-status" class="input p1-select"><option value="">Tất cả trạng thái</option></select>
+    <button class="btn btn-ghost" type="button" data-clear hidden>Xóa lọc</button>
+    <span class="spacer"></span>
+    <span class="muted text-sm" data-count></span>
+  </div>
+
+  <section class="table-wrap" data-list>
+    <div class="table-scroll">
+      <table class="table p1-kb-table">
+        <caption class="sr-only">Danh sách Knowledge Base</caption>
+        <thead><tr>
+          <th scope="col" aria-sort="none"><button class="p1-sort" type="button" data-sort="name">Tên Knowledge Base <span aria-hidden="true" data-arrow></span></button></th>
+          <th scope="col">Domain</th>
+          <th scope="col" class="right"><button class="p1-sort" type="button" data-sort="docs">Tài liệu <span aria-hidden="true" data-arrow></span></button></th>
+          <th scope="col" class="right"><button class="p1-sort" type="button" data-sort="ents">Entities <span aria-hidden="true" data-arrow></span></button></th>
+          <th scope="col" class="right"><button class="p1-sort" type="button" data-sort="rels">Relationships <span aria-hidden="true" data-arrow></span></button></th>
+          <th scope="col">Trạng thái</th>
+          <th scope="col" aria-sort="descending"><button class="p1-sort" type="button" data-sort="updated">Cập nhật <span aria-hidden="true" data-arrow></span></button></th>
+          <th scope="col" class="p1-act"><span class="sr-only">Hành động</span></th>
+        </tr></thead>
+        <tbody data-rows></tbody>
+      </table>
+    </div>
+    <div class="p1-foot">
+      <span data-range></span>
+      <nav class="p1-pager" aria-label="Phân trang" data-pager></nav>
+    </div>
+  </section>
+
+  <section class="card empty" data-noresult hidden>
+    <svg class="ico empty-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6"/></svg>
+    <h2 class="empty-title">Không có Knowledge Base khớp bộ lọc</h2>
+    <p class="empty-body">Thử từ khóa khác hoặc bỏ bớt điều kiện lọc.</p>
+    <div class="empty-actions"><button class="btn btn-secondary" type="button" data-clear>Xóa lọc</button></div>
+  </section>
+
+  <section class="card empty" data-empty hidden>
+    <svg class="ico empty-icon" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/></svg>
+    <h2 class="empty-title">Chưa có Knowledge Base nào</h2>
+    <p class="empty-body">Tạo Knowledge Base đầu tiên, sau đó tải tài liệu lên để hệ thống dựng Knowledge Graph.</p>
+    <div class="empty-actions"><a class="btn btn-primary" href="#" data-create>Tạo Knowledge Base</a></div>
+  </section>
+</div>
+</main>
+</div>
+
+<div class="menu p1-menu" role="menu" data-menu hidden>
+  <a class="menu-item" role="menuitem" href="#" data-m-open>Mở Knowledge Base</a>
+  <button class="menu-item" role="menuitem" type="button" data-m-edit>Chỉnh sửa thông tin</button>
+  <div class="menu-sep" role="separator"></div>
+  <button class="menu-item is-danger" role="menuitem" type="button" data-m-del>Xóa</button>
+</div>
+
+<div class="scrim" data-scrim hidden></div>
+<div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="del-title" data-del hidden>
+  <div class="modal-head"><h2 class="text-h3" id="del-title">Xóa Knowledge Base?</h2></div>
+  <div class="modal-body">
+    <p>Bạn sắp xóa <b data-del-name></b>. Toàn bộ tài liệu, ontology, Knowledge Graph và lịch sử xử lý của Knowledge Base này sẽ bị xóa và không khôi phục được.</p>
+    <ul class="p1-del-stats" data-del-stats></ul>
+    <div class="field"><label for="del-confirm">Nhập tên Knowledge Base để xác nhận</label><input id="del-confirm" class="input" autocomplete="off"></div>
+  </div>
+  <div class="modal-foot">
+    <button class="btn btn-secondary" type="button" data-del-cancel>Hủy</button>
+    <button class="btn btn-danger" type="button" data-del-ok disabled>Xóa Knowledge Base</button>
+  </div>
+</div>
+
+<script src="assets/p1-kb-list.js"></script>
+</body>
+</html>
