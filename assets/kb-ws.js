@@ -11,9 +11,9 @@
   ];
   /* Ontology Studio scope per KB (mock: only these KBs have their own ontology; the rest use Global).
      The Knowledge Graph fixture is one shared sample graph (ecp-graph-data.js), not split per KB yet. */
-  var ONT_KB = { 'credit-corp': 'tddn', card: 'the' };
   var FRAME = {
-    ontology: function () { return 'config-ontology.html?embed=1' + (ONT_KB[kb.id] ? '&kb=' + ONT_KB[kb.id] : ''); },
+    /* the KB's instance graph (entities and relationships), editable; types come from the KB's ontology preset */
+    ontology: function () { return 'kb-graph.html?embed=1&kb=' + encodeURIComponent(kb.id); },
     explorer: function () { return 'knowledge-graph.html?embed=1'; }
   };
   var tab = qs.get('tab') || 'sources';

@@ -105,6 +105,13 @@
   // ---------- people that CI ACL grants access to Knowledge Center (mock; the Steward picker lists only these) ----------
   var KC_ACL = ['nl', 'vd', 'dh', 'pm', 'hv', 'bt', 'th', 'pl', 'la', 'nh', 'tt'];
   // Knowledge Domain of a KB: only Enterprise Knowledge Graph is available in P1
+  /* ontology presets a KB can use (Ontology Studio: Global + custom presets); default per sample KB */
+  var ONT_PRESETS = [
+    { id: 'global', name: 'Global', kind: 'GLOBAL', version: 6, approved: '05/11/2026', desc: 'Văn bản, điều khoản, sản phẩm, quy trình, đơn vị' },
+    { id: 'tin-dung-dn', name: 'Tín dụng doanh nghiệp', kind: 'CUSTOM', version: 2, approved: '12/11/2026', desc: 'Điều khoản, phân khúc, chỉ tiêu, cấp phê duyệt, hồ sơ' },
+    { id: 'the-tin-dung', name: 'Sản phẩm thẻ tín dụng', kind: 'CUSTOM', version: 2, approved: '28/10/2026', desc: 'Sản phẩm thẻ, biểu phí, ưu đãi, điều kiện phát hành' }
+  ];
+  var ONT_OF = { 'credit-corp': 'tin-dung-dn', card: 'the-tin-dung' };
   var DOMAINS = [{ id: 'ekg', name: 'Enterprise Knowledge Graph' }, { id: 'eag', name: 'Enterprise Architecture Graph', soon: true }];
 
   function persist() { try { localStorage.setItem(KEY, JSON.stringify(STATE)); return true; } catch (e) { return false; } }
@@ -128,20 +135,21 @@
   /* Create KB in one step (POST /knowledge-bases mock): name, domain, desc, tags, stewards, meta. The Owner is the signed-in user
      (the server takes it from the session, never from the form). An empty KB starts no processing job.
      Returns { kb } or { err } (duplicate name; ?mock=createfail simulates a server error). */
+  function ontName(id) { var p = ONT_PRESETS.filter(function (x) { return x.id === id; })[0]; return p ? p.name + ' v' + p.version : id; }
   function create(o) {
     var name = (o.name || '').trim();
     if (!name) return { err: 'Nhập tên Knowledge Base.', field: 'name' };
     if (new URLSearchParams(location.search).get('mock') === 'createfail') return { err: 'Không lưu được Knowledge Base (lỗi máy chủ, mã 503). Dữ liệu bạn nhập vẫn được giữ, hãy thử lại.' };
     if (all().some(function (k) { return k.name.trim().toLowerCase() === name.toLowerCase(); })) return { err: 'Đã có Knowledge Base tên "' + name + '". Hãy đặt tên khác.', field: 'name' };
     var owner = me() || 'nl', at = nowIso();
-    var kb = { id: slug(name), name: name, desc: (o.desc || '').trim(), domain: o.domain || 'ekg', srcs: [], ver: 'v0.1', owners: [owner],
+    var kb = { id: slug(name), name: name, desc: (o.desc || '').trim(), domain: o.domain || 'ekg', ontology: o.ontology || 'global', srcs: [], ver: 'v0.1', owners: [owner],
       stewards: (o.stewards || []).filter(function (i) { return i !== owner; }), tags: o.tags || [], meta: o.meta || [],
       counts: {}, updated: at, approval: ['changes', 'agent'], stewardAgent: false, delegations: [], created: { by: owner, at: at } };
     STATE.__new = (STATE.__new || []).concat([kb]);
     if (!persist()) { STATE.__new.pop(); return { err: 'Không lưu được Knowledge Base (bộ nhớ trình duyệt đầy). Hãy thử lại.' }; }
     KBS.push(JSON.parse(JSON.stringify(kb)));
     addLog(kb.id, { k: 'kb', t: 'Tạo Knowledge Base', d: 'Mã KB: ' + kb.id + ' · Knowledge Domain: ' + DOMAINS[0].name, at: at, by: owner,
-      diff: [['Owner', '', names(kb.owners)], ['Steward', '', names(kb.stewards)], ['Metadata', '', metaText(kb.meta)]] });
+      diff: [['Ontology preset', '', ontName(kb.ontology)], ['Owner', '', names(kb.owners)], ['Steward', '', names(kb.stewards)], ['Metadata', '', metaText(kb.meta)]] });
     return { kb: get(kb.id) };
   }
   function base(id) { for (var i = 0; i < KBS.length; i++) if (KBS[i].id === id) return KBS[i]; return null; }
@@ -156,6 +164,7 @@
     if (!kb.pkgs) kb.pkgs = ['gwiki', 'sop', 'pwiki', 'concept'];
     if (!kb.meta) kb.meta = [];
     if (!kb.domain) kb.domain = 'ekg';
+    if (!kb.ontology) kb.ontology = ONT_OF[kb.id] || 'global';
     return kb;
   }
   // keeps the rules that must survive any edit: delegations only for current Stewards and only for delegable permissions
@@ -400,7 +409,7 @@
     statusTags: statusTags, tagsHtml: tagsHtml, people: people, fillCard: fillCard, gridRows: gridRows, fillRow: fillRow, renderOverview: renderOverview,
     detailHref: detailHref, fmtRel: fmtRel, confirm: confirmDlg, toast: toast, esc: esc,
     PRESETS: PRESETS, presetOf: presetOf,
-    KC_ACL: KC_ACL, DOMAINS: DOMAINS, create: create, logOf: logOf, addLog: addLog, names: names, metaText: metaText,
+    KC_ACL: KC_ACL, DOMAINS: DOMAINS, ONT_PRESETS: ONT_PRESETS, ontName: ontName, create: create, logOf: logOf, addLog: addLog, names: names, metaText: metaText,
     choosable: function (kind) { return PRESETS[kind].filter(function (p) { return p.versions.length; }); }
   };
 })();

@@ -100,6 +100,11 @@
         (create ? '<div class="kf-dom" role="radiogroup" aria-labelledby="kf-dom-l">' + d.map(function (x) {
           return '<button type="button" role="radio" class="kf-dom-opt' + (x.soon ? ' is-soon' : '') + '" data-dom="' + x.id + '" aria-checked="' + (x.id === dom.id) + '"' + (x.soon ? ' aria-disabled="true" title="Sắp có: chưa chọn được"' : '') + '>' + ICO.layers + '<span>' + esc(x.name) + '</span>' + (x.soon ? '<span class="chip chip-neutral">Sắp có</span>' : '') + '</button>';
         }).join('') + '</div>' : '<div class="kf-dom"><span class="kf-dom-opt is-ro">' + ICO.layers + '<span>' + esc(dom.name) + '</span></span></div><span class="field-hint">Knowledge Domain không đổi sau khi tạo.</span>') + '</div>' +
+      /* ontology preset: the entity / relationship types the KB graph uses; chosen at creation (changing it later re-runs enrichment) */
+      '<div class="field"><label class="kf-lbl" for="kf-ont">Ontology preset <span class="kf-info" tabindex="0" title="Loại entity và quan hệ mà Knowledge Graph của KB sử dụng. Quản lý preset ở Ontology Studio." aria-label="Loại entity và quan hệ mà Knowledge Graph của KB sử dụng.">' + ICO.info + '</span></label>' +
+        (create ? '<select id="kf-ont" class="input" aria-describedby="kf-ont-h">' + KB.ONT_PRESETS.map(function (p) { return '<option value="' + p.id + '"' + (p.id === 'global' ? ' selected' : '') + '>' + esc(p.name + ' · v' + p.version) + '</option>'; }).join('') + '</select>'
+          : '<input id="kf-ont" class="input" readonly value="' + esc(KB.ontName(kb.ontology)) + '" aria-describedby="kf-ont-h">') +
+        '<span class="field-hint" id="kf-ont-h" data-kf-ont-h>' + esc(create ? KB.ONT_PRESETS[0].desc : 'Không đổi ở đây: đổi preset sẽ chạy lại enrichment cho toàn bộ KB.') + '</span></div>' +
       '<div class="field"><label for="kf-desc">Mô tả</label><textarea id="kf-desc" class="textarea input" rows="3" maxlength="500" placeholder="Phạm vi tri thức, đối tượng sử dụng…">' + esc(kb ? kb.desc : '') + '</textarea></div>' +
       '<div class="field"><label for="kf-tags">Tags</label><div class="input kf-msel-box kf-tagbox" data-tagbox><span class="kf-chips" data-tag-chips></span>' +
         '<input id="kf-tags" class="kf-msel-q" autocomplete="off" maxlength="40" aria-describedby="kf-tags-h"></div><span class="field-hint" id="kf-tags-h">Gõ tag rồi nhấn Enter hoặc dấu phẩy để thêm.</span></div></div>' +
@@ -139,6 +144,8 @@
       Array.prototype.forEach.call(root.querySelectorAll('[data-dom]'), function (x) { x.setAttribute('aria-checked', String(x === o)); });
     });
     root.querySelector('#kf-name').addEventListener('input', function () { error('', 'name'); });
+    var ont = root.querySelector('select#kf-ont');
+    if (ont) ont.addEventListener('change', function () { var p = KB.ONT_PRESETS.filter(function (x) { return x.id === ont.value; })[0]; root.querySelector('[data-kf-ont-h]').textContent = p ? p.desc : ''; });
 
     function error(msg, field) {
       var el = root.querySelector('[data-kf-err="' + (field || 'form') + '"]'); el.textContent = msg; el.hidden = !msg;
@@ -162,7 +169,7 @@
     return {
       check: check, error: error,
       values: function () {
-        return { name: root.querySelector('#kf-name').value.trim(), desc: root.querySelector('#kf-desc').value.trim(), domain: dom,
+        return { name: root.querySelector('#kf-name').value.trim(), desc: root.querySelector('#kf-desc').value.trim(), domain: dom, ontology: ont ? ont.value : (kb && kb.ontology),
           tags: tags.get(), stewards: stw.get(), meta: meta() };
       }
     };
