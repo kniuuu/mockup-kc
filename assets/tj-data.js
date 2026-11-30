@@ -281,7 +281,34 @@
     return barHtml(s[2], docBarPct(d), T(s[0], s[1]));
   }
 
+  // actions (job and document): Chờ xử lý → Hủy; Lỗi / Lỗi một phần → Chạy lại. A running job keeps its Hủy; preset runs have none.
+  var ACT = { cancel: ['common.cancel', 'Hủy', 'M6 6l12 12M18 6L6 18'], rerun: ['tj.rerun', 'Chạy lại', 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7'] };
+  function actBtn(kind, attr, id, label) {
+    var a = ACT[kind], t = T(a[0], a[1]);
+    return '<button class="btn btn-sm btn-secondary job-actbtn" type="button" ' + attr + '="' + kind + '" data-id="' + esc(id) + '" data-roles-disable="steward" data-reason="Cần vai trò Owner hoặc Admin" aria-label="' + esc(t + ' ' + (label || id)) + '">' +
+      '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="' + a[2] + '"/></svg><span class="kbj-act-label">' + esc(t) + '</span></button>';
+  }
+  function jobAct(job) { return job.preset ? null : job.status === 'queued' || job.status === 'running' ? 'cancel' : job.status === 'failed' || job.status === 'partial' ? 'rerun' : null; }
+  function docAct(d) { return d.st === 'waiting' ? 'cancel' : d.st === 'error' ? 'rerun' : null; }
+  function jobActHtml(job) { var k = jobAct(job); return k ? actBtn(k, 'data-job-act', job.id, '#' + job.id) : ''; }
+  function docActHtml(d) { var k = docAct(d); return k ? actBtn(k, 'data-doc-act', d.id, d.name) : ''; }
+  // mock effects (this page only): a re-run puts the job / document back to Chờ xử lý; a cancelled document leaves the job
+  function rerunJob(job) {
+    docsFor(job).forEach(function (d) { if (d.st === 'error') requeueDoc(d); });
+    job.err = 0; job.status = 'queued';
+  }
+  function requeueDoc(d) { d.st = 'waiting'; d.pct = 0; d.stage = 0; d.sub = undefined; d.err = null; d.at = null; d.info = {}; }
+  function rerunDoc(job, d) {
+    requeueDoc(d); job.err = Math.max(0, (job.err || 0) - 1);
+    if (job.status === 'failed' || job.status === 'partial') job.status = 'queued';
+  }
+  function cancelDoc(job, d) {
+    var list = docsFor(job), i = list.indexOf(d); if (i >= 0) list.splice(i, 1);
+    if (job.total) job.total--;
+  }
+
   window.ECP_TJ = {
+    jobAct: jobAct, docAct: docAct, jobActHtml: jobActHtml, docActHtml: docActHtml, rerunJob: rerunJob, rerunDoc: rerunDoc, cancelDoc: cancelDoc, requeueDoc: requeueDoc,
     STAGES: STAGES, JOBS: JOBS, DOC_ST: DOC_ST, JOB_ST: JOB_ST,
     job: jobById, docs: docsFor, comps: function (job) { return COMP[job.kb] || []; }, ringHtml: ringHtml, barHtml: barHtml, jobBarPct: jobBarPct, statusHtml: statusHtml, kbSummaries: kbSummaries, kbStatusHtml: kbStatusHtml, kbProgressHtml: kbProgressHtml, jobPct: jobPct, jobStatusHtml: jobStatusHtml, docStatusHtml: docStatusHtml, jobProgressHtml: jobProgressHtml, docProgressHtml: docProgressHtml, docErr: docErr,
     fmtTime: fmtTime, fmtStart: fmtStart, fmtClock: fmtClock, fmtDur: fmtDur, fmtSize: fmtSize, fmtInt: fmtInt, fileType: fileType, fileIco: fileIco, formatLabel: formatLabel,

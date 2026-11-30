@@ -1880,10 +1880,10 @@ h1.viewer-title { margin: 0; }
 .jd-tools .btn { flex: none; }
 .jd-tools .btn[hidden] { display: none; }
 .jd-table { table-layout: fixed; }
-.jd-table .jc-dst { width: 248px; }
+.jd-table .jc-dst { width: 180px; }
 .jd-table .jc-upd { width: 120px; }
-.jd-table .jc-prog { width: 140px; }
-.jd-table col:nth-child(4) { width: 172px; }   /* Bắt đầu: "Hôm qua hh:mm:ss" */
+.jd-table .jc-prog { width: 104px; }
+.jd-table col:nth-child(4) { width: 150px; }   /* Bắt đầu: "Hôm qua hh:mm:ss" */
 .jd-table td { padding-top: 8px; padding-bottom: 8px; }
 .jd-table tbody tr[data-doc] { cursor: pointer; }
 .jd-table tbody tr[data-doc]:hover td { background: var(--field-bg); }
@@ -3973,6 +3973,9 @@ body.es-flat .chunk[hidden] { display: none; }
 .kbj-tools [hidden] { display: none; }
 .kbj-sel { width: auto; min-width: 160px; }
 .kbj-doc-prog { width: 160px; }
+.job-actbtn .ico { width: 14px; height: 14px; }
+.jd-table .jc-act { width: 108px; }
+.jd-table col:nth-child(5) { width: 96px; }
 .tj-main .kbj-st { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .tj-main .kbj-acts { display: inline-flex; gap: var(--sp-1_5); }
 .tj-main .kbj-acts .btn .ico { width: 14px; height: 14px; }

@@ -63,7 +63,7 @@
     var rows = TJ.docs(j).slice(0, 100).map(function (d) {
       return '<tr class="kbj-doc"><td><span class="kbj-doc-name">' + TJ.fileIco(d.name) + ' <span class="job-ell" data-i18n-skip>' + E(d.name) + '</span></span></td>' +
         '<td class="muted text-sm">' + E(T(d.change === 'new' ? 'jd.change.new' : 'jd.change.modified', d.change === 'new' ? 'Mới' : 'Sửa')) + '</td>' +
-        '<td class="kbj-doc-prog">' + TJ.docProgressHtml(d) + '</td><td class="job-st-cell">' + TJ.docStatusHtml(d) + '</td></tr>';
+        '<td class="kbj-doc-prog">' + TJ.docProgressHtml(d) + '</td><td class="job-st-cell">' + TJ.docStatusHtml(d) + '</td><td class="nowrap job-act">' + TJ.docActHtml(d) + '</td></tr>';
     }).join('');
     return '<tr class="job-sub-docs"><td colspan="' + cols + '"><table class="table"><caption class="sr-only">' + E(T('web.tj.runDocs', 'Tài liệu của lượt chạy')) + '</caption><tbody>' + rows + '</tbody></table></td></tr>';
   }
@@ -90,19 +90,18 @@
       return;
     }
     // Runs (chevron + #code) / Run info / Progress (bar) / Status (label + note) / Volume / Time; the actions column only while a run offers one
-    var withAct = list.some(function (j) { return !j.preset && (ACTIVE.indexOf(j.status) >= 0 || j.status === 'failed' || j.status === 'partial'); });
+    var withAct = list.some(function (j) { return TJ.jobAct(j); });
     cols = withAct ? 7 : 6;
     body.innerHTML = '<table class="table doc-table job-table"><caption data-i18n="tj.runs" class="sr-only">Lượt chạy</caption><colgroup><col><col class="kbj-c-info"><col class="kbj-c-prog"><col class="kbj-c-st"><col class="jc-files"><col class="kbj-c-time">' + (withAct ? '<col class="jc-act">' : '') + '</colgroup>' +
       '<thead><tr><th data-i18n="tj.runs" scope="col">Lượt chạy</th><th data-i18n="web.tj.runInfo" scope="col">Thông tin lượt chạy</th><th data-i18n="tj.progress" scope="col">Tiến độ</th><th data-i18n="common.status" scope="col">Trạng thái</th><th data-i18n="web.tj.volume" scope="col">Khối lượng</th><th data-i18n="web.tj.time" scope="col">Thời gian</th>' + (withAct ? '<th scope="col"><span data-i18n="common.actions" class="sr-only">Hành động</span></th>' : '') + '</tr></thead><tbody>' +
       list.map(function (j) {
         var files = j.status === 'skipped' ? T('tj.n0Changes', '0 thay đổi') : j.total == null ? '–' : T('web.tj.filesOf', '{a} / {b} file', { a: TJ.fmtInt(j.ok + j.err), b: TJ.fmtInt(j.total) });
         var info = j.trigger[0] === 'tj.manualUpload' ? T('web.tj.uploadJob', 'Tải lên') : j.trigger[0] === 'tj.approvedEdit' ? T('web.tj.editJob', 'Chỉnh sửa') : T('web.tj.syncJob', 'Đồng bộ');
-        var act = j.preset ? null : ACTIVE.indexOf(j.status) >= 0 ? ['cancel', T('common.cancel', 'Hủy'), 'M6 6l12 12M18 6L6 18'] : j.status === 'failed' || j.status === 'partial' ? ['rerun', T('tj.rerun', 'Chạy lại'), 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7'] : null;
         var isOpen = open === j.id;
         return '<tr class="job-sub" data-run="' + E(j.id) + '" tabindex="0" aria-expanded="' + isOpen + '"><td class="job-kb"><button class="icon-btn kbj-toggle" type="button" aria-expanded="' + isOpen + '" aria-label="' + E(T('web.tj.runDocs', 'Tài liệu của lượt chạy #{code}', { code: j.id })) + '"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><a class="mono bold link" href="' + E(TJ.detailHref(j)) + '">#' + E(j.id) + '</a></td>' +
           '<td class="job-ell" title="' + E(info) + '">' + E(info) + '</td><td>' + TJ.jobProgressHtml(j) + '</td><td class="job-st-cell">' + TJ.jobStatusHtml(j) + '</td>' +
           '<td class="nowrap text-sm">' + E(files) + '</td><td class="nowrap text-sm"><span title="' + E(T('web.tj.submittedAt', 'Thời điểm gửi')) + '">' + E(TJ.fmtClock(j)) + '</span><div class="muted text-xs" title="' + E(T('web.tj.processingTime', 'Thời gian xử lý')) + '">' + E(TJ.fmtDur(j.dur)) + '</div></td>' +
-          (withAct ? '<td class="nowrap job-act">' + (act ? '<div class="kbj-acts"><button class="btn btn-sm btn-secondary" type="button" data-roles-disable="steward" data-reason="Cần vai trò Owner hoặc Admin" aria-label="' + E(act[1]) + '"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="' + act[2] + '"/></svg><span class="kbj-act-label">' + E(act[1]) + '</span></button></div>' : '') + '</td>' : '') + '</tr>' + (isOpen ? docs(j) : '');
+          (withAct ? '<td class="nowrap job-act">' + TJ.jobActHtml(j) + '</td>' : '') + '</tr>' + (isOpen ? docs(j) : '');
       }).join('') + '</tbody></table>';
     if (I) I.apply(body);
   }
@@ -110,6 +109,24 @@
     var b = e.target.closest('[role=tab]'); if (!b) return;
     tab = b.id.replace('kbj-tab-', ''); open = null; render();
   });
+  function toast(m) { var f = (window.KBWS && window.KBWS.toast) || window.ECP_toast; if (f) f(m); }
+  // Hủy (Chờ xử lý / Đang chạy) and Chạy lại (Lỗi / Lỗi một phần), on a run or on one of its documents
+  body.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-job-act],[data-doc-act]'); if (!b || b.disabled) return;
+    e.stopPropagation();
+    var id = b.getAttribute('data-id');
+    if (b.hasAttribute('data-job-act')) {
+      var j = jobs.filter(function (x) { return x.id === id; })[0]; if (!j) return;
+      if (b.getAttribute('data-job-act') === 'cancel') { jobs.splice(jobs.indexOf(j), 1); if (open === id) open = null; toast(T('web.tj.toastCancelJob', 'Đã hủy lượt chạy #{id}.', { id: id })); }
+      else { TJ.rerunJob(j); tab = 'running'; toast(T('web.tj.toastRerunJob', 'Đã xếp lại lượt chạy #{id}, trạng thái Chờ xử lý.', { id: id })); }
+    } else {
+      var oj = jobs.filter(function (x) { return x.id === open; })[0]; if (!oj) return;
+      var d = TJ.docs(oj).filter(function (x) { return x.id === id; })[0]; if (!d) return;
+      if (b.getAttribute('data-doc-act') === 'cancel') { TJ.cancelDoc(oj, d); toast(T('web.tj.toastCancelDoc', 'Đã hủy xử lý {name}.', { name: d.name })); }
+      else { TJ.rerunDoc(oj, d); toast(T('jd.toastRerunDoc', 'Đã xếp lại {id}', { id: d.name })); }
+    }
+    render();
+  }, true);
   body.addEventListener('click', function (e) {
     var r = e.target.closest('tr.job-sub'); if (!r || e.target.closest('a,button:not(.kbj-toggle)')) return;
     var id = r.getAttribute('data-run'); open = open === id ? null : id; render();

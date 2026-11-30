@@ -107,7 +107,8 @@
           '<td class="job-prog-cell">' + TJ.docProgressHtml(d) + '</td>' +
           '<td>' + TJ.docStatusHtml(d) + '</td>' +
           '<td class="jd-upd">' + esc(d.at ? TJ.fmtTime(job, d.at) : '–') + '</td>' +
-          '<td class="jd-upd">' + esc(d.st === 'waiting' ? '–' : TJ.fmtDur(d.st === 'processing' ? 40 : 20 + (d.name.length % 5) * 12)) + '</td></tr>';
+          '<td class="jd-upd">' + esc(d.st === 'waiting' ? '–' : TJ.fmtDur(d.st === 'processing' ? 40 : 20 + (d.name.length % 5) * 12)) + '</td>' +
+          '<td class="nowrap job-act">' + TJ.docActHtml(d) + '</td></tr>';
       }).join('');
       // empty states: nothing acquired yet / nothing changed / filters match nothing
       var none = !docs.length;
@@ -176,7 +177,7 @@
         '<dt>' + esc(T('web.tj.checksum', 'Mã kiểm tra (SHA-256)')) + '</dt><dd class="mono jd-checksum text-xs">' + esc(sum(d.id)) + '</dd></dl>' +
         (err ? '<p class="jd-errsum" role="note"><b>' + esc(T(stage.key, stage.label)) + ':</b> ' + esc(err) + '</p>' : '') +
         '<h3 class="sub-h jd-pipe-h">' + esc(T('jd.pipeline', 'Pipeline xử lý')) + '</h3>' + pipelineHtml(d);
-      sideFoot.innerHTML = (d.st === 'error' ? '<button class="btn btn-secondary" type="button" data-jd-rerun data-roles-disable="steward" data-reason="Cần vai trò Owner hoặc Admin">' + esc(T('tj.rerun', 'Chạy lại')) + '</button>' : '') +
+      sideFoot.innerHTML = TJ.docActHtml(d) +
         '<a class="btn btn-secondary" href="' + esc(TJ.kbHref(job)) + '">' + esc(T('tj.openKb', 'Mở tri thức')) + '</a>';
     }
     // compact job + KB context row: job ID, trigger, KB, source (name, path as secondary + tooltip), start date
@@ -259,14 +260,24 @@
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.open && innerWidth < 1440 && !document.querySelector('dialog[open]')) closePanel(); });
 
     // re-run: one document (panel foot, no confirm, like the job Re-run) or all failed documents (confirmed)
-    function requeue(d) { d.st = 'waiting'; d.pct = 0; d.stage = 0; d.sub = undefined; d.err = null; d.at = null; d.info = {}; }
+    var requeue = TJ.requeueDoc;
     function toast(m) { if (window.ECP_toast) window.ECP_toast(m); }
-    sideFoot.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-jd-rerun]'); if (!b || b.disabled) return;
-      var d = docById(S.doc); if (!d) return;
-      requeue(d); render();
-      toast(T('jd.toastRerunDoc', 'Đã xếp lại {id}', { id: d.id }));
-    });
+    // one document: Chạy lại (Lỗi) or Hủy (Chờ xử lý), from its row or the panel foot; no confirm, like the job Re-run
+    function docAction(e) {
+      var b = e.target.closest('[data-doc-act]'); if (!b || b.disabled) return;
+      e.stopPropagation();
+      var d = docById(b.getAttribute('data-id')); if (!d) return;
+      if (b.getAttribute('data-doc-act') === 'cancel') {
+        TJ.cancelDoc(job, d); if (S.doc === d.id) S.open = false;
+        toast(T('web.tj.toastCancelDoc', 'Đã hủy xử lý {name}.', { name: d.name }));
+      } else {
+        TJ.rerunDoc(job, d);
+        toast(T('jd.toastRerunDoc', 'Đã xếp lại {id}', { id: d.id }));
+      }
+      render();
+    }
+    sideFoot.addEventListener('click', docAction);
+    rowsBox.addEventListener('click', docAction, true);
     // compilation Re-run: no confirm (as the app); the type starts again, planning its packages
     if ($('jd-comp')) $('jd-comp').addEventListener('click', function (e) {
       var b = e.target.closest('[data-jd-comp]'); if (!b || b.disabled) return;
