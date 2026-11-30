@@ -395,6 +395,39 @@
     tbody.addEventListener('change', function (e) { if (e.target.hasAttribute('data-ek-check')) syncSel(); });
     checkAll.addEventListener('change', function () { visibleRows().forEach(function (r) { r.querySelector('[data-ek-check]').checked = checkAll.checked; }); syncSel(); });
     document.querySelector('[data-ek-export]').addEventListener('click', function () { toast(T('ek.exportedN', 'Đã xuất {n} tri thức ra CSV', { n: selCount() })); });
+    // bulk Bật / Tắt / Xóa: Bật only touches selected KBs that are expired, Tắt only those in effect
+    function checkedRows() { return items.filter(function (r) { return r.querySelector('[data-ek-check]').checked; }); }
+    function setActive(on) {
+      var rows = checkedRows(), hit = rows.filter(function (r) { return KB.get(r.getAttribute('data-kb')).active !== on; }), skip = rows.length - hit.length;
+      if (!hit.length) { toast(on ? 'Các tri thức đã chọn đều đang có hiệu lực, không có gì để bật.' : 'Các tri thức đã chọn đều đã hết hiệu lực, không có gì để tắt.'); return; }
+      KB.confirm({
+        title: on ? 'Bật ' + hit.length + ' tri thức?' : 'Tắt ' + hit.length + ' tri thức?',
+        body: (on ? 'Version hiện tại của các tri thức hết hiệu lực sẽ chuyển sang có hiệu lực và xuất hiện lại trong khai thác tri thức.'
+                  : 'Version hiện tại của các tri thức đang có hiệu lực sẽ chuyển sang hết hiệu lực và không còn xuất hiện trong khai thác tri thức. Dữ liệu được giữ nguyên.') +
+          (skip ? ' ' + skip + ' tri thức đã ' + (on ? 'có hiệu lực' : 'hết hiệu lực') + ' sẽ được bỏ qua.' : ''),
+        ok: on ? 'Bật' : 'Tắt', danger: !on,
+        onOk: function () {
+          hit.forEach(function (r) { var kb = KB.save(r.getAttribute('data-kb'), { active: on }) || KB.get(r.getAttribute('data-kb')); kb.active = on; KB.fillRow(r, kb); });
+          fmtUpd(); syncSel(); run();
+          toast((on ? 'Đã bật ' : 'Đã tắt ') + hit.length + ' tri thức' + (skip ? ', bỏ qua ' + skip : '') + '.');
+        }
+      });
+    }
+    document.querySelector('[data-ek-bulk-on]').addEventListener('click', function () { setActive(true); });
+    document.querySelector('[data-ek-bulk-off]').addEventListener('click', function () { setActive(false); });
+    document.querySelector('[data-ek-bulk-del]').addEventListener('click', function () {
+      var rows = checkedRows(), names = rows.map(function (r) { return r.getAttribute('data-name'); });
+      KB.confirm({
+        title: 'Xóa ' + rows.length + ' tri thức?',
+        body: 'Sẽ xóa vĩnh viễn: ' + names.join(', ') + '. Toàn bộ tài liệu, ontology, Knowledge Graph và lịch sử xử lý của các tri thức này bị xóa và không khôi phục được.',
+        ok: 'Xóa', danger: true,
+        onOk: function () {
+          rows.forEach(function (r) { r.remove(); });
+          items = items.filter(function (r) { return rows.indexOf(r) === -1; });
+          syncSel(); run(); toast('Đã xóa ' + rows.length + ' tri thức.');
+        }
+      });
+    });
     document.querySelector('[data-ek-clear-sel]').addEventListener('click', function () {
       items.forEach(function (r) { r.querySelector('[data-ek-check]').checked = false; }); syncSel(); checkAll.focus();
     });

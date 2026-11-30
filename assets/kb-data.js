@@ -151,7 +151,7 @@
 
   // ---------- rendering ----------
   function statusList(kb) { var c = kb.counts || {}; return STATUS.filter(function (s) { return c[s.id] > 0; }); }
-  function statusKeys(kb) { var l = statusList(kb).map(function (s) { return s.id; }); if (!l.length) l.push('clear'); if (!kb.active) l.push('inactive'); return l.join(' '); }
+  function statusKeys(kb) { var l = statusList(kb).map(function (s) { return s.id; }); if (!l.length) l.push('clear'); l.push(kb.active ? 'active' : 'inactive'); return l.join(' '); }
   function statusTags(kb) {
     var c = kb.counts || {};
     return statusList(kb).map(function (s) {
