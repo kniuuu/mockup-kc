@@ -8,7 +8,9 @@
 <link rel="stylesheet" href="assets/screens.css">
 <script src="assets/i18n.js"></script><script src="assets/ecp-taxonomy.js"></script><script src="assets/kb-data.js"></script><script src="assets/screens.js"></script><script src="assets/ecp-terms.js"></script>
 <link rel="stylesheet" href="assets/command-center.css">
+<link rel="stylesheet" href="assets/date-range.css">
 <link rel="stylesheet" href="assets/kb-ws.css">
+<script src="assets/date-range.js"></script>
 <script src="assets/kb-ws.js"></script>
 </head>
 <body>
@@ -31,13 +33,7 @@
     <select id="f-kind" class="input ws-select"><option value="">Tất cả loại</option><option value="pdf">PDF</option><option value="word">Word</option><option value="ppt">PowerPoint</option><option value="xls">Excel</option><option value="img">Ảnh / scan</option></select>
     <label class="sr-only" for="f-src">Nguồn tài liệu</label>
     <select id="f-src" class="input ws-select"><option value="">Tất cả nguồn</option><option value="sp">ECM / SharePoint</option><option value="s3">DCM / Document Repository</option><option value="up">Uploaded</option></select>
-    <span class="ws-date"><button id="f-date" class="input ws-select ws-date-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="dp-pop"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><span data-date-label>Ngày cập nhật</span></button>
-      <div id="dp-pop" class="popover ws-dp" role="dialog" aria-label="Chọn khoảng ngày cập nhật" hidden>
-        <div class="ws-dp-head"><button class="icon-btn is-sm" type="button" data-dp-prev aria-label="Tháng trước">‹</button><b data-dp-month></b><button class="icon-btn is-sm" type="button" data-dp-next aria-label="Tháng sau">›</button></div>
-        <div class="ws-dp-grid" data-dp-grid></div>
-        <p class="ws-dp-hint" data-dp-hint></p>
-        <div class="ws-dp-foot"><button class="btn btn-sm btn-ghost" type="button" data-dp-clear>Xóa</button><button class="btn btn-sm btn-primary" type="button" data-dp-apply>Áp dụng</button></div>
-      </div></span>
+    <span data-date-range></span>
     <label class="sr-only" for="f-eff">Hiệu lực</label>
     <select id="f-eff" class="input ws-select"><option value="">Tất cả hiệu lực</option><option value="on">Có hiệu lực</option><option value="off">Hết hiệu lực</option></select>
     <button class="btn btn-ghost" type="button" data-clear hidden>Xóa lọc</button>

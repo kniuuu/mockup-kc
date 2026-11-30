@@ -83,7 +83,7 @@
     { id: 'hr', name: 'Quy định nhân sự', desc: 'Nội quy lao động, chính sách lương thưởng, nghỉ phép và đào tạo dành cho cán bộ nhân viên.',
       srcs: ['s3://ecp-landing/nhan-su/'], ver: 'v1.4', owners: ['bt'], stewards: ['nq'],
       tags: [['DOC_TYPE', 'Quy định'], 'Nhân sự'],
-      counts: {}, updated: '2026-10-08T09:00', approval: ['changes'], stewardAgent: false, pii: false, delegations: [] }
+      counts: {}, updated: '2026-10-08T09:00', approval: ['changes'], stewardAgent: false, pii: false, delegations: [], active: false }
   ];
   var PII_TYPES = ['name', 'phone', 'email', 'customer_code', 'national_id', 'passport', 'account_no', 'dob', 'address'];
   // Document detail tags: Classification → Loại văn bản, Language → Ngôn ngữ (both from the taxonomy), plus the KB tags it carries
@@ -210,8 +210,13 @@
       (kb.active ? '' : '<div class="badges kb-status">' + inactiveChip() + '</div>') + // KB list shows no workflow status chips (Đề xuất, Chờ duyệt, Unverified…); only "Ngừng hoạt động"
       '<div class="kb-foot"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg><span class="grow"><time datetime="' + kb.updated + '" data-kb-rel="' + kb.updated + '" data-kb-rel-pre></time></span>' +
         // web: the version chip is green on an active KB, neutral on an inactive one
-        '<span class="chip ' + (kb.active ? 'chip-success' : 'chip-neutral') + ' kb-ver" data-ecp-tip tabindex="0" data-i18n-attr="title:ek.stActive" title="' + esc(T('ek.stActive', 'Đang hiệu lực')) + '">' + esc(kb.ver) + '</span></div>';
+        verChip(kb) + '</div>';
     fmtRel(el);
+  }
+  // version chip (grid + list): green = KB in effect, grey = expired (inactive); the tooltip names the state
+  function verChip(kb) {
+    var k = kb.active ? 'ek.stActive' : 'esr.statusExpired';
+    return '<span class="chip ' + (kb.active ? 'chip-success' : 'chip-neutral') + ' kb-ver" data-ecp-tip tabindex="0" data-i18n-attr="title:' + k + '" title="' + esc(T(k, kb.active ? 'Đang hiệu lực' : 'Hết hiệu lực')) + '">' + esc(kb.ver) + '</span>';
   }
   function fillRow(tr, kb) {
     itemAttrs(tr, kb);
@@ -220,7 +225,7 @@
     tr.innerHTML = '<td class="ek-ck"><input type="checkbox" data-ek-check aria-labelledby="ek-sel-lbl kbn-' + kb.id + '"></td>' +
       '<td class="t-name"><a id="kbn-' + kb.id + '" data-i18n-skip href="' + detailHref(kb) + '" class="bold" title="' + esc(kb.name) + '">' + esc(kb.name) + '</a></td>' +
       '<td class="c-tags"><div class="ek-tags">' + (shown[0] ? TAXO.tagHtml(shown[0]) : '<span class="muted">—</span>') + (shown[1] ? '<span class="ek-tag-line">' + TAXO.tagHtml(shown[1]) + more + '</span>' : '') + '</div></td>' +
-      '<td class="c-ver"><div class="ek-ver"><span class="kb-ver">' + esc(kb.ver) + '</span></div></td>' +
+      '<td class="c-ver"><div class="ek-ver">' + verChip(kb) + '</div></td>' +
       '<td class="c-owner"><div class="ek-people">' + people(kb.owners, 'Owner', false, true) + '</div></td>' +
       '<td class="c-steward"><div class="ek-people">' + people(kb.stewards, 'Steward', true, true) + '</div></td>' +
       '<td class="nowrap muted c-upd"><time datetime="' + kb.updated + '" data-kb-rel="' + kb.updated + '"></time></td>' +

@@ -62,7 +62,10 @@
       var val = { owner: (it.getAttribute('data-owner') || '').split(' '), steward: (it.getAttribute('data-steward') || '').split(' '), tag: tags, status: st };
       if (noSeed) return false;
       var qq = qNorm(((document.getElementById('qs') || {}).value || '').trim());
-      if (qq && qNorm(it.getAttribute('data-name') || '').indexOf(qq) === -1) return false;
+      // header search: KB name, or the name of an Owner / Steward of the KB
+      var who = ((it.getAttribute('data-owner') || '') + ' ' + (it.getAttribute('data-steward') || '')).split(' ').map(function (id) { var p = window.ECP_KB && ECP_KB.person(id); return p ? p.name : ''; }).join(' ');
+      if (qq && qNorm((it.getAttribute('data-name') || '') + ' ' + who).indexOf(qq) === -1) return false;
+      if (!ECP_DateRange.inRange(it.getAttribute('data-updated'), upd.from, upd.to)) return false;
       return DIMS.every(function (d) {
         var sel = selected(d);
         return !sel.length || sel.some(function (v) { return val[d].indexOf(v) !== -1; });
@@ -89,6 +92,9 @@
         if (f) f.focus();
       });
     });
+    // "Cập nhật" date-range filter (mock now = kb-data.js NOW_ISO, 15/10/2026)
+    var upd = { from: '', to: '' }, dateHost = document.querySelector('[data-ek-date]');
+    var datePick = dateHost ? ECP_DateRange.mount(dateHost, { now: new Date('2026-10-15T14:30'), onChange: function (f, t) { upd.from = f; upd.to = t; userRun(); } }) : null;
     var qBox = document.getElementById('qs');
     if (qBox) qBox.addEventListener('input', function () { userRun(); }); // web: header search by KB name
     $$('.ek-pop').forEach(function (pop) {
@@ -110,7 +116,7 @@
       if (e.key === 'Escape' && openPop) { e.preventDefault(); closePop(true); }
     });
     $$('[data-ek-clear-all]').forEach(function (b) {
-      b.addEventListener('click', function () { DIMS.forEach(clearDim); userRun(); var f = document.getElementById('fb-tag'); if (f && !b.closest('.ek-chips')) f.focus(); });
+      b.addEventListener('click', function () { DIMS.forEach(clearDim); upd.from = upd.to = ''; if (datePick) datePick.clear(); userRun(); var f = document.getElementById('fb-tag'); if (f && !b.closest('.ek-chips')) f.focus(); });
     });
 
     // ---------- chips + counts ----------

@@ -4956,7 +4956,7 @@
     "ws.classification": ["Phân loại", "Classification"],
     "ws.createdAt": ["Ngày tạo", "Created"],
     "web.tj.checksum": ["Mã kiểm tra (SHA-256)", "Checksum (SHA-256)"],
-    "web.ko.searchPh": ["Tìm tri thức…", "Search Knowledge Bases…"],
+    "web.ko.searchPh": ["Tìm tri thức hoặc người dùng…", "Search Knowledge Bases or people…"],
     "ca2.h.qs": ["Tìm request theo mã, tiêu đề, tên hoặc mã tài liệu…", "Search requests by ID, title, document name or ID…"],
     // shared pager (FE components/ui/pagination) and CR detail confirm buttons: vi text for strings JS renders
     "ek.rowsPerPage": ["Số dòng / trang", "Rows per page"],
