@@ -14,7 +14,11 @@
 <script src="assets/date-range.js"></script>
 <script src="assets/kb-doc-data.js"></script>
 <script src="assets/kb-doc.js"></script>
+<script src="assets/kb-doc-preview.js"></script>
+<script src="assets/kb-doc-chunks.js"></script>
 <script src="assets/kb-doc-graph.js"></script>
+<script src="assets/kb-doc-meta.js"></script>
+<script src="assets/kb-doc-history.js"></script>
 </head>
 <body>
 <div class="app">
@@ -23,26 +27,27 @@
 <main class="app-main ws-main kd-main" id="main" data-i18n-skip>
 <header class="kd-head">
   <div class="kd-head-row">
-    <span class="file-ico ft-pdf" aria-hidden="true">PDF</span>
+    <span class="file-ico ft-pdf kd-fico" aria-hidden="true">PDF</span>
     <div class="kd-title-wrap">
       <div class="kd-title-line"><h1 class="page-title" data-kd-name></h1><span data-kd-status></span></div>
       <div class="kd-metaline" data-kd-meta></div>
     </div>
     <div class="kd-head-acts">
-      <div class="kd-vers" data-kd-ver></div>
+      <button class="btn btn-primary" type="button" data-kd-publish disabled>Publish Version</button>
       <button class="btn btn-secondary" type="button" data-kd-editmeta>Chỉnh sửa metadata</button>
       <button class="icon-btn" type="button" data-kd-more aria-haspopup="menu" aria-label="Thao tác khác">⋯</button>
     </div>
   </div>
+  <div class="kd-vers" data-kd-ver></div>
   <nav class="tabs ws-tabs" role="tablist" aria-label="Chi tiết tài liệu" data-kd-tabs></nav>
 </header>
-<div class="card kd-jobs" data-kd-jobs hidden></div>
+<div class="card kd-jobs" data-kd-jobs hidden aria-live="polite"></div>
 <section data-kd-pane="preview"></section>
 <section data-kd-pane="chunks" hidden></section>
 <section data-kd-pane="graph" hidden></section>
 <section data-kd-pane="metadata" hidden></section>
 <section data-kd-pane="history" hidden></section>
-<div class="kd-pubbar" data-kd-pubbar hidden></div>
+<div class="kd-pubbar" data-kd-pubbar role="region" aria-label="Phiên bản và publish"></div>
 </main>
 </div>
 <div class="menu ws-menu kd-menu" role="menu" data-kd-menu hidden data-i18n-skip>

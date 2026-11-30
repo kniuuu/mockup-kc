@@ -42,7 +42,7 @@ window.KD_DATA = (function () {
     { id: 'CH-004', blocks: ['b10'] },
     { id: 'CH-005', blocks: ['b11', 'b12'] },
     { id: 'CH-006', blocks: ['b13'] },
-    { id: 'CH-007', blocks: ['b14', 'b15'] },
+    { id: 'CH-007', blocks: ['b14', 'b15'], emb: 'error', err: 'Embedding service hết thời gian chờ (timeout 30s)' },
     { id: 'CH-008', blocks: ['b16', 'b17'] }
   ];
 
@@ -98,26 +98,31 @@ window.KD_DATA = (function () {
   /* Metadata: 4 groups. ro = read-only (system-owned). idx = indexed for search / access (changing it needs Re-indexing). */
   var metaGroups = [
     { id: 'general', title: 'Thông tin chung', fields: [
-      { k: 'docId', l: 'Mã tài liệu', ro: true },
       { k: 'name', l: 'Tên tài liệu', idx: true },
-      { k: 'kb', l: 'Knowledge Base', ro: true },
+      { k: 'docId', l: 'Document ID', ro: true },
       { k: 'docType', l: 'Loại tài liệu', type: 'select', opts: ['Quy định', 'Quy trình', 'Hướng dẫn', 'Biểu mẫu', 'Thông tư'], idx: true },
-      { k: 'desc', l: 'Mô tả', type: 'textarea', wide: true },
-      { k: 'source', l: 'Nguồn', ro: true }
+      { k: 'version', l: 'Version', ro: true },
+      { k: 'docStatus', l: 'Trạng thái', type: 'select', opts: ['Có hiệu lực', 'Hết hiệu lực'], idx: true },
+      { k: 'kb', l: 'Knowledge Base', ro: true },
+      { k: 'source', l: 'Nguồn tài liệu', ro: true },
+      { k: '_updated', l: 'Ngày cập nhật', ro: true, calc: true },
+      { k: '_updatedBy', l: 'Người cập nhật', ro: true, calc: true }
+    ] },
+    { id: 'describe', title: 'Mô tả', side: true, fields: [
+      { k: 'desc', l: 'Mô tả tài liệu', type: 'textarea', wide: true },
+      { k: 'lang', l: 'Ngôn ngữ', type: 'select', opts: ['Tiếng Việt', 'Tiếng Anh', 'Song ngữ'], idx: true },
+      { k: 'note', l: 'Thông tin bổ sung', type: 'textarea', wide: true }
     ] },
     { id: 'business', title: 'Bối cảnh nghiệp vụ', fields: [
       { k: 'domain', l: 'Lĩnh vực', type: 'select', opts: ['Tín dụng', 'Vận hành', 'Tuân thủ', 'Sản phẩm'], idx: true },
       { k: 'unit', l: 'Đơn vị nghiệp vụ', idx: true },
       { k: 'product', l: 'Sản phẩm / Dịch vụ', type: 'list', idx: true },
       { k: 'process', l: 'Quy trình nghiệp vụ', idx: true },
-      { k: 'keywords', l: 'Từ khóa', type: 'list', idx: true },
-      { k: 'tags', l: 'Tags', type: 'list', idx: true }
+      { k: 'keywords', l: 'Từ khóa', type: 'list', idx: true }
     ] },
     { id: 'lifecycle', title: 'Vòng đời & Quản trị', fields: [
-      { k: 'version', l: 'Phiên bản', ro: true },
       { k: 'effective', l: 'Ngày hiệu lực', type: 'date' },
       { k: 'expiry', l: 'Ngày hết hiệu lực', type: 'date' },
-      { k: 'docStatus', l: 'Trạng thái', type: 'select', opts: ['Có hiệu lực', 'Hết hiệu lực'], idx: true },
       { k: 'owner', l: 'Owner' },
       { k: 'steward', l: 'Steward' },
       { k: 'approval', l: 'Phê duyệt', type: 'select', opts: ['Đã phê duyệt', 'Chờ phê duyệt', 'Từ chối'] }
@@ -131,6 +136,7 @@ window.KD_DATA = (function () {
   ];
   var meta = {
     docId: doc.id, name: 'Quy định cấp tín dụng đối với KHDN', kb: doc.kbName, docType: 'Quy định',
+    lang: 'Tiếng Việt', note: '',
     desc: 'Quy định điều kiện, hạn mức, hồ sơ và thẩm quyền phê duyệt cấp tín dụng cho khách hàng doanh nghiệp lớn và SME.',
     source: doc.source,
     domain: 'Tín dụng', unit: 'Khối Khách hàng doanh nghiệp', product: ['Cho vay vốn lưu động', 'Bảo lãnh'], process: 'Thẩm định tín dụng',
@@ -148,10 +154,10 @@ window.KD_DATA = (function () {
 
   /* Version history (document + graph) and the parsed-content difference of older versions. */
   var docVersions = [
-    { v: 'v2.3', at: '2026-11-30T08:40:00', by: 'Nguyễn Lan', comps: ['Parsed Content', 'Chunk'], jobs: ['Re-chunking 1 chunk', 'Re-embedding 1 chunk', 'Re-indexing'], graph: 'g5' },
-    { v: 'v2.2', at: '2026-10-15T09:20:00', by: 'Trần Hải', comps: ['Parsed Content', 'Metadata'], jobs: ['Re-chunking 1 chunk', 'Re-embedding 1 chunk', 'Re-indexing'], graph: 'g4',
+    { v: 'v2.3', note: 'Cập nhật ngưỡng điều chỉnh hạn mức theo bản gốc (Điều 9)', at: '2026-11-30T08:40:00', by: 'Nguyễn Lan', comps: ['Parsed Content', 'Chunk'], jobs: ['Re-chunking 1 chunk', 'Re-embedding 1 chunk', 'Re-indexing'], graph: 'g5' },
+    { v: 'v2.2', note: 'Sửa ngày hiệu lực bị OCR sai (Điều 11), thêm tag Thẩm định tín dụng', at: '2026-10-15T09:20:00', by: 'Trần Hải', comps: ['Parsed Content', 'Metadata'], jobs: ['Re-chunking 1 chunk', 'Re-embedding 1 chunk', 'Re-indexing'], graph: 'g4',
       diff: { b12: 'Việc điều chỉnh hạn mức trong kỳ được thực hiện khi khách hàng doanh nghiệp có biến động doanh thu trên 25% so với kỳ đánh giá gần nhất.' } },
-    { v: 'v2.1', at: '2026-08-02T14:05:00', by: 'Trần Hải', comps: ['Tài liệu gốc'], jobs: ['Toàn bộ pipeline (tải bản gốc mới)'], graph: 'g3',
+    { v: 'v2.1', note: 'Tải bản gốc mới, parse và chunk tự động lần đầu', at: '2026-08-02T14:05:00', by: 'Trần Hải', comps: ['Tài liệu gốc'], jobs: ['Toàn bộ pipeline (tải bản gốc mới)'], graph: 'g3',
       diff: { b12: 'Việc điều chỉnh hạn mức trong kỳ được thực hiện khi khách hàng doanh nghiệp có biến động doanh thu trên 25% so với kỳ đánh giá gần nhất.', b17: 'Quy định có hiệu lực kể từ ngày 01/09/2024.' } }
   ];
   var graphVersions = [
