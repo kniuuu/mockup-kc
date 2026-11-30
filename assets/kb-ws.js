@@ -204,11 +204,12 @@
      Saved through ECP_KB.save; every change is logged to the KB history only after the save succeeded. */
   function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
   function names(ids) { return KBAPI.names(ids); }
+  function tagName(t) { return typeof t === 'string' ? t : t[1]; }
   function changeLog(before, v) {
     var L = [], info = [];
     if (before.name !== v.name) info.push(['Tên KB', before.name, v.name]);
     if (before.desc !== v.desc) info.push(['Mô tả', before.desc, v.desc]);
-    if (!same(before.tags, v.tags)) info.push(['Tags', before.tags.map(function (t) { return t[1]; }).join(', '), v.tags.map(function (t) { return t[1]; }).join(', ')]);
+    if (!same(before.tags, v.tags)) info.push(['Tags', before.tags.map(tagName).join(', '), v.tags.map(tagName).join(', ')]);
     if (info.length) L.push({ k: 'kb', t: 'Cập nhật thông tin KB', d: 'Sửa ' + info.map(function (x) { return x[0]; }).join(', '), diff: info });
     var bm = {}, vm = {}, md = [];
     before.meta.forEach(function (r) { bm[r[0]] = r[1]; }); v.meta.forEach(function (r) { vm[r[0]] = r[1]; });

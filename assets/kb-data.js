@@ -223,8 +223,8 @@
   function relTime(iso) {
     var d = new Date(iso), lang = I && I.lang === 'en' ? 'en' : 'vi', rtf = new Intl.RelativeTimeFormat(lang, { numeric: 'auto' });
     var day = function (x) { return Math.floor(new Date(x.getFullYear(), x.getMonth(), x.getDate()) / 864e5); };
-    var dd = day(NOW) - day(d);
-    if (dd === 0) { var h = Math.round((NOW - d) / 36e5); return h < 1 ? rtf.format(0, 'minute') : rtf.format(-h, 'hour'); }
+    var dd = Math.max(0, day(NOW) - day(d));   // a KB created in this browser is "newer" than the mock now: show it as just now
+    if (dd === 0) { var h = Math.max(0, Math.round((NOW - d) / 36e5)); return h < 1 ? rtf.format(0, 'minute') : rtf.format(-h, 'hour'); }
     return dd < 7 ? rtf.format(-dd, 'day') : rtf.format(-Math.round(dd / 7), 'week');
   }
   function absTime(iso) { var d = new Date(iso); return I && I.fmtDate ? I.fmtDate(d) + ' ' + I.fmtDate(d, { hour: '2-digit', minute: '2-digit' }) : iso; }

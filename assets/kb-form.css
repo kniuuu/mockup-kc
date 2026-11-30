@@ -48,3 +48,4 @@
 .kf-mempty { margin: 0; padding: var(--sp-3); border: 1px dashed var(--border); border-radius: var(--r-md); text-align: center; }
 .kf-alert { margin: var(--sp-4) 0 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-sm); background: var(--chip-error-bg); color: var(--chip-error-fg); font-size: var(--fs-sm); }
 @media (max-width: 760px) { .kf-grid { grid-template-columns: minmax(0, 1fr); } }
+.kf-tagbox { padding-right: var(--sp-2); }

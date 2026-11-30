@@ -1,5 +1,5 @@
 /* Knowledge Base form, shared by the "Tạo Knowledge Base" modal (kb-create-modal.js) and "Chỉnh sửa Knowledge Base" (kb-ws.js).
-   One screen, no steps: Tên KB*, Knowledge Domain, Mô tả, Tags (taxonomy), Owner (read-only), Steward (people CI ACL lets into KC),
+   One screen, no steps: Tên KB*, Knowledge Domain, Mô tả, Tags (typed in, free text), Owner (read-only), Steward (people CI ACL lets into KC),
    Metadata của KB (editable Trường / Giá trị rows). Data and saving: ECP_KB (kb-data.js); taxonomy: ECP_TAXONOMY.
    KBF.html(kb, mode) → markup; KBF.mount(root, kb, mode) → { values(), check(), error(msg, field) }. mode: 'create' | 'edit'. */
 (function () {
@@ -49,6 +49,32 @@
     draw();
     return { get: function () { return sel.slice(); } };
   }
+  /* ---------- free-text tags: type, Enter or "," adds a chip; × or Backspace removes; no duplicates ---------- */
+  function tagInput(box, init) {
+    var list = init.slice(), inp = box.querySelector('input'), chips = box.querySelector('[data-tag-chips]');
+    function draw() {
+      chips.innerHTML = list.map(function (t, i) { return '<span class="chip chip-pick" data-tag-i="' + i + '">' + esc(t) + '<button type="button" class="chip-x" aria-label="Bỏ tag ' + esc(t) + '">×</button></span>'; }).join('');
+      inp.placeholder = list.length ? '' : 'VD: Vay tiêu dùng tín chấp';
+    }
+    function add() {
+      inp.value.split(',').map(function (x) { return x.replace(/\s+/g, ' ').trim(); }).filter(Boolean).forEach(function (t) {
+        if (!list.some(function (x) { return x.toLowerCase() === t.toLowerCase(); })) list.push(t);
+      });
+      inp.value = ''; draw();
+    }
+    inp.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add(); }
+      else if (e.key === 'Backspace' && !inp.value && list.length) { list.pop(); draw(); }
+    });
+    inp.addEventListener('blur', add);
+    box.addEventListener('click', function (e) {
+      var x = e.target.closest('.chip-x');
+      if (x) { list.splice(+x.closest('[data-tag-i]').getAttribute('data-tag-i'), 1); draw(); }
+      inp.focus();
+    });
+    draw();
+    return { get: function () { add(); return list.slice(); } };
+  }
   function mselHtml(id, label, hint) {
     return '<div class="field"><label for="' + id + '">' + label + '</label><div class="cbx kf-msel" data-msel="' + id + '">' +
       '<div class="input kf-msel-box" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="' + id + '-list"><span class="kf-chips" data-msel-chips></span>' +
@@ -75,7 +101,8 @@
           return '<button type="button" role="radio" class="kf-dom-opt' + (x.soon ? ' is-soon' : '') + '" data-dom="' + x.id + '" aria-checked="' + (x.id === dom.id) + '"' + (x.soon ? ' aria-disabled="true" title="Sắp có: chưa chọn được"' : '') + '>' + ICO.layers + '<span>' + esc(x.name) + '</span>' + (x.soon ? '<span class="chip chip-neutral">Sắp có</span>' : '') + '</button>';
         }).join('') + '</div>' : '<div class="kf-dom"><span class="kf-dom-opt is-ro">' + ICO.layers + '<span>' + esc(dom.name) + '</span></span></div><span class="field-hint">Knowledge Domain không đổi sau khi tạo.</span>') + '</div>' +
       '<div class="field"><label for="kf-desc">Mô tả</label><textarea id="kf-desc" class="textarea input" rows="3" maxlength="500" placeholder="Phạm vi tri thức, đối tượng sử dụng…">' + esc(kb ? kb.desc : '') + '</textarea></div>' +
-      mselHtml('kf-tags', 'Tags') + '</div>' +
+      '<div class="field"><label for="kf-tags">Tags</label><div class="input kf-msel-box kf-tagbox" data-tagbox><span class="kf-chips" data-tag-chips></span>' +
+        '<input id="kf-tags" class="kf-msel-q" autocomplete="off" maxlength="40" aria-describedby="kf-tags-h"></div><span class="field-hint" id="kf-tags-h">Gõ tag rồi nhấn Enter hoặc dấu phẩy để thêm.</span></div></div>' +
       '<section class="kf-sec"><h3>' + ICO.people + 'Người phụ trách</h3><div class="kf-grid">' +
         '<div class="field"><span class="kf-lbl">Owner</span><div class="kf-owner" aria-readonly="true">' + av(owner) + '<span class="chip chip-success">' + (create ? 'Người tạo KB' : 'Owner') + '</span></div>' +
           (create ? '' : '<span class="field-hint">Chuyển quyền sở hữu ở Overview › Owner.</span>') + '</div>' +
@@ -89,9 +116,7 @@
 
   function mount(root, kb, mode) {
     var create = mode === 'create', owner = create ? KB.me() || 'nl' : (kb.owners || [])[0], n = 0;
-    var tagItems = TAXO.values().map(function (v) { return { id: v.type + '|' + v.name, label: v.name, find: v.typeName + ' ' + v.root, group: v.typeName, html: TAXO.tagHtml([v.type, v.name]).replace(' tabindex="0"', '') }; });
-    var tags = msel(root.querySelector('[data-msel="kf-tags"]'), { items: tagItems, sel: ((kb && kb.tags) || []).map(function (t) { return t[0] + '|' + t[1]; }),
-      placeholder: 'Chọn tag từ taxonomy…', empty: 'Không có tag phù hợp', chip: function (it) { return TAXO.tagHtml(it.id.split('|'), { removable: true }); } });
+    var tags = tagInput(root.querySelector('[data-tagbox]'), ((kb && kb.tags) || []).map(function (t) { return typeof t === 'string' ? t : t[1]; }));
     var people = KB.KC_ACL.filter(function (id) { return id !== owner; }).map(function (id) { var p = KB.person(id); return { id: id, label: p.name, find: p.email, html: '<span class="kf-person">' + av(id) + '<span class="muted text-xs">' + esc(p.email) + '</span></span>' }; });
     var stw = msel(root.querySelector('[data-msel="kf-stw"]'), { items: people, sel: ((kb && kb.stewards) || []).filter(function (id) { return KB.KC_ACL.indexOf(id) !== -1; }),
       placeholder: 'Tìm theo tên hoặc email…', empty: 'Không có người phù hợp trong danh sách được CI ACL cấp quyền', chip: function (it) { return '<span class="chip chip-pick">' + esc(it.label) + '<button type="button" class="chip-x" aria-label="Bỏ ' + esc(it.label) + '">×</button></span>'; } });
@@ -138,7 +163,7 @@
       check: check, error: error,
       values: function () {
         return { name: root.querySelector('#kf-name').value.trim(), desc: root.querySelector('#kf-desc').value.trim(), domain: dom,
-          tags: tags.get().map(function (id) { return id.split('|'); }), stewards: stw.get(), meta: meta() };
+          tags: tags.get(), stewards: stw.get(), meta: meta() };
       }
     };
   }
