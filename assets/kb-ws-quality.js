@@ -49,7 +49,6 @@
       ev: [{ doc: SRCDOC, loc: 'Điều 6, trang 8', q: 'Khoản vay vượt hạn mức kênh số chuyển Hội Đồng Tín Dụng xem xét.' }],
       note: 'Cùng một cấp phê duyệt, khác cách viết hoa giữa hai văn bản.' }
   ];
-  var RELS = ['YÊU CẦU', 'KHÔNG YÊU CẦU', 'ÁP DỤNG CHO', 'PHÊ DUYỆT BỞI', 'THỜI HẠN TỐI ĐA', 'THUỘC'];
   var Q = { sev: '', g: '', q: '', sel: ISSUES[0].id }, W, pane;
 
   function esc(s) { return W.esc(s); }
@@ -86,7 +85,6 @@
     return '<div class="qa-ent"><span class="qa-node">' + esc(o.name) + '</span><span class="muted text-sm">' + esc(o.type) + '</span></div>' + (o.mention ? '<p class="text-sm qa-mention">Cụm từ trong tài liệu: “' + esc(o.mention) + '”</p>' : '');
   }
   var OBJLBL = { rel: 'Quan hệ đã trích xuất', ent: 'Thực thể đã trích xuất', dup: 'Các thực thể trùng' };
-  var FIX = { rel: 'Hiệu chỉnh quan hệ', ent: 'Hiệu chỉnh thực thể', dup: 'Gộp thực thể' };
   function detail() {
     var x = byId(Q.sel);
     if (!x) return '<section class="card ov-panel qa-det"><div class="ov-phead"><h2>Chi tiết vấn đề</h2></div><p class="muted qa-pad">Chọn một vấn đề trong danh sách để xem chi tiết.</p></section>';
@@ -99,38 +97,13 @@
         : '<div class="qa-ev is-none"><b>Chưa có bằng chứng nguồn</b><span class="muted text-sm">Không có đoạn trích nào trong tài liệu của KB hỗ trợ đối tượng này.</span></div>') +
       (x.note ? '<h4>Ghi chú</h4><p class="qa-note">' + esc(x.note) + '</p>' : '') +
       (x.fixed ? '<p class="qa-fixed">Đã hiệu chỉnh: ' + esc(x.fixed) + '</p>' : '') +
-      '<div class="qa-acts"><a class="btn btn-secondary' + (x.ev.length ? '' : ' is-disabled') + '" ' + (x.ev.length ? 'href="kb-document.html?kb=' + W.kb.id + '&amp;doc=d1" data-qa-src' : 'aria-disabled="true" title="Chưa có bằng chứng nguồn"') + '><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg>Mở tài liệu nguồn</a>' +
-        (x.st === 'done' ? '' : '<button class="btn btn-primary" type="button" data-qa-fix>' + FIX[x.obj.k] + '</button>') + '</div></div></section>';
+      '<div class="qa-acts"><a class="btn btn-secondary' + (x.ev.length ? '' : ' is-disabled') + '" ' + (x.ev.length ? 'href="kb-document.html?kb=' + W.kb.id + '&amp;doc=d1" target="_blank" rel="noopener" data-qa-src' : 'aria-disabled="true" title="Chưa có bằng chứng nguồn"') + '><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg>Mở tài liệu nguồn</a>' +
+        (x.st === 'done' ? '' : '<button class="btn btn-primary" type="button" data-qa-fix>Hiệu chỉnh</button>') + '</div></div></section>';
   }
   function render(keepFocus) {
     var a = document.activeElement, key = a && (a.getAttribute('data-qa-q') !== null ? '[data-qa-q]' : a.getAttribute('data-qa-row') ? '[data-qa-row="' + a.getAttribute('data-qa-row') + '"]' : null);
     pane.innerHTML = strip() + '<div class="qa-grid">' + table() + detail() + '</div>';
     if (keepFocus && key) { var el = pane.querySelector(key); if (el) { el.focus(); if (el.setSelectionRange) el.setSelectionRange(el.value.length, el.value.length); } }
-  }
-
-  /* fix dialog (mock: the change is kept in this page only; no API yet) */
-  function fixDialog(x) {
-    var d = document.createElement('dialog'), o = x.obj, body;
-    d.className = 'q-dialog qa-dlg'; d.setAttribute('aria-labelledby', 'qa-dt');
-    if (o.k === 'rel') body = '<div class="field"><label for="qf-f">Entity nguồn</label><input id="qf-f" class="input" value="' + esc(o.from) + '"></div>' +
-      '<div class="field"><label for="qf-r">Loại quan hệ</label><select id="qf-r" class="input">' + RELS.map(function (r) { return '<option' + (r === o.type ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select></div>' +
-      '<div class="field"><label for="qf-t">Entity đích</label><input id="qf-t" class="input" value="' + esc(o.to) + '"></div>';
-    else if (o.k === 'dup') body = '<fieldset class="field"><legend class="field-label">Giữ tên</legend>' + o.names.map(function (n, i) { return '<label class="check"><input type="radio" name="qf-k" value="' + esc(n) + '"' + (i ? '' : ' checked') + '> ' + esc(n) + '</label>'; }).join('') + '</fieldset><p class="muted text-sm">Tên còn lại được giữ làm tên gọi khác (alias); quan hệ của cả hai được chuyển về thực thể giữ lại.</p>';
-    else body = '<div class="field"><label for="qf-n">Tên thực thể</label><input id="qf-n" class="input" value="' + esc(o.name) + '"></div><div class="field"><label for="qf-y">Loại</label><input id="qf-y" class="input" value="' + esc(o.type) + '"></div>';
-    d.innerHTML = '<h2 id="qa-dt">' + FIX[o.k] + ' · <span class="mono">' + x.id + '</span></h2>' + (x.ev[0] ? '<div class="qa-ev"><div><div class="muted text-sm">' + esc(x.ev[0].doc) + ' · ' + esc(x.ev[0].loc) + '</div><q>' + esc(x.ev[0].q) + '</q></div></div>' : '') + body +
-      '<p class="field-err" data-qf-err hidden></p><div class="qd-foot"><button class="btn btn-secondary" type="button" data-qf-cancel>Hủy</button><button class="btn btn-primary" type="button" data-qf-ok>Lưu hiệu chỉnh</button></div>';
-    document.body.appendChild(d); d.showModal();
-    d.addEventListener('close', function () { d.remove(); });
-    d.querySelector('[data-qf-cancel]').onclick = function () { d.close(); };
-    d.querySelector('[data-qf-ok]').onclick = function () {
-      var v = function (s) { return d.querySelector(s).value.trim(); }, msg;
-      if (o.k === 'rel') { if (!v('#qf-f') || !v('#qf-t')) return err('Nhập đủ entity nguồn và đích.'); o.from = v('#qf-f'); o.type = v('#qf-r'); o.to = v('#qf-t'); msg = o.from + ' — ' + o.type + ' → ' + o.to; }
-      else if (o.k === 'dup') { var k = d.querySelector('input[name="qf-k"]:checked').value; msg = 'giữ "' + k + '", ' + o.names.filter(function (n) { return n !== k; }).map(function (n) { return '"' + n + '"'; }).join(', ') + ' thành alias'; o.names = [k]; }
-      else { if (!v('#qf-n')) return err('Tên thực thể không được để trống.'); o.name = v('#qf-n'); o.type = v('#qf-y'); msg = o.name + ' (' + o.type + ')'; }
-      x.st = 'done'; x.fixed = msg; d.close(); render();
-      W.toast('Đã ghi nhận hiệu chỉnh ' + x.id + '. Bản mẫu chưa có API: thay đổi chỉ lưu trên trang này.');
-      function err(m) { var e = d.querySelector('[data-qf-err]'); e.textContent = m; e.hidden = false; }
-    };
   }
 
   window.KBWS.quality = function (p) {
@@ -139,7 +112,9 @@
       var b;
       if ((b = e.target.closest('[data-qa-sev]'))) { var s = b.getAttribute('data-qa-sev'); Q.sev = Q.sev === s ? '' : s; return render(); }
       if (e.target.closest('[data-qa-clear]')) { Q.sev = Q.g = Q.q = ''; return render(); }
-      if (e.target.closest('[data-qa-fix]')) return fixDialog(byId(Q.sel));
+      /* one "Hiệu chỉnh" button for every group; the form per group lives in kb-ws-quality-fix.js.
+         The status changes only in the done callback, i.e. after the (mock) save succeeded. */
+      if (e.target.closest('[data-qa-fix]')) { var x = byId(Q.sel); return W.qaFix(x, GROUPS[x.g], function (msg) { x.st = 'done'; x.fixed = msg; render(); W.toast('Đã lưu hiệu chỉnh ' + x.id + '. Bản mẫu chưa có API: thay đổi chỉ lưu trên trang này.'); }); }
       if ((b = e.target.closest('[aria-disabled="true"]'))) { e.preventDefault(); return; }
       if ((b = e.target.closest('[data-qa-row]'))) { Q.sel = b.getAttribute('data-qa-row'); render(true); }
     });
