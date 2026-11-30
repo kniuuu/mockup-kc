@@ -30,10 +30,8 @@
     <label class="sr-only" for="f-kind">Loại tài liệu</label>
     <select id="f-kind" class="input ws-select"><option value="">Tất cả loại</option><option value="pdf">PDF</option><option value="word">Word</option><option value="ppt">PowerPoint</option><option value="xls">Excel</option><option value="img">Ảnh / scan</option></select>
     <label class="sr-only" for="f-src">Nguồn tài liệu</label>
-    <select id="f-src" class="input ws-select"><option value="">Tất cả nguồn</option><option value="up">Tải lên</option><option value="sp">SharePoint</option><option value="s3">S3 (landing)</option></select>
-    <label class="sr-only" for="f-upd">Ngày cập nhật</label>
-    <select id="f-upd" class="input ws-select"><option value="">Mọi thời điểm cập nhật</option><option value="7">7 ngày qua</option><option value="30">30 ngày qua</option><option value="custom">Chọn khoảng ngày…</option></select>
-    <span class="ws-range" data-range-inputs hidden><label class="sr-only" for="f-from">Từ ngày</label><input id="f-from" class="input" type="date"><span aria-hidden="true">–</span><label class="sr-only" for="f-to">Đến ngày</label><input id="f-to" class="input" type="date"></span>
+    <select id="f-src" class="input ws-select"><option value="">Tất cả nguồn</option><option value="sp">ECM / SharePoint</option><option value="s3">DCM / Document Repository</option><option value="up">Uploaded</option></select>
+    <span class="ws-range" role="group" aria-label="Ngày cập nhật"><span class="ws-range-lbl">Cập nhật</span><label class="sr-only" for="f-from">Từ ngày</label><input id="f-from" class="input" type="date" title="Từ ngày"><span aria-hidden="true">–</span><label class="sr-only" for="f-to">Đến ngày</label><input id="f-to" class="input" type="date" title="Đến ngày"></span>
     <label class="sr-only" for="f-eff">Hiệu lực</label>
     <select id="f-eff" class="input ws-select"><option value="">Tất cả hiệu lực</option><option value="on">Có hiệu lực</option><option value="off">Hết hiệu lực</option></select>
     <button class="btn btn-ghost" type="button" data-clear hidden>Xóa lọc</button>
@@ -41,7 +39,7 @@
     <a class="btn btn-primary" href="#" data-upload><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>Tải tài liệu lên</a>
   </div>
   <div class="table-wrap" data-doc-list>
-    <div class="ws-bulk" data-bulk hidden><span class="grow" data-bulk-n></span><button class="btn btn-sm btn-secondary" type="button" data-bulk-reprocess>Xử lý lại</button><button class="btn btn-sm btn-danger-outline" type="button" data-bulk-del>Xóa</button><button class="btn btn-sm btn-ghost" type="button" data-bulk-clear>Bỏ chọn</button></div>
+    <div class="ws-bulk" data-bulk hidden><span class="grow" data-bulk-n></span><button class="btn btn-sm btn-secondary" type="button" data-bulk-meta>Sửa metadata</button><button class="btn btn-sm btn-secondary" type="button" data-bulk-reprocess>Xử lý lại</button><button class="btn btn-sm btn-secondary" type="button" data-bulk-dl>Tải xuống</button><button class="btn btn-sm btn-danger-outline" type="button" data-bulk-del>Xóa khỏi KB</button><button class="btn btn-sm btn-ghost" type="button" data-bulk-clear>Bỏ chọn</button></div>
     <div class="table-scroll"><table class="table ws-table">
       <caption class="sr-only">Tài liệu trong Knowledge Base</caption>
       <thead><tr>
@@ -49,11 +47,9 @@
         <th class="c-type" scope="col">Loại</th>
         <th scope="col">Tên tài liệu</th>
         <th scope="col">Version</th>
-        <th scope="col">Hiệu lực</th>
-        <th class="right" scope="col">Entities</th>
-        <th class="right" scope="col">Relationships</th>
         <th scope="col">Người tải lên</th>
         <th scope="col">Cập nhật</th>
+        <th scope="col">Hiệu lực</th>
         <th class="ws-act" scope="col"><span class="sr-only">Hành động</span></th>
       </tr></thead>
       <tbody data-doc-rows></tbody>
@@ -81,11 +77,24 @@
   <div class="field"><label for="kbe-steward">Steward</label><input id="kbe-steward" class="input"></div>
   <div class="qd-foot"><button class="btn btn-secondary" type="button" data-kbe-cancel>Hủy</button><button class="btn btn-primary" type="button" data-kbe-save>Lưu</button></div>
 </dialog>
+<dialog class="q-dialog ws-kb-edit" aria-labelledby="dm-t" data-doc-meta data-i18n-skip>
+  <h2 id="dm-t">Sửa metadata tài liệu</h2>
+  <div data-dm-one>
+    <div class="field"><label for="dm-name">Tên tài liệu</label><input id="dm-name" class="input"></div>
+    <div class="field"><label for="dm-desc">Mô tả</label><textarea id="dm-desc" class="textarea input" rows="2" placeholder="Mô tả ngắn nội dung tài liệu"></textarea></div>
+  </div>
+  <p class="qd-body" data-dm-many hidden>Chỉ trường bạn chọn giá trị mới được cập nhật; để trống thì giữ nguyên giá trị hiện tại của từng tài liệu.</p>
+  <div class="field"><label for="dm-lang">Ngôn ngữ</label><select id="dm-lang" class="input"><option value="">— Giữ nguyên —</option><option value="vi">Tiếng Việt</option><option value="en">Tiếng Anh</option></select></div>
+  <div class="field"><label for="dm-cls">Phân loại</label><select id="dm-cls" class="input"><option value="">— Giữ nguyên —</option><option value="public">Public</option><option value="internal">Internal</option><option value="confidential">Confidential</option></select></div>
+  <div class="qd-foot"><button class="btn btn-secondary" type="button" data-dm-cancel>Hủy</button><button class="btn btn-primary" type="button" data-dm-save>Lưu</button></div>
+</dialog>
 <div class="menu ws-menu" role="menu" data-doc-menu hidden data-i18n-skip>
-  <a class="menu-item" role="menuitem" href="#" data-m-open>Mở tài liệu</a>
+  <a class="menu-item" role="menuitem" href="#" data-m-open>Xem chi tiết</a>
+  <button class="menu-item" role="menuitem" type="button" data-m-meta>Sửa metadata</button>
   <button class="menu-item" role="menuitem" type="button" data-m-reprocess>Xử lý lại</button>
+  <button class="menu-item" role="menuitem" type="button" data-m-dl>Tải xuống</button>
   <div class="menu-sep" role="separator"></div>
-  <button class="menu-item is-danger" role="menuitem" type="button" data-m-del>Xóa tài liệu</button>
+  <button class="menu-item is-danger" role="menuitem" type="button" data-m-del>Xóa khỏi KB</button>
 </div>
 </body>
 </html>
