@@ -1,5 +1,6 @@
 /* KB workspace (kb-workspace.html?kb=<id>&tab=<tab>): KB header + 6 tabs (P1 spec §III.2).
-   Built so far: Document tab (tab key 'sources': the KB's successfully processed documents). Other tabs show a "coming next" placeholder. */
+   Built so far: Overview (kb-ws-overview.js), Document (tab key 'sources': the KB's successfully processed documents) and Quality (kb-ws-quality.js).
+   Ontology, Construction and Explorer show a "coming next" placeholder. */
 (function () {
   var KBAPI = window.ECP_KB;
   var qs = new URLSearchParams(location.search);
@@ -9,10 +10,8 @@
     ['construction', 'Construction'], ['quality', 'Quality'], ['explorer', 'Explorer']
   ];
   var TAB_NOTE = {
-    overview: 'Tổng quan tình trạng và quy mô tri thức của Knowledge Base.',
     ontology: 'Ontology riêng của Knowledge Base: entity types, relationship types (thay cho menu Ontology Studio chung).',
     construction: 'Các job xử lý của riêng Knowledge Base này (thay cho menu Transformation Job chung).',
-    quality: 'Kiểm tra và hiệu chỉnh chất lượng knowledge.',
     explorer: 'Tìm kiếm và khám phá Knowledge Graph của Knowledge Base.'
   };
   var tab = qs.get('tab') || 'sources';
@@ -56,12 +55,10 @@
 
   function header() {
     $('[data-ws-name]').textContent = kb.name;
-    $('[data-ws-desc]').textContent = kb.desc;
+    var stc = $('[data-ws-status]'); stc.className = 'chip ' + (kb.active ? 'chip-success' : 'chip-neutral'); stc.textContent = kb.active ? 'Đang hiệu lực' : 'Ngừng hoạt động';
     $('[data-ws-crumb]').textContent = kb.name;
     $('[data-ws-crumb]').href = 'kb-workspace.html?kb=' + kb.id;
     document.title = kb.name + ' · MSB Context Platform';
-    $('[data-ws-stats]').innerHTML =
-      '<span><b>' + num(DOCS.length) + '</b> tài liệu</span>';
     $('[data-ws-edit]').setAttribute('aria-label', 'Chỉnh sửa Knowledge Base ' + kb.name);
     $('[data-ws-tabs]').innerHTML = TABS.map(function (t) {
       var on = t[0] === tab;
@@ -191,7 +188,6 @@
     $('[data-bulk-reprocess]').addEventListener('click', function () { reprocess(Object.keys(sel)); });
     $('[data-bulk-del]').addEventListener('click', function () { removeDocs(Object.keys(sel)); });
     $('[data-bulk-clear]').addEventListener('click', function () { sel = {}; render(); });
-    $$('[data-upload]').forEach(function (b) { b.addEventListener('click', function (e) { e.preventDefault(); toast('Màn Upload tài liệu sẽ dựng ở bước sau.'); }); });
     render();
   }
 
@@ -207,13 +203,20 @@
     $('[data-kbe-save]').addEventListener('click', function () {
       var n = $('#kbe-name').value.trim();
       if (!n) { $('[data-kbe-err]').hidden = false; $('#kbe-name').focus(); return; }
-      kb.name = n; kb.desc = $('#kbe-desc').value.trim(); d.close(); header(); toast('Đã lưu thông tin Knowledge Base.');
+      kb.name = n; kb.desc = $('#kbe-desc').value.trim(); d.close(); header(); if (window.KBWS.onKbSaved) window.KBWS.onKbSaved(); toast('Đã lưu thông tin Knowledge Base.');
     });
   }
 
+  /* shared with the Overview and Quality tab scripts (kb-ws-overview.js, kb-ws-quality.js) */
+  window.KBWS = { kb: kb, docs: function () { return DOCS; }, NOW: NOW, $: $, $$: $$, esc: esc, num: num, norm: norm, toast: toast,
+    editKb: function () { $('[data-ws-edit]').click(); } };
+
   document.addEventListener('DOMContentLoaded', function () {
     header(); initEdit();
+    /* the upload button sits in the header, so it works on every tab */
+    $$('[data-upload]').forEach(function (b) { b.addEventListener('click', function (e) { e.preventDefault(); toast('Màn Upload tài liệu sẽ dựng ở bước sau.'); }); });
     if (tab === 'sources') initSources();
+    else if (window.KBWS[tab]) { $('[data-pane="' + tab + '"]').hidden = false; window.KBWS[tab]($('[data-pane="' + tab + '"]')); }
     else {
       var p = $('[data-pane="todo"]'); p.hidden = false;
       $('[data-todo-title]').textContent = TABS.filter(function (t) { return t[0] === tab; })[0][1];

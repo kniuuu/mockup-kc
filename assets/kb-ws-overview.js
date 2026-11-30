@@ -1,0 +1,82 @@
+/* KB workspace · tab Overview: 4 size cards, KB information, change history timeline.
+   Mock only: knowledge counts, packages and the activity log are fixtures below (no API yet); documents come from the Document tab list. */
+(function () {
+  /* knowledge size and published packages per KB (fixture); KBs without an entry use 'default' */
+  var STATS = {
+    'credit-corp': { chunks: 318, entities: 146, rels: 212, pkgs: { Wiki: 2, FAQ: 3, Playbook: 1 } },
+    'unsecured-digital': { chunks: 42, entities: 28, rels: 16, pkgs: { Wiki: 2, FAQ: 3, Playbook: 1 } },
+    default: { chunks: 96, entities: 54, rels: 61, pkgs: { Wiki: 1, FAQ: 2, Playbook: 0 } }
+  };
+  /* activity kinds: filter label + timeline dot colour */
+  var KIND = {
+    meta: ['Metadata', 'is-meta'], content: ['Nội dung parse', 'is-content'], doc: ['Tài liệu', 'is-doc'],
+    kb: ['Thông tin KB', 'is-kb'], publish: ['Phiên bản', 'is-publish']
+  };
+  var LOG = [
+    { k: 'meta', t: 'Cập nhật metadata', d: 'Thêm metadata: Phòng ban = Khối Tín dụng', at: '2026-11-30T14:32', by: 'nl' },
+    { k: 'content', t: 'Chỉnh sửa nội dung parse', d: 'Cập nhật Điều 2. Đối tượng khách hàng', at: '2026-11-29T16:20', by: 'th' },
+    { k: 'doc', t: 'Thêm văn bản', d: 'Thêm tài liệu: Quy định về hạn mức tín dụng', at: '2026-11-29T10:15', by: 'nh' },
+    { k: 'kb', t: 'Cập nhật thông tin KB', d: 'Sửa mô tả và cập nhật Tags', at: '2026-11-28T09:45', by: 'nl' },
+    { k: 'publish', t: 'Publish phiên bản v2.3', d: 'Cập nhật phiên bản mới', at: '2026-11-27T17:30', by: 'th' },
+    { k: 'doc', t: 'Gỡ văn bản', d: 'Gỡ tài liệu: Phụ lục 01 (đã thay bằng Phụ lục 02)', at: '2026-11-25T11:05', by: 'tt' },
+    { k: 'content', t: 'Hiệu chỉnh quan hệ', d: 'Sửa quan hệ Điều 9 → Hồ sơ chứng minh doanh thu', at: '2026-11-21T15:40', by: 'tt' },
+    { k: 'publish', t: 'Publish phiên bản v2.2', d: 'Sửa ngày hiệu lực Điều 11, thêm tag Thẩm định tín dụng', at: '2026-10-15T09:20', by: 'th' }
+  ];
+  var W, K, P = window.ECP_KB, f = '';
+
+  function when(iso) {
+    var d = new Date(iso), n = W.NOW, day = 864e5, a = new Date(d.getFullYear(), d.getMonth(), d.getDate()), b = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+    var hm = new Intl.DateTimeFormat(document.documentElement.lang || 'vi', { hour: '2-digit', minute: '2-digit' }).format(d);
+    var diff = Math.round((b - a) / day);
+    return (diff === 0 ? 'Hôm nay' : diff === 1 ? 'Hôm qua' : new Intl.DateTimeFormat(document.documentElement.lang || 'vi', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(d)) + ', ' + hm;
+  }
+  function person(id) { var p = P.person(id); return p ? '<span class="person"><span class="av" aria-hidden="true">' + p.ini + '</span><span>' + W.esc(p.name) + '</span></span>' : '—'; }
+  function people(ids) { return '<span class="ov-people">' + ids.map(person).join('') + '</span>'; }
+
+  function cards() {
+    var s = STATS[K.id] || STATS.default, docs = W.docs(), on = docs.filter(function (d) { return d.eff === 'on'; }).length;
+    var c = [
+      ['is-doc', '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>', docs.length, 'Tài liệu', on + ' có hiệu lực'],
+      ['is-chunk', '<path d="M12 3 4 7.5v9L12 21l8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/>', s.chunks, 'Chunk', ''],
+      ['is-entity', '<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><circle cx="12" cy="12" r="2.5"/><path d="M8 8l2 2M16 8l-2 2M8 16l2-2M16 16l-2-2"/>', s.entities, 'Entity', ''],
+      ['is-rel', '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>', s.rels, 'Relationship', '']
+    ];
+    return '<div class="ov-cards">' + c.map(function (x) {
+      return '<div class="card ov-card ' + x[0] + '"><span class="ov-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + x[1] + '</svg></span><span class="ov-num"><b class="tnum">' + W.num(x[2]) + '</b><span>' + x[3] + (x[4] ? ' <span class="muted">· ' + x[4] + '</span>' : '') + '</span></span></div>';
+    }).join('') + '</div>';
+  }
+  function info() {
+    var s = STATS[K.id] || STATS.default, n = 0; for (var k in s.pkgs) n += s.pkgs[k];
+    var pend = (K.counts || {}).pending || 0;
+    var rows = [
+      ['Mô tả', K.desc ? W.esc(K.desc) : '<span class="muted">—</span>'],
+      ['Tags', (K.tags || []).length ? '<span class="ov-tags">' + P.tagsHtml(K) + '</span>' : '<span class="muted">—</span>'],
+      ['Phiên bản', '<span class="mono">' + W.esc(K.ver) + '</span>' + (pend ? ' <a class="link ov-pend" href="changes-approval-v2.html">' + pend + ' thay đổi chờ duyệt</a>' : '')],
+      ['Nguồn', '<span class="ov-src" title="' + W.esc((K.srcs || []).join('\n')) + '">' + (K.srcs || []).length + ' nguồn</span><div class="ov-srclist">' + (K.srcs || []).map(function (x) { return '<span class="mono">' + W.esc(x) + '</span>'; }).join('') + '</div>'],
+      ['Package', '<b class="tnum">' + n + '</b><span class="ov-pk">' + Object.keys(s.pkgs).map(function (k) { return k + ' ' + s.pkgs[k]; }).join(' · ') + '</span>'],
+      ['Owner', people(K.owners || [])],
+      ['Steward', people(K.stewards || [])]
+    ];
+    return '<section class="card ov-panel"><div class="ov-phead"><h2>Thông tin Knowledge Base</h2><span class="grow"></span><button class="btn btn-ghost btn-sm" type="button" data-ov-edit>Chỉnh sửa</button></div>' +
+      '<dl class="ov-kv">' + rows.map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>'; }).join('') + '</dl></section>';
+  }
+  function history() {
+    var list = LOG.filter(function (x) { return !f || x.k === f; });
+    return '<section class="card ov-panel"><div class="ov-phead"><h2>Lịch sử thay đổi</h2><span class="grow"></span><label class="sr-only" for="ov-f">Lọc hoạt động</label>' +
+      '<select id="ov-f" class="input input-sm ov-filter" data-ov-f><option value="">Tất cả hoạt động</option>' + Object.keys(KIND).map(function (k) { return '<option value="' + k + '"' + (f === k ? ' selected' : '') + '>' + KIND[k][0] + '</option>'; }).join('') + '</select></div>' +
+      (list.length ? '<ol class="ov-tl">' + list.map(function (x) {
+        return '<li><span class="ov-dot ' + KIND[x.k][1] + '" aria-hidden="true"></span><div class="ov-what"><b>' + W.esc(x.t) + '</b><span class="muted">' + W.esc(x.d) + '</span></div>' +
+          '<time class="ov-when tnum muted" datetime="' + x.at + '">' + when(x.at) + '</time><span class="ov-who">' + person(x.by) + '</span></li>';
+      }).join('') + '</ol>' : '<p class="muted ov-empty">Không có hoạt động thuộc loại này.</p>') + '</section>';
+  }
+  function render(pane) {
+    pane.innerHTML = cards() + '<div class="ov-grid">' + info() + history() + '</div>';
+  }
+  window.KBWS.overview = function (pane) {
+    W = window.KBWS; K = W.kb;
+    render(pane);
+    pane.addEventListener('change', function (e) { if (e.target.matches('[data-ov-f]')) { f = e.target.value; render(pane); pane.querySelector('[data-ov-f]').focus(); } });
+    pane.addEventListener('click', function (e) { if (e.target.closest('[data-ov-edit]')) W.editKb(); });
+    W.onKbSaved = function () { render(pane); };
+  };
+})();
