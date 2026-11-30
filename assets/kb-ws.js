@@ -84,7 +84,7 @@
     return '<tr data-doc="' + d.id + '"' + (sel[d.id] ? ' class="selected"' : '') + (d.eff === 'off' ? ' data-off' : '') + '>' +
       '<td class="ws-ck"><input type="checkbox" data-ck="' + d.id + '"' + (sel[d.id] ? ' checked' : '') + ' aria-label="Chọn ' + esc(d.name) + '"></td>' +
       '<td class="c-type"><span class="file-ico sm ft-' + d.kind + '">' + KIND[d.kind] + '</span></td>' +
-      '<td><a class="link bold ws-doc-link" href="document-workspace.html?kb=' + kb.id + '&amp;doc=' + d.id + '">' + esc(d.name) + '</a><div class="ws-src"><span class="mono">' + d.code + '</span> · ' + esc(SRC[d.src]) + '</div></td>' +
+      '<td><a class="link bold ws-doc-link" href="kb-document.html?kb=' + kb.id + '&amp;doc=' + d.id + '">' + esc(d.name) + '</a><div class="ws-src"><span class="mono">' + d.code + '</span> · ' + esc(SRC[d.src]) + '</div></td>' +
       '<td>' + verChip(d) + '</td>' +
       '<td class="nowrap">' + esc(d.by) + '</td>' +
       '<td class="nowrap tnum muted">' + date(d.at) + '</td>' +
@@ -113,7 +113,7 @@
   function openMenu(btn) {
     var m = $('[data-doc-menu]'), r = btn.getBoundingClientRect();
     menuDoc = DOCS.filter(function (d) { return d.id === btn.getAttribute('data-menu-for'); })[0];
-    m.querySelector('[data-m-open]').href = 'document-workspace.html?kb=' + kb.id + '&doc=' + menuDoc.id;
+    m.querySelector('[data-m-open]').href = 'kb-document.html?kb=' + kb.id + '&doc=' + menuDoc.id;
     m.hidden = false;
     m.style.top = (r.bottom + window.scrollY + 4) + 'px';
     m.style.left = (r.right + window.scrollX - m.offsetWidth) + 'px';
