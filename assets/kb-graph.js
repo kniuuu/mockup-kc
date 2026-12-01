@@ -1,4 +1,4 @@
-/* KB workspace › Ontology (kb-graph.html?kb=<id>&embed=1): the Knowledge Graph of the whole KB as instances
+/* KB workspace › Graph (kb-graph.html?kb=<id>&embed=1): the Knowledge Graph of the whole KB as instances
    (entities + relationships between them), edited with the same graph UI as Document Detail › Knowledge Graph (kb-doc-graph.js).
    This file is the small KD core that kb-doc-graph.js needs, at KB level: the KB's ontology preset (read-only, ECP_KB.ontologyOf),
    its graph (published / saved draft / working copy) and the evidence = source documents of the KB.

@@ -1,12 +1,12 @@
 /* KB workspace (kb-workspace.html?kb=<id>&tab=<tab>): KB header + 5 tabs (P1 spec §III.2).
    Overview (kb-ws-overview.js), Document (tab key 'sources': the KB's successfully processed documents), Quality (kb-ws-quality.js),
-   Construction (the per-KB Transformation Job list, tj-kb.js), Ontology (the KB's instance graph in an embed frame). */
+   Construction (the per-KB Transformation Job list, tj-kb.js), Graph (tab key 'ontology': the KB's instance graph in an embed frame). */
 (function () {
   var KBAPI = window.ECP_KB;
   var qs = new URLSearchParams(location.search);
   var kb = (KBAPI && KBAPI.get(qs.get('kb') || 'credit-corp')) || KBAPI.get('credit-corp');
   var TABS = [
-    ['overview', 'Overview'], ['sources', 'Document'], ['ontology', 'Ontology'],
+    ['overview', 'Overview'], ['sources', 'Document'], ['ontology', 'Graph'],
     ['construction', 'Construction'], ['quality', 'Quality']
   ];
   /* Ontology Studio scope per KB (mock: only these KBs have their own ontology; the rest use Global).
@@ -225,7 +225,7 @@
   function apply(saved) {
     var ontChanged = kb.ontology !== saved.ontology;
     ['name', 'desc', 'tags', 'stewards', 'owners', 'meta', 'ontology'].forEach(function (f) { kb[f] = saved[f]; }); header();
-    /* new preset: the KB graph is rebuilt (mock: drop the graph kept in this browser and reload the Ontology frame) */
+    /* new preset: the KB graph is rebuilt (mock: drop the graph kept in this browser and reload the Graph frame) */
     if (ontChanged) { try { localStorage.removeItem('ecp-kb-graph-' + kb.id); } catch (e) {} var f = $('[data-pane="ontology"] [data-ws-frame]'); if (f && f.src) f.src = FRAME.ontology(); } if (window.KBWS.onKbSaved) window.KBWS.onKbSaved(); }
   function initEdit() {
     $('[data-ws-edit]').addEventListener('click', function () {

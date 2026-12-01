@@ -3,7 +3,7 @@
    Right: entities grouped by entity type, searchable; clicking one highlights and centers its node.
    Own version line: GP published gN, GD saved draft, GW working copy. Publish → gN+1 linked to the current document version.
    Every entity / relationship change is validated against the approved ontology (DATA.ontology), which is read-only here.
-   Also the KB-level graph (kb-graph.html, KB workspace › Ontology): KD.scope === 'kb', the instances of every document of the KB,
+   Also the KB-level graph (kb-graph.html, KB workspace › Graph): KD.scope === 'kb', the instances of every document of the KB,
    evidence = source documents (KD.evHtml / KD.evPick), versions not tied to one document version.
    Graph layers: Semantic (entities + relationships, editable) and Lexical (read-only: the text the entities come from).
    Lexical = the structure of the text: Document → Section → Heading / Title → Paragraph → Chunk → Point (the chunk's vector),
