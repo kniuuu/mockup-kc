@@ -218,18 +218,18 @@
     });
   }
   /* sample preview for review (?mock=import): rows 2–5 of a metadata.xlsx with 2 new fields, 1 duplicate key, 1 error */
-  var SAMPLE = [['Tên hiển thị', 'Key', 'Kiểu dữ liệu', 'Phạm vi áp dụng', 'Giá trị hợp lệ', 'Dùng khi tìm kiếm', 'Mô tả cho agent'],
-    ['Hình thức bảo đảm', 'hinh_thuc_bao_dam', 'Danh sách chọn', 'KB và tài liệu', 'Thế chấp; Cầm cố; Bảo lãnh; Không có TSBĐ', 'Lọc', 'Hình thức bảo đảm của khoản tín dụng. Lọc khi câu hỏi nêu rõ có hay không có tài sản bảo đảm.'],
-    ['Loại khoản vay', 'loai_khoan_vay', 'Danh sách chọn', 'Chỉ tài liệu', 'Ngắn hạn; Trung hạn; Dài hạn', 'Lọc', 'Kỳ hạn khoản vay mà văn bản quy định.'],
-    ['Sản phẩm', 'san_pham', 'Văn bản', 'KB và tài liệu', '', 'Lọc', 'Tên sản phẩm áp dụng.'],
-    ['Kênh giao dịch', 'kenh_giao_dich', '', 'KB và tài liệu', '', 'Tăng điểm', 'Kênh khách hàng thực hiện giao dịch.']];
+  var SAMPLE = [['Tên hiển thị', 'Key', 'Kiểu dữ liệu', 'Giá trị hợp lệ', 'Mô tả cho agent'],
+    ['Hình thức bảo đảm', 'hinh_thuc_bao_dam', 'Danh sách chọn', 'Thế chấp; Cầm cố; Bảo lãnh; Không có TSBĐ', 'Hình thức bảo đảm của khoản tín dụng. Lọc khi câu hỏi nêu rõ có hay không có tài sản bảo đảm.'],
+    ['Loại khoản vay', 'loai_khoan_vay', 'Danh sách chọn', 'Ngắn hạn; Trung hạn; Dài hạn', 'Kỳ hạn khoản vay mà văn bản quy định.'],
+    ['Sản phẩm', 'san_pham', 'Văn bản', '', 'Tên sản phẩm áp dụng.'],
+    ['Kênh giao dịch', 'kenh_giao_dich', '', '', 'Kênh khách hàng thực hiện giao dịch.']];
   var RES = { ok: ['chip-success', ICO.ok], dup: ['chip-warning', ICO.warn], err: ['chip-error', ICO.err] };
   function kb(n) { return n < 1024 ? n + ' B' : NUM.format(Math.round(n / 1024)) + ' KB'; }
   function importDlg(sample) {
     var st = { file: null, rows: null, err: '' };
     var d = document.createElement('dialog'); d.className = 'q-dialog kf-dlg mm-dlg mm-imp'; d.setAttribute('aria-labelledby', 'im-t');
     d.innerHTML = '<div class="kf-head"><h2 id="im-t">Nhập danh mục metadata</h2><button class="icon-btn" type="button" data-x aria-label="Đóng">' + ICO.close + '</button></div>' +
-      '<div class="kf-body"><div class="mm-impinfo">' + ICO.info + '<span class="grow">Nhập trường metadata theo mẫu Excel của KC: Tên hiển thị, Key, Kiểu dữ liệu, Phạm vi áp dụng, Giá trị hợp lệ, Dùng khi tìm kiếm, Mô tả cho agent. Trường đã có trong danh mục được giữ nguyên.</span>' +
+      '<div class="kf-body"><div class="mm-impinfo">' + ICO.info + '<span class="grow">Nhập trường metadata theo mẫu Excel của KC: Tên hiển thị, Key, Kiểu dữ liệu, Giá trị hợp lệ, Mô tả cho agent. Trường mới có phạm vi "KB và tài liệu", cách dùng "Lọc" và sửa được sau khi nhập. Trường đã có trong danh mục được giữ nguyên.</span>' +
         '<a class="btn btn-secondary btn-sm" href="assets/metadata-template.xlsx" download="mau-danh-muc-metadata.xlsx">' + ICO.download + 'Tải mẫu Excel</a></div>' +
         '<input type="file" id="im-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden><div data-im-body></div></div>' +
       '<div class="qd-foot kf-foot"><button class="btn btn-secondary" type="button" data-x>Hủy</button><button class="btn btn-primary" type="button" data-ok disabled>Nhập 0 trường</button></div>';
