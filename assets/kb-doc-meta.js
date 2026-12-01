@@ -127,8 +127,7 @@
   function addDialog() {
     var avail = fields().filter(function (f) { return !f.ro && !present(f); });
     var opt = function (f) { return '<option value="' + f.k + '">' + esc(f.l) + (f.custom ? ' · tùy chỉnh' : '') + '</option>'; };
-    var html = '<div class="segmented kd-seg" role="group"><button type="button" aria-pressed="true">Chọn từ Metadata Management</button><button type="button" aria-pressed="false" disabled title="Sắp có">Tạo trường mới · Sắp có</button></div>' +
-      (avail.length ? '<div class="field"><label for="am-f">Trường metadata</label><select id="am-f" class="input">' + avail.filter(function (f) { return !f.custom; }).map(opt).join('') +
+    var html = (avail.length ? '<div class="field"><label for="am-f">Trường metadata</label><select id="am-f" class="input">' + avail.filter(function (f) { return !f.custom; }).map(opt).join('') +
         (avail.some(function (f) { return f.custom; }) ? '<optgroup label="Custom Metadata Schema của KB">' + avail.filter(function (f) { return f.custom; }).map(opt).join('') + '</optgroup>' : '') + '</select><span class="field-hint" data-am-desc></span></div>' +
         '<div class="field"><label for="md-__new">Giá trị</label><div data-am-val></div></div><p class="field-err" data-err hidden></p>'
       : '<p class="muted">Tài liệu đã có đủ các trường trong Metadata Management.</p>');

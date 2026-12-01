@@ -52,12 +52,11 @@
   function info() {
     var s = stats(), n = 0; for (var k in s.pkgs) n += s.pkgs[k];
     var P0 = window.ECP_KB, dom = P0.DOMAINS.filter(function (x) { return x.id === K.domain; })[0] || P0.DOMAINS[0], meta = K.meta || [];
-    var pend = (K.counts || {}).pending || 0;
     var rows = [
       ['Knowledge Domain', W.esc(dom.name)],
       ['Mô tả', K.desc ? W.esc(K.desc) : '<span class="muted">—</span>'],
       ['Tags', (K.tags || []).length ? '<span class="ov-tags">' + P.tagsHtml(K) + '</span>' : '<span class="muted">—</span>'],
-      ['Phiên bản', '<span class="mono">' + W.esc(K.ver) + '</span>' + (pend ? ' <a class="link ov-pend" href="changes-approval-v2.html">' + pend + ' thay đổi chờ duyệt</a>' : '')],
+      ['Phiên bản', '<span class="mono">' + W.esc(K.ver) + '</span>'],
       ['Nguồn', !(K.srcs || []).length ? '<span class="muted">Chưa có nguồn</span>' : '<span class="ov-src" title="' + W.esc((K.srcs || []).join('\n')) + '">' + (K.srcs || []).length + ' nguồn</span><div class="ov-srclist">' + (K.srcs || []).map(function (x) { return '<span class="mono">' + W.esc(x) + '</span>'; }).join('') + '</div>'],
       ['Package', n ? '<b class="tnum">' + n + '</b><span class="ov-pk">' + Object.keys(s.pkgs).map(function (k) { return k + ' ' + s.pkgs[k]; }).join(' · ') + '</span>' : '<span class="muted">Chưa có package</span>'],
       ['Metadata', meta.length ? '<span class="ov-meta">' + meta.map(function (r) { return '<span class="ov-mk">' + W.esc(r[0]) + '</span><span>' + W.esc(r[1]) + '</span>'; }).join('') + '</span><span class="muted text-xs">Tài liệu kế thừa các giá trị này.</span>' : '<span class="muted">—</span>'],

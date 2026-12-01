@@ -511,9 +511,6 @@ li + li > .nav-item { margin-top: 2px; }
   background: var(--indicator);
 }
 .nav-item .chip { font-weight: 400; }
-/* planned screen (web nav-config `soon`): small red-orange superscript right after the label, like the 2 in x² */
-.nav-soon { flex: none; margin-left: calc(var(--sp-0_5) - var(--sp-2)); transform: translateY(-0.6em); color: var(--action-text); font-size: calc(var(--fs-2xs) * 0.82); line-height: 1; font-weight: 600; white-space: nowrap; pointer-events: none; }
-.app.is-collapsed .nav-soon { display: none; }
 .nav-bottom {
   margin-top: auto;
   margin-left: 12px;

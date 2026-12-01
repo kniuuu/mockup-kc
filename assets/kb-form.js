@@ -97,7 +97,7 @@
     return '<div class="kf-grid">' +
       '<div class="field"><label for="kf-name">Tên KB <span class="kf-req" aria-hidden="true">*</span></label><input id="kf-name" class="input" maxlength="120" required aria-required="true" value="' + esc(kb ? kb.name : '') + '" placeholder="VD: Tín dụng không TSBĐ kênh số"><span class="field-err" data-kf-err="name" hidden></span></div>' +
       '<div class="field"><span class="kf-lbl" id="kf-dom-l">Knowledge Domain <span class="kf-info" tabindex="0" title="Miền tri thức của KB. P1 chỉ hỗ trợ Enterprise Knowledge Graph." aria-label="Miền tri thức của KB. P1 chỉ hỗ trợ Enterprise Knowledge Graph.">' + ICO.info + '</span></span>' +
-        (create ? '<div class="kf-dom" role="radiogroup" aria-labelledby="kf-dom-l">' + d.map(function (x) {
+        (create ? '<div class="kf-dom" role="radiogroup" aria-labelledby="kf-dom-l">' + d.filter(function (x) { return !x.soon; }).map(function (x) {
           return '<button type="button" role="radio" class="kf-dom-opt' + (x.soon ? ' is-soon' : '') + '" data-dom="' + x.id + '" aria-checked="' + (x.id === dom.id) + '"' + (x.soon ? ' aria-disabled="true" title="Sắp có: chưa chọn được"' : '') + '>' + ICO.layers + '<span>' + esc(x.name) + '</span>' + (x.soon ? '<span class="chip chip-neutral">Sắp có</span>' : '') + '</button>';
         }).join('') + '</div>' : '<div class="kf-dom"><span class="kf-dom-opt is-ro">' + ICO.layers + '<span>' + esc(dom.name) + '</span></span></div><span class="field-hint">Knowledge Domain không đổi sau khi tạo.</span>') + '</div>' +
       /* ontology preset: the entity / relationship types the KB graph uses; chosen at creation (changing it later re-runs enrichment) */

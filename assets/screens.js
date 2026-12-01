@@ -88,16 +88,18 @@
     document.dispatchEvent(new CustomEvent('ecp-rolechange'));
   }
   // Consumer sidebar: show only Enterprise Search, Knowledge Graph, Overview; hide empty sections.
+  // Planned ("Sắp có") screens and Taxonomy / Package Templates / Thay đổi & Phê duyệt are hidden for every role for now
+  // (the pages still open by URL).
+  var HIDDEN_NAV = ['quality-eval-lab.html', 'quality-gaps.html', 'quality-overview.html', 'quality-feedback.html', 'usage-retrieval.html',
+    'serving-performance.html', 'knowledge-value.html', 'config-taxonomy.html', 'config-templates.html', 'changes-approval-v2.html'];
   function syncSidebarRole(r) {
     var limited = r === 'consumer';
     document.querySelectorAll('.sidebar-nav .nav-item').forEach(function (a) {
       var li = a.closest('li'); if (!li) return;
-      if (!limited) { li.hidden = false; return; }
       var href = (a.getAttribute('href') || '').split(/[?#]/)[0];
-      li.hidden = CONSUMER_NAV.indexOf(href) === -1;
+      li.hidden = HIDDEN_NAV.indexOf(href) >= 0 || (limited && CONSUMER_NAV.indexOf(href) === -1);
     });
     document.querySelectorAll('.sidebar-nav .nav-section').forEach(function (sec) {
-      if (!limited) { sec.hidden = false; return; }
       var visible = sec.querySelectorAll('.nav-item').length &&
         Array.prototype.some.call(sec.querySelectorAll('li'), function (li) { return !li.hidden; });
       sec.hidden = !visible;
@@ -191,18 +193,11 @@
     function sync() { if (nav) nav.setAttribute('aria-label', T('shell.breadcrumb', 'Đường dẫn')); }
     sync(); onLang(sync);
   }
-  // planned screens get the "Soon" badge like the web sidebar (nav-config `soon`); the mock link still opens the screen
+  // breadcrumb links to the hidden screens become plain text
   function initSoonNav() {
-    var SOON = ['quality-eval-lab', 'quality-gaps', 'quality-overview', 'quality-feedback', 'usage-retrieval', 'serving-performance', 'knowledge-value'];
-    var items = [];
-    document.querySelectorAll('.sidebar .nav-item').forEach(function (a) {
-      var h = (a.getAttribute('href') || '').replace(/\.html.*$/, '');
-      if (SOON.indexOf(h) < 0) return;
-      var b = document.createElement('span'); b.className = 'nav-soon'; b.setAttribute('aria-hidden', 'true'); b.setAttribute('data-i18n-skip', '');
-      a.appendChild(b); items.push([a, b, a.getAttribute('title')]);
+    document.querySelectorAll('.breadcrumb a').forEach(function (a) {
+      if (HIDDEN_NAV.indexOf((a.getAttribute('href') || '').split(/[?#]/)[0]) >= 0) a.removeAttribute('href');
     });
-    function sync() { items.forEach(function (x) { var s = T('shell.soon', 'Sắp có'); x[1].textContent = s; x[0].setAttribute('aria-label', x[2] + ' · ' + s); }); }
-    sync(); onLang(sync);
   }
   function initUserMenu() {
     var wrap = document.querySelector('.user-menu');
