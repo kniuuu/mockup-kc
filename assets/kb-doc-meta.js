@@ -3,7 +3,8 @@
    into the document draft (vX.Y+1), so there is no separate unsaved state here. Fields without a value are not listed;
    "+ Thêm metadata" picks one from the Metadata Management catalog (standard fields + the KB's Custom Metadata Schema).
    KB metadata (ECP_KB kb.meta, set in Tạo / Chỉnh sửa Knowledge Base) is inherited: a KB field the document has no value for is listed
-   with "Kế thừa từ KB" and follows the KB when it changes; a document value for the same field (same label) wins over the KB value. */
+   with "Kế thừa từ KB" and follows the KB when it changes; a document value for the same field (same label) wins over the KB value.
+   Only fields in both the KB and the document schema of Metadata Management are inherited. */
 (function () {
   var KD = window.KD, S = KD.S, DATA = KD.DATA, $ = KD.$, $$ = KD.$$, esc = KD.esc, same = KD.same;
   var MD = { edit: null };
@@ -67,7 +68,8 @@
     var pane = $('[data-kd-pane="metadata"]'), list = fields().filter(present);
     list = list.filter(function (f) { return !f.ro; }).concat(list.filter(function (f) { return f.ro; }));   /* system-managed fields last */
     var own = list.map(function (f) { return low(f.l); }), kbm = kbMeta();
-    var inh = kbm.filter(function (r) { return own.indexOf(low(r[0])) === -1; });
+    /* inherited only for a field in both the KB and the document schema (Metadata Management) */
+    var inh = kbm.filter(function (r) { return own.indexOf(low(r[0])) === -1 && ECP_META.inherits(r[0]); });
     var KBV = {}; kbm.forEach(function (r) { KBV[low(r[0])] = r[1]; });
     var gone = fields().filter(function (f) { return !f.calc && !present(f) && !empty(get(f, S.P.meta)); });
     pane.innerHTML = '<section class="card kd-mdcard"><div class="kd-mdhead"><b>Metadata văn bản</b><span class="muted text-sm">' + (list.length + inh.length) + ' trường' + (inh.length ? ' · ' + inh.length + ' kế thừa từ KB' : '') + '</span><span class="grow"></span><button class="btn btn-secondary btn-sm" type="button" data-md-add>+ Thêm metadata</button></div>' +

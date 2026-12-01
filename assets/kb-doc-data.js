@@ -145,9 +145,11 @@ window.KD_DATA = (function () {
     scope: 'Theo phòng ban', roles: ['Chuyên viên tín dụng', 'Thẩm định viên', 'Quản lý rủi ro'], depts: ['Khối KHDN', 'Khối Quản trị rủi ro'], security: 'Internal',
     custom: { ma_sp_noi_bo: 'TD-KHDN-01', ngay_ra_soat: '2027-06-30' }
   };
-  /* Custom metadata keys a document can carry: the keys of Metadata Management (meta-catalog.js) scoped to documents.
-     A key set to Ngừng dùng (off) keeps the values already set but is not offered in "+ Thêm metadata". */
-  var kbSchema = window.ECP_META.all().filter(function (f) { return f.scope !== 'kb'; })
+  /* Custom metadata fields a document can carry: the fields of the document schema in Metadata Management (meta-catalog.js).
+     A field set to Ngừng dùng (off) keeps the values already set but is not offered in "+ Thêm metadata". */
+  /* a catalog field with the label of a built-in document field (e.g. Lĩnh vực) is that field, not a second one */
+  var stdLabels = []; metaGroups.forEach(function (g) { g.fields.forEach(function (f) { stdLabels.push(f.l.toLowerCase()); }); });
+  var kbSchema = window.ECP_META.fieldsOf('doc').filter(function (f) { return stdLabels.indexOf(f.label.toLowerCase()) < 0; })
     .map(function (f) { return { k: f.key, l: f.label, type: f.type, opts: f.opts, desc: f.hint, scope: 'kb', usedBy: f.docs, off: !f.active }; });
 
   /* Version history (document + graph) and the parsed-content difference of older versions. */
