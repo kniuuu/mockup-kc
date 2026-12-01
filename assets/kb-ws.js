@@ -1,22 +1,22 @@
-/* KB workspace (kb-workspace.html?kb=<id>&tab=<tab>): KB header + 6 tabs (P1 spec §III.2).
+/* KB workspace (kb-workspace.html?kb=<id>&tab=<tab>): KB header + 5 tabs (P1 spec §III.2).
    Overview (kb-ws-overview.js), Document (tab key 'sources': the KB's successfully processed documents), Quality (kb-ws-quality.js),
-   Construction (the per-KB Transformation Job list, tj-kb.js), Ontology and Explorer (Ontology Studio / Knowledge Graph in an embed frame). */
+   Construction (the per-KB Transformation Job list, tj-kb.js), Ontology (the KB's instance graph in an embed frame). */
 (function () {
   var KBAPI = window.ECP_KB;
   var qs = new URLSearchParams(location.search);
   var kb = (KBAPI && KBAPI.get(qs.get('kb') || 'credit-corp')) || KBAPI.get('credit-corp');
   var TABS = [
     ['overview', 'Overview'], ['sources', 'Document'], ['ontology', 'Ontology'],
-    ['construction', 'Construction'], ['quality', 'Quality'], ['explorer', 'Explorer']
+    ['construction', 'Construction'], ['quality', 'Quality']
   ];
   /* Ontology Studio scope per KB (mock: only these KBs have their own ontology; the rest use Global).
      The Knowledge Graph fixture is one shared sample graph (ecp-graph-data.js), not split per KB yet. */
   var FRAME = {
     /* the KB's instance graph (entities and relationships), editable; types come from the KB's ontology preset */
-    ontology: function () { return 'kb-graph.html?embed=1&kb=' + encodeURIComponent(kb.id); },
-    explorer: function () { return 'knowledge-graph.html?embed=1'; }
+    ontology: function () { return 'kb-graph.html?embed=1&kb=' + encodeURIComponent(kb.id); }
   };
   var tab = qs.get('tab') || 'sources';
+  if (!TABS.some(function (t) { return t[0] === tab; })) tab = 'sources';
 
   /* Document tab lists only successfully processed documents; the version chip shows effectivity */
   var EFF = {
@@ -290,9 +290,7 @@
       pane.hidden = false;
       /* full-height tabs: the pane fills the rest of the viewport */
       if (pane.classList.contains('ws-framepane')) $('#main').classList.add('ws-fill');
-      /* a new, empty KB has no graph yet */
-      if (tab === 'explorer' && kb.created) pane.innerHTML = '<section class="card empty"><h2 class="empty-title">Chưa có Knowledge Graph</h2><p class="empty-body">Graph được tạo khi tài liệu của Knowledge Base được xử lý xong. Thêm Source Path hoặc tải tài liệu lên để bắt đầu.</p></section>';
-      else if (FRAME[tab]) $('[data-ws-frame]', pane).src = FRAME[tab]();
+      if (FRAME[tab]) $('[data-ws-frame]', pane).src = FRAME[tab]();
       if (window.KBWS[tab]) window.KBWS[tab](pane);
     }
   });
