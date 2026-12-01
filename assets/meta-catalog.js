@@ -7,6 +7,8 @@
      use    filter (lọc) | boost (tăng điểm) | display (chỉ hiển thị): how agents use it in retrieval
      active false = Ngừng dùng: not offered in forms, values already set are kept
      docs   documents with a value (mock count); KB use is counted from ECP_KB (KB metadata is kept as [label, value])
+   Excel import adds field definitions and their valid values; actual values are still set on the KB or the document.
+   Managing the catalog (add, edit, import, Ngừng dùng, delete): System Admin and KB Owner; others view only.
    Mock: changes are kept in this browser (localStorage ecp-meta-catalog); ?mock=reset clears them. */
 (function () {
   var KEY = 'ecp-meta-catalog-v3';
@@ -32,6 +34,7 @@
   var SCOPES = { both: 'KB và tài liệu', kb: 'Chỉ KB', doc: 'Chỉ tài liệu' };
   var USES = { filter: 'Lọc', boost: 'Tăng điểm', display: 'Chỉ hiển thị' };
   var ME = 'Nguyễn Lan';
+  function canManage() { var r = document.documentElement.getAttribute('data-role') || 'owner'; return r === 'admin' || r === 'owner'; }
 
   var S;
   try { if (new URLSearchParams(location.search).get('mock') === 'reset') localStorage.removeItem(KEY); S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
@@ -83,6 +86,50 @@
   }
   function remove(key) { var f = get(key); if (!f || inUse(f)) return false; S.fields.splice(S.fields.indexOf(f), 1); return persist(); }
 
+  /* ---------- Excel import (Nhập danh mục metadata) ----------
+     Columns (row 1, any order): Tên hiển thị, Key, Kiểu dữ liệu, Phạm vi áp dụng, Giá trị hợp lệ (";"-separated), Dùng khi tìm kiếm, Mô tả cho agent.
+     check(): each data row → { row, label, key, st: 'ok' | 'dup' | 'err', msg, field }. A key already in the catalog or earlier in
+     the file is skipped (existing fields are never changed). Only 'ok' rows are saved, after the user confirms. */
+  var COLS = { label: 'Tên hiển thị', key: 'Key', type: 'Kiểu dữ liệu', scope: 'Phạm vi áp dụng', opts: 'Giá trị hợp lệ', use: 'Dùng khi tìm kiếm', hint: 'Mô tả cho agent' };
+  function rev(o) { var r = {}; Object.keys(o).forEach(function (k) { r[o[k].toLowerCase()] = k; }); return r; }
+  function checkRows(table) {
+    var head = (table[0] || []).map(function (h) { return String(h || '').trim().toLowerCase(); }), idx = {}, out = [], seen = {};
+    var missing = Object.keys(COLS).filter(function (k) { idx[k] = head.indexOf(COLS[k].toLowerCase()); return idx[k] < 0; });
+    if (missing.length) return { err: 'File không đúng mẫu: thiếu cột ' + missing.map(function (k) { return '"' + COLS[k] + '"'; }).join(', ') + '. Hãy tải mẫu Excel và điền lại.' };
+    var RT = rev(TYPES), RS = rev(SCOPES), RU = rev(USES);
+    for (var i = 1; i < table.length; i++) {
+      var r = table[i] || [], v = {}; Object.keys(COLS).forEach(function (k) { v[k] = String(r[idx[k]] == null ? '' : r[idx[k]]).trim(); });
+      if (!Object.keys(v).some(function (k) { return v[k]; })) continue;
+      var f = { key: v.key, label: v.label, type: RT[v.type.toLowerCase()], scope: RS[v.scope.toLowerCase()], use: RU[v.use.toLowerCase()], hint: v.hint,
+        opts: v.opts ? v.opts.split(/[;\n]/).map(function (x) { return x.trim(); }).filter(function (x, j, a) { return x && a.indexOf(x) === j; }) : [] };
+      var e = [];
+      if (!v.label) e.push('Thiếu tên hiển thị'); else if (byLabel(v.label) && (!get(v.key))) e.push('Trùng tên hiển thị');
+      if (!v.key) e.push('Thiếu key'); else if (!/^[a-z][a-z0-9_]{1,39}$/.test(v.key)) e.push('Key sai định dạng');
+      if (!v.type) e.push('Thiếu kiểu dữ liệu'); else if (!f.type) e.push('Kiểu dữ liệu không hợp lệ');
+      if (!v.scope) e.push('Thiếu phạm vi áp dụng'); else if (!f.scope) e.push('Phạm vi không hợp lệ');
+      if (f.type === 'Dropdown' && !f.opts.length) e.push('Thiếu giá trị hợp lệ');
+      if (!v.use) e.push('Thiếu cách dùng khi tìm kiếm'); else if (!f.use) e.push('Cách dùng không hợp lệ');
+      if (!v.hint) e.push('Thiếu mô tả cho agent');
+      var st = 'ok', msg = 'Sẵn sàng';
+      if (v.key && get(v.key)) { st = 'dup'; msg = 'Trùng key · Bỏ qua'; }
+      else if (v.key && seen[v.key]) { st = 'dup'; msg = 'Trùng key trong file (dòng ' + seen[v.key] + ') · Bỏ qua'; }
+      else if (e.length) { st = 'err'; msg = e.join(' · '); }
+      if (v.key && !seen[v.key]) seen[v.key] = i + 1;
+      if (f.type !== 'Dropdown') f.opts = [];
+      out.push({ row: i + 1, label: v.label, key: v.key, st: st, msg: msg, field: f });
+    }
+    if (!out.length) return { err: 'File không có dòng dữ liệu nào. Điền trường metadata từ dòng 2.' };
+    return { rows: out };
+  }
+  function importRows(rows, file) {
+    var ok = rows.filter(function (r) { return r.st === 'ok'; }), at = now();
+    ok.forEach(function (r) { var f = r.field; f.active = true; f.docs = 0; f.by = ME; f.at = at; f.log = [L(at, ME, 'Tạo trường (nhập từ ' + file + ')')]; S.fields.push(f); });
+    var e = { at: at, by: ME, file: file, added: ok.length, dup: rows.filter(function (r) { return r.st === 'dup'; }).length, err: rows.filter(function (r) { return r.st === 'err'; }).length };
+    (S.imports = S.imports || []).unshift(e);
+    return persist() ? { ok: e } : { err: 'Không lưu được. Hãy thử lại.' };
+  }
+  function imports() { return (S.imports || []).slice(); }
+
   /* fields an object type (kb | doc) may carry, by scope; forms offer only active ones */
   function fieldsOf(target) { return S.fields.filter(function (f) { return f.scope === 'both' || f.scope === target; }); }
   function forKb() { return fieldsOf('kb').filter(function (f) { return f.active; }); }
@@ -90,6 +137,6 @@
   /* a document inherits the KB value of a field only when the field applies to both KB and document */
   function inherits(label) { var f = byLabel(label); return !!f && f.scope === 'both'; }
 
-  window.ECP_META = { TYPES: TYPES, SCOPES: SCOPES, USES: USES, all: all, get: get, byLabel: byLabel, kbs: kbs, inUse: inUse,
-    add: add, update: update, remove: remove, fieldsOf: fieldsOf, forKb: forKb, forDoc: forDoc, inherits: inherits };
+  window.ECP_META = { TYPES: TYPES, SCOPES: SCOPES, USES: USES, canManage: canManage, all: all, get: get, byLabel: byLabel, kbs: kbs, inUse: inUse,
+    add: add, update: update, remove: remove, checkRows: checkRows, importRows: importRows, imports: imports, fieldsOf: fieldsOf, forKb: forKb, forDoc: forDoc, inherits: inherits };
 })();
