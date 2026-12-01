@@ -92,12 +92,14 @@
   // (the pages still open by URL).
   var HIDDEN_NAV = ['quality-gaps.html', 'quality-overview.html', 'quality-feedback.html', 'usage-retrieval.html',
     'serving-performance.html', 'knowledge-value.html', 'config-taxonomy.html', 'config-templates.html', 'changes-approval-v2.html'];
+  // System administration (Quản trị hệ thống): System Admin only.
+  var ADMIN_NAV = ['admin-users.html', 'admin-config.html'];
   function syncSidebarRole(r) {
     var limited = r === 'consumer';
     document.querySelectorAll('.sidebar-nav .nav-item').forEach(function (a) {
       var li = a.closest('li'); if (!li) return;
       var href = (a.getAttribute('href') || '').split(/[?#]/)[0];
-      li.hidden = HIDDEN_NAV.indexOf(href) >= 0 || (limited && CONSUMER_NAV.indexOf(href) === -1);
+      li.hidden = HIDDEN_NAV.indexOf(href) >= 0 || (limited && CONSUMER_NAV.indexOf(href) === -1) || (r !== 'admin' && ADMIN_NAV.indexOf(href) >= 0);
     });
     document.querySelectorAll('.sidebar-nav .nav-section').forEach(function (sec) {
       var visible = sec.querySelectorAll('.nav-item').length &&
@@ -209,6 +211,7 @@
     var curLang = I18N ? I18N.lang : 'vi';
     pop.innerHTML =
       '<div class="up-row"><span id="role-lbl" data-i18n="common.role">Vai trò</span><span class="lang-seg role-seg" role="group" aria-labelledby="role-lbl" data-exclusive><button type="button" aria-pressed="false" data-role="admin">Admin</button><button type="button" aria-pressed="false" data-role="owner">Owner</button><button type="button" aria-pressed="false" data-role="steward">Steward</button><button type="button" aria-pressed="false" data-role="consumer">Consumer</button></span></div>' +
+      '<a class="up-row up-item" href="user-detail.html?u=me" data-i18n-skip>Xem hồ sơ</a>' +
       '<a class="up-row up-item" href="settings.html" data-i18n="common.settings">Cài đặt</a>' +
       '<div class="up-row"><span id="dark-lbl" data-i18n="common.darkMode">Giao diện tối</span><span class="switch-wrap"><span class="muted" id="dark-state">Light</span><button class="switch" id="dark-switch" type="button" role="switch" aria-checked="false" aria-labelledby="dark-lbl" aria-describedby="dark-state"></button></span></div>' +
       '<div class="up-row"><span id="lang-lbl" data-i18n-skip>Ngôn ngữ / Language</span><span class="lang-seg" role="group" aria-labelledby="lang-lbl" data-exclusive data-lang-switch data-i18n-skip><button type="button" lang="vi" data-lang="vi" aria-label="Tiếng Việt" aria-pressed="' + (curLang === 'vi') + '">VI</button><button type="button" lang="en" data-lang="en" aria-label="English" aria-pressed="' + (curLang === 'en') + '">EN</button></span></div>' +
