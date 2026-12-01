@@ -20,6 +20,7 @@
 .kf-dom-opt[aria-checked="true"] .ico { color: var(--action); }
 .kf-dom-opt.is-soon { background: var(--surface-2); color: var(--muted); cursor: not-allowed; }
 .kf-dom-opt.is-ro { cursor: default; background: var(--surface-2); }
+#kf-code[readonly] { background: var(--surface-2); cursor: default; }
 /* multi-select (Tags, Steward) */
 .kf-msel-box { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); height: auto; min-height: var(--h-md); padding: 4px 32px 4px var(--sp-2); position: relative; cursor: text; }
 .kf-msel-box:focus-within { border-color: var(--action); }

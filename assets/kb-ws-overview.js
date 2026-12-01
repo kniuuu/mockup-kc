@@ -53,7 +53,9 @@
     var s = stats(), n = 0; for (var k in s.pkgs) n += s.pkgs[k];
     var P0 = window.ECP_KB, dom = P0.DOMAINS.filter(function (x) { return x.id === K.domain; })[0] || P0.DOMAINS[0], meta = K.meta || [];
     var rows = [
+      ['KB ID', '<span class="ov-code"><span class="mono">' + W.esc(K.code) + '</span><button class="icon-btn is-sm" type="button" data-ov-copy title="Sao chép KB ID" aria-label="Sao chép KB ID"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg></button></span>'],
       ['Knowledge Domain', W.esc(dom.name)],
+      ['Ontology preset', W.esc(P0.ontName(K.ontology))],
       ['Mô tả', K.desc ? W.esc(K.desc) : '<span class="muted">—</span>'],
       ['Tags', (K.tags || []).length ? '<span class="ov-tags">' + P.tagsHtml(K) + '</span>' : '<span class="muted">—</span>'],
       ['Phiên bản', '<span class="mono">' + W.esc(K.ver) + '</span>'],
@@ -89,7 +91,8 @@
     W = window.KBWS; K = W.kb;
     render(pane);
     pane.addEventListener('change', function (e) { if (e.target.matches('[data-ov-f]')) { f = e.target.value; render(pane); pane.querySelector('[data-ov-f]').focus(); } });
-    pane.addEventListener('click', function (e) { if (e.target.closest('[data-ov-edit]')) W.editKb(); if (e.target.closest('[data-ov-owner]')) W.transferOwner(); });
+    pane.addEventListener('click', function (e) { if (e.target.closest('[data-ov-edit]')) W.editKb(); if (e.target.closest('[data-ov-owner]')) W.transferOwner();
+      if (e.target.closest('[data-ov-copy]')) { try { navigator.clipboard.writeText(K.code).catch(function () {}); } catch (x) {} W.toast('Đã sao chép KB ID'); } });
     W.onKbSaved = function () { render(pane); };
   };
 })();

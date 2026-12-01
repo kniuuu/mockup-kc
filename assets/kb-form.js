@@ -91,20 +91,25 @@
       '<td class="kf-mdel"><button class="icon-btn" type="button" data-mdel aria-label="Xóa dòng metadata' + (r[0] ? ' ' + esc(r[0]) : '') + '" title="Xóa">' + ICO.trash + '</button></td></tr>';
   }
 
+  /* the preset's scope; on edit, a different preset warns that the KB graph is rebuilt */
+  function ontHint(id, kb) {
+    var p = KB.ONT_PRESETS.filter(function (x) { return x.id === id; })[0], d = p ? p.desc : '';
+    return kb && kb.ontology !== id ? d + '. Lưu sẽ chạy lại enrichment cho toàn bộ KB theo preset mới; Knowledge Graph hiện tại được dựng lại.' : d;
+  }
   function html(kb, mode) {
     var create = mode === 'create', owner = create ? KB.me() || 'nl' : (kb.owners || [])[0], d = KB.DOMAINS;
     var dom = create ? d[0] : d.filter(function (x) { return x.id === kb.domain; })[0] || d[0];
     return '<div class="kf-grid">' +
+      (create ? '' : '<div class="field"><label for="kf-code">KB ID</label><input id="kf-code" class="input mono" readonly value="' + esc(kb.code) + '" aria-describedby="kf-code-h"><span class="field-hint" id="kf-code-h">Hệ thống tự sinh khi tạo KB, không sửa được.</span></div>') +
       '<div class="field"><label for="kf-name">Tên KB <span class="kf-req" aria-hidden="true">*</span></label><input id="kf-name" class="input" maxlength="120" required aria-required="true" value="' + esc(kb ? kb.name : '') + '" placeholder="VD: Tín dụng không TSBĐ kênh số"><span class="field-err" data-kf-err="name" hidden></span></div>' +
       '<div class="field"><span class="kf-lbl" id="kf-dom-l">Knowledge Domain <span class="kf-info" tabindex="0" title="Miền tri thức của KB. P1 chỉ hỗ trợ Enterprise Knowledge Graph." aria-label="Miền tri thức của KB. P1 chỉ hỗ trợ Enterprise Knowledge Graph.">' + ICO.info + '</span></span>' +
         (create ? '<div class="kf-dom" role="radiogroup" aria-labelledby="kf-dom-l">' + d.filter(function (x) { return !x.soon; }).map(function (x) {
           return '<button type="button" role="radio" class="kf-dom-opt' + (x.soon ? ' is-soon' : '') + '" data-dom="' + x.id + '" aria-checked="' + (x.id === dom.id) + '"' + (x.soon ? ' aria-disabled="true" title="Sắp có: chưa chọn được"' : '') + '>' + ICO.layers + '<span>' + esc(x.name) + '</span>' + (x.soon ? '<span class="chip chip-neutral">Sắp có</span>' : '') + '</button>';
         }).join('') + '</div>' : '<div class="kf-dom"><span class="kf-dom-opt is-ro">' + ICO.layers + '<span>' + esc(dom.name) + '</span></span></div><span class="field-hint">Knowledge Domain không đổi sau khi tạo.</span>') + '</div>' +
-      /* ontology preset: the entity / relationship types the KB graph uses; chosen at creation (changing it later re-runs enrichment) */
+      /* ontology preset: the entity / relationship types the KB graph uses; changing it on edit re-runs enrichment for the whole KB */
       '<div class="field"><label class="kf-lbl" for="kf-ont">Ontology preset <span class="kf-info" tabindex="0" title="Loại entity và quan hệ mà Knowledge Graph của KB sử dụng. Quản lý preset ở Ontology Studio." aria-label="Loại entity và quan hệ mà Knowledge Graph của KB sử dụng.">' + ICO.info + '</span></label>' +
-        (create ? '<select id="kf-ont" class="input" aria-describedby="kf-ont-h">' + KB.ONT_PRESETS.map(function (p) { return '<option value="' + p.id + '"' + (p.id === 'global' ? ' selected' : '') + '>' + esc(p.name + ' · v' + p.version) + '</option>'; }).join('') + '</select>'
-          : '<input id="kf-ont" class="input" readonly value="' + esc(KB.ontName(kb.ontology)) + '" aria-describedby="kf-ont-h">') +
-        '<span class="field-hint" id="kf-ont-h" data-kf-ont-h>' + esc(create ? KB.ONT_PRESETS[0].desc : 'Không đổi ở đây: đổi preset sẽ chạy lại enrichment cho toàn bộ KB.') + '</span></div>' +
+        '<select id="kf-ont" class="input" aria-describedby="kf-ont-h">' + KB.ONT_PRESETS.map(function (p) { return '<option value="' + p.id + '"' + (p.id === (create ? 'global' : kb.ontology) ? ' selected' : '') + '>' + esc(p.name + ' · v' + p.version) + '</option>'; }).join('') + '</select>' +
+        '<span class="field-hint" id="kf-ont-h" data-kf-ont-h>' + esc(ontHint(create ? 'global' : kb.ontology, kb)) + '</span></div>' +
       '<div class="field"><label for="kf-desc">Mô tả</label><textarea id="kf-desc" class="textarea input" rows="3" maxlength="500" placeholder="Phạm vi tri thức, đối tượng sử dụng…">' + esc(kb ? kb.desc : '') + '</textarea></div>' +
       '<div class="field"><label for="kf-tags">Tags</label><div class="input kf-msel-box kf-tagbox" data-tagbox><span class="kf-chips" data-tag-chips></span>' +
         '<input id="kf-tags" class="kf-msel-q" autocomplete="off" maxlength="40" aria-describedby="kf-tags-h"></div><span class="field-hint" id="kf-tags-h">Gõ tag rồi nhấn Enter hoặc dấu phẩy để thêm.</span></div></div>' +
@@ -144,8 +149,8 @@
       Array.prototype.forEach.call(root.querySelectorAll('[data-dom]'), function (x) { x.setAttribute('aria-checked', String(x === o)); });
     });
     root.querySelector('#kf-name').addEventListener('input', function () { error('', 'name'); });
-    var ont = root.querySelector('select#kf-ont');
-    if (ont) ont.addEventListener('change', function () { var p = KB.ONT_PRESETS.filter(function (x) { return x.id === ont.value; })[0]; root.querySelector('[data-kf-ont-h]').textContent = p ? p.desc : ''; });
+    var ont = root.querySelector('#kf-ont');
+    ont.addEventListener('change', function () { root.querySelector('[data-kf-ont-h]').textContent = ontHint(ont.value, kb); });
 
     function error(msg, field) {
       var el = root.querySelector('[data-kf-err="' + (field || 'form') + '"]'); el.textContent = msg; el.hidden = !msg;
@@ -169,7 +174,7 @@
     return {
       check: check, error: error,
       values: function () {
-        return { name: root.querySelector('#kf-name').value.trim(), desc: root.querySelector('#kf-desc').value.trim(), domain: dom, ontology: ont ? ont.value : (kb && kb.ontology),
+        return { name: root.querySelector('#kf-name').value.trim(), desc: root.querySelector('#kf-desc').value.trim(), domain: dom, ontology: ont.value,
           tags: tags.get(), stewards: stw.get(), meta: meta() };
       }
     };

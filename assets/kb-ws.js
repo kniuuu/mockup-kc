@@ -209,6 +209,7 @@
     var L = [], info = [];
     if (before.name !== v.name) info.push(['Tên KB', before.name, v.name]);
     if (before.desc !== v.desc) info.push(['Mô tả', before.desc, v.desc]);
+    if (before.ontology !== v.ontology) info.push(['Ontology preset', KBAPI.ontName(before.ontology), KBAPI.ontName(v.ontology)]);
     if (!same(before.tags, v.tags)) info.push(['Tags', before.tags.map(tagName).join(', '), v.tags.map(tagName).join(', ')]);
     if (info.length) L.push({ k: 'kb', t: 'Cập nhật thông tin KB', d: 'Sửa ' + info.map(function (x) { return x[0]; }).join(', '), diff: info });
     var bm = {}, vm = {}, md = [];
@@ -221,7 +222,11 @@
       d: (add.length ? 'Thêm ' + names(add) : '') + (add.length && rm.length ? ' · ' : '') + (rm.length ? 'Gỡ ' + names(rm) : ''), diff: [['Steward', names(before.stewards), names(v.stewards)]] });
     return L;
   }
-  function apply(saved) { ['name', 'desc', 'tags', 'stewards', 'owners', 'meta'].forEach(function (f) { kb[f] = saved[f]; }); header(); if (window.KBWS.onKbSaved) window.KBWS.onKbSaved(); }
+  function apply(saved) {
+    var ontChanged = kb.ontology !== saved.ontology;
+    ['name', 'desc', 'tags', 'stewards', 'owners', 'meta', 'ontology'].forEach(function (f) { kb[f] = saved[f]; }); header();
+    /* new preset: the KB graph is rebuilt (mock: drop the graph kept in this browser and reload the Ontology frame) */
+    if (ontChanged) { try { localStorage.removeItem('ecp-kb-graph-' + kb.id); } catch (e) {} var f = $('[data-pane="ontology"] [data-ws-frame]'); if (f && f.src) f.src = FRAME.ontology(); } if (window.KBWS.onKbSaved) window.KBWS.onKbSaved(); }
   function initEdit() {
     $('[data-ws-edit]').addEventListener('click', function () {
       var d = document.createElement('dialog');
@@ -234,12 +239,13 @@
       $$('[data-kf-close]', d).forEach(function (b) { b.addEventListener('click', function () { d.close(); }); });
       $('[data-kf-ok]', d).addEventListener('click', function () {
         if (!F.check()) return;
-        var v = F.values(), before = { name: kb.name, desc: kb.desc || '', tags: kb.tags || [], meta: kb.meta || [], stewards: kb.stewards || [] };
+        var v = F.values(), before = { name: kb.name, desc: kb.desc || '', ontology: kb.ontology, tags: kb.tags || [], meta: kb.meta || [], stewards: kb.stewards || [] };
         if (KBAPI.all().some(function (k) { return k.id !== kb.id && k.name.trim().toLowerCase() === v.name.toLowerCase(); })) return F.error('Đã có Knowledge Base tên "' + v.name + '". Hãy đặt tên khác.', 'name');
-        var saved = KBAPI.save(kb.id, { name: v.name, desc: v.desc, tags: v.tags, stewards: v.stewards, meta: v.meta });
+        var saved = KBAPI.save(kb.id, { name: v.name, desc: v.desc, ontology: v.ontology, tags: v.tags, stewards: v.stewards, meta: v.meta });
         if (!saved) return F.error('Không lưu được thay đổi. Dữ liệu bạn nhập vẫn được giữ, hãy thử lại.');
         changeLog(before, v).forEach(function (e) { KBAPI.addLog(kb.id, e); });
-        d.close(); apply(saved); toast('Đã lưu thông tin Knowledge Base.');
+        var ontMsg = before.ontology !== v.ontology ? ' Đã tạo job chạy lại enrichment theo preset ' + KBAPI.ontName(v.ontology) + '.' : '';
+        d.close(); apply(saved); toast('Đã lưu thông tin Knowledge Base.' + ontMsg);
       });
       d.showModal(); $('#kf-name', d).focus();
     });

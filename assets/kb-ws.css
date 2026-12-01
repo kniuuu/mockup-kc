@@ -71,6 +71,7 @@
 .ov-kv dt, .ov-kv dd { margin: 0; padding: var(--sp-3) 0; border-bottom: 1px solid var(--border); line-height: var(--lh-body); }
 .ov-kv dt { color: var(--muted); }
 .ov-kv dt:last-of-type, .ov-kv dd:last-of-type { border-bottom: 0; }
+.ov-code { display: inline-flex; align-items: center; gap: var(--sp-1); }
 .ov-tags { display: flex; flex-wrap: wrap; gap: var(--sp-1_5); }
 .ov-people { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); }
 .ov-people .person, .ov-who .person { display: inline-flex; align-items: center; gap: var(--sp-1_5); }
