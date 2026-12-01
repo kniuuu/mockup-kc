@@ -56,9 +56,6 @@
 .ad-opt { display: flex !important; align-items: flex-start; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); margin-bottom: var(--sp-2) !important; border: 1px solid var(--border); border-radius: var(--r-md); font-weight: 400 !important; cursor: pointer; }
 .ad-opt input { margin-top: 3px; accent-color: var(--action); }
 .ad-opt > span { display: flex; flex-direction: column; }
-.ad-kbpick { display: flex; flex-direction: column; gap: var(--sp-1); border: 1px solid var(--border); border-radius: var(--r-md); padding: var(--sp-2) var(--sp-3); }
-.ad-kbrow { display: grid; grid-template-columns: 1fr 170px; align-items: center; gap: var(--sp-2); }
-.ad-kbrow .input { width: 100% !important; }
 
 /* user detail */
 .ad-uhead { display: flex; align-items: flex-start; flex-wrap: wrap; gap: var(--sp-4); margin-bottom: var(--sp-4); }

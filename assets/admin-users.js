@@ -194,16 +194,13 @@
   /* invite: pick a person from the MSB directory (mock list), set system role and first KB access */
   var DIRECTORY = [['Lương Thảo', 'thao.luong@msb.com.vn', 'Khối Khách hàng cá nhân'], ['Mai Tiến', 'tien.mai@msb.com.vn', 'Khối Công nghệ'], ['Cao Ngọc', 'ngoc.cao@msb.com.vn', 'Khối Quản trị rủi ro'], ['Hồ Phúc', 'phuc.ho@msb.com.vn', 'Khối Vận hành']];
   function invite(root) {
-    var kbs = P.all();
-    dlg({ title: 'Thêm người dùng', size: 'md', html: '<div class="field"><label for="iv-p">Người dùng trong danh bạ MSB <span class="req">*</span></label><select class="input" id="iv-p"><option value="">Chọn người…</option>' +
+    dlg({ title: 'Thêm người dùng', html: '<div class="field"><label for="iv-p">Người dùng trong danh bạ MSB <span class="req">*</span></label><select class="input" id="iv-p"><option value="">Chọn người…</option>' +
         DIRECTORY.filter(function (p) { return !U.some(function (u) { return u.email === p[1]; }); }).map(function (p, i) { return '<option value="' + i + '">' + esc(p[0]) + ' · ' + esc(p[1]) + ' · ' + esc(p[2]) + '</option>'; }).join('') + '</select><span class="field-hint">Tài khoản đăng nhập qua SSO MSB; thông tin cá nhân đồng bộ từ danh bạ.</span><span class="field-err" data-e hidden>Chọn người dùng.</span></div>' +
-        '<div class="field"><label for="iv-s">Vai trò hệ thống</label><select class="input" id="iv-s"><option value="user">Người dùng</option><option value="admin">System Admin</option></select></div>' +
-        '<fieldset class="ad-fs"><legend class="field-label">Quyền Knowledge Base <span class="muted">(tùy chọn)</span></legend><div class="ad-kbpick">' + kbs.map(function (k) { return '<div class="ad-kbrow"><span>' + esc(k.name) + '</span><label class="sr-only" for="iv-k-' + k.id + '">Vai trò ở ' + esc(k.name) + '</label><select class="input input-sm" id="iv-k-' + k.id + '" data-kb="' + k.id + '"><option value="">Không có quyền</option><option value="consumer">Consumer</option><option value="steward">Steward</option><option value="owner">Owner</option></select></div>'; }).join('') + '</div></fieldset>',
+        '<div class="field"><label for="iv-s">Vai trò hệ thống</label><select class="input" id="iv-s"><option value="user">Người dùng</option><option value="admin">System Admin</option></select><span class="field-hint">Quyền theo từng Knowledge Base gán sau, ở tab Quyền truy cập của người dùng.</span></div>',
       actions: [{ l: 'Hủy' }, { l: 'Gửi lời mời', cls: 'btn-primary', fn: function (d) {
         var v = $('#iv-p', d).value, e = $('[data-e]', d); e.hidden = v !== ''; if (v === '') return false;
-        var p = DIRECTORY[+v], id = 'u' + Date.now().toString(36), kr = [];
-        $$('[data-kb]', d).forEach(function (s) { if (s.value) kr.push({ kb: s.getAttribute('data-kb'), role: s.value, by: user(me()).name, at: today() }); });
-        U.unshift({ id: id, name: p[0], email: p[1], dept: p[2], title: '', emp: '', mgr: null, status: 'invited', last: null, created: today(), sys: $('#iv-s', d).value, pii: false, phone: '', kbRoles: kr });
+        var p = DIRECTORY[+v], id = 'u' + Date.now().toString(36);
+        U.unshift({ id: id, name: p[0], email: p[1], dept: p[2], title: '', emp: '', mgr: null, status: 'invited', last: null, created: today(), sys: $('#iv-s', d).value, pii: false, phone: '', kbRoles: [] });
         save(); toast('Đã gửi lời mời tới ' + p[1] + '.'); viewUsers(root);
       } }] });
   }
@@ -217,7 +214,7 @@
       ['Quản trị', [['Ontology Studio, Taxonomy, Metadata Management', [1, 1, 0, 0]], ['Người dùng & phân quyền', [1, 0, 0, 0]], ['Cấu hình chung, mô hình, lưu trữ', [1, 0, 0, 0]], ['Quyền truy cập PII, nhật ký truy cập', [1, 0, 0, 0]]]]
     ];
     var mark = function (v) { return v === 1 ? '<span class="ad-yes">' + ICO.ok + '<span class="sr-only">Có</span></span>' : v === 2 ? '<span class="ad-part">Khi được ủy quyền</span>' : '<span class="ad-no">' + ICO.no + '<span class="sr-only">Không</span></span>'; };
-    box.innerHTML = '<div class="card ad-card"><p class="muted text-sm ad-rnote">System Admin là vai trò hệ thống. Owner, Steward và Consumer là vai trò theo từng Knowledge Base, gán ở chi tiết người dùng (tab Quyền truy cập) hoặc khi mời.</p><div class="ad-scroll"><table class="table ad-table ad-matrix"><caption class="sr-only">Quyền theo vai trò</caption><thead><tr><th scope="col">Quyền</th>' + R.map(function (r) { return '<th scope="col" class="ad-c">' + r + '</th>'; }).join('') + '</tr></thead><tbody>' +
+    box.innerHTML = '<div class="card ad-card"><p class="muted text-sm ad-rnote">System Admin là vai trò hệ thống. Owner, Steward và Consumer là vai trò theo từng Knowledge Base, gán ở chi tiết người dùng (tab Quyền truy cập).</p><div class="ad-scroll"><table class="table ad-table ad-matrix"><caption class="sr-only">Quyền theo vai trò</caption><thead><tr><th scope="col">Quyền</th>' + R.map(function (r) { return '<th scope="col" class="ad-c">' + r + '</th>'; }).join('') + '</tr></thead><tbody>' +
       G.map(function (g) { return '<tr class="ad-grp"><th scope="rowgroup" colspan="5">' + g[0] + '</th></tr>' + g[1].map(function (p) { return '<tr><th scope="row">' + esc(p[0]) + '</th>' + p[1].map(function (v) { return '<td class="ad-c">' + mark(v) + '</td>'; }).join('') + '</tr>'; }).join(''); }).join('') + '</tbody></table></div></div>';
   }
 
