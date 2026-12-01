@@ -1,10 +1,12 @@
 /* Document Detail · tab Knowledge Graph.
    Left: graph (or table) view with zoom / pan / fit, entity & relationship details in a floating panel.
    Right: entities grouped by entity type, searchable; clicking one highlights and centers its node.
-   Own version line: GP published gN, GD saved draft, GW working copy. Publish → gN+1 linked to the current document version.
-   Every entity / relationship change is validated against the approved ontology (DATA.ontology), which is read-only here.
-   Also the KB-level graph (kb-graph.html, KB workspace › Graph): KD.scope === 'kb', the instances of every document of the KB,
-   evidence = source documents (KD.evHtml / KD.evPick), versions not tied to one document version.
+   Document level: add / edit / remove ("Gỡ khỏi tài liệu này") the entity and relationship instances of this document.
+   GP published gN, GD = the Graph part of the document draft, GW working copy. "Lưu bản nháp Graph" saves into the document
+   draft (vX.Y+1); the graph goes live only with the document's "Publish Version" (gN+1 with it). "Bỏ thay đổi Graph" drops only
+   the Graph part of the draft. Every change is validated against the approved ontology (DATA.ontology), read-only here.
+   Also the KB-level graph (kb-graph.html, KB workspace › Graph): KD.scope === 'kb', READ-ONLY: the published knowledge of every
+   document of the KB; an instance lists its source documents (the ones the user may see) with "Xem nguồn" / "Mở tài liệu để hiệu chỉnh".
    Graph layers: Semantic (entities + relationships, editable) and Lexical (read-only: the text the entities come from).
    Lexical = the structure of the text: Document → Section → Heading / Title → Paragraph → Chunk → Point (the chunk's vector),
    with entity → chunk (FROM_CHUNK). At KB level KD.lexical gives one such tree per expanded document (collapsed: the document
@@ -24,7 +26,18 @@
   function propRows(defs, vals) {
     return defs.length ? defs.map(function (p) { var v = vals[p.k]; return '<dt>' + esc(p.l) + (p.req ? ' <span class="kd-req" title="Bắt buộc theo ontology">*</span>' : '') + '</dt><dd>' + (v ? esc(v) : '<span class="muted">—</span>') + '</dd>'; }).join('') : '';
   }
-  function evLinks(ev) { if (KD.evHtml) return KD.evHtml(ev); return ev && ev.length ? ev.map(function (c) { return '<button type="button" class="kd-linkbtn mono" data-ev="' + c + '" title="Mở chunk nguồn">' + c + '</button>'; }).join(' ') : '<span class="muted">Thêm thủ công, chưa có nguồn</span>'; }
+  function evLinks(ev) {
+    if (KD.evHtml) return KD.evHtml(ev);
+    return ev && ev.length ? '<ul class="kd-evlist">' + ev.map(function (c) {
+      var ch = KD.byId(S.D.chunks, c);
+      return '<li><button type="button" class="kd-linkbtn mono" data-ev="' + c + '" title="Mở chunk nguồn">' + c + '</button> ' + (ch ? '<span class="muted text-sm">“' + esc(ch.text.slice(0, 90)) + (ch.text.length > 90 ? '…' : '') + '”</span>' : '<span class="jstep-note-err text-sm">Chunk không còn trong bản nháp: chọn lại nguồn</span>') + '</li>';
+    }).join('') + '</ul>' : '<span class="muted">Thêm thủ công, chưa có nguồn</span>';
+  }
+  /* KB level: the knowledge also comes from other documents (fixture field "also") */
+  function alsoNote(x) {
+    if (KBS || !x.also || !x.also.length) return '';
+    return '<p class="kd-note">Cũng được xác nhận bởi: ' + x.also.map(function (d) { return '<b>' + esc((DATA.docNames || {})[d] || d) + '</b>'; }).join(', ') + '. Gỡ khỏi tài liệu này chỉ bỏ phần đóng góp của tài liệu này; KB Graph vẫn giữ phần của tài liệu kia.</p>';
+  }
 
   /* ---------- lexical layer (read-only): the structure of the text ---------- */
   var LK = ['doc', 'section', 'heading', 'para', 'chunk', 'point'];
@@ -140,53 +153,38 @@
     return errs;
   }
 
-  /* ---------- save / discard / publish ---------- */
+  /* ---------- save / discard (the Graph part of the document draft) ---------- */
   function save(silent) {
     var d = diffGraph(S.GD, S.GW); if (!d.length) return;
-    var gv = KD.nextVer(S.graphVer, 'g');
+    var gv = KD.nextVer(S.graphVer, 'g'), dv = KD.nextVer(S.docVer);
     d.forEach(function (x) {
-      KD.rec({ comp: x.comp, act: x.act, field: label(S.GW, x.x, x.comp), old: x.a ? propsText(x.a) : '', nw: x.act === 'Xóa' ? '' : propsText(x.x), sum: x.act + ' ' + (x.comp === 'Entity' ? 'entity ' : 'quan hệ ') + label(S.GW, x.x, x.comp), ver: gv + ' (nháp)', st: 'Draft' });
+      KD.rec({ comp: x.comp, act: x.act, field: label(S.GW, x.x, x.comp), old: x.a ? propsText(x.a) : '', nw: x.act === 'Xóa' ? '' : propsText(x.x), sum: (x.act === 'Xóa' ? 'Gỡ khỏi tài liệu' : x.act) + ' ' + (x.comp === 'Entity' ? 'entity ' : 'quan hệ ') + label(S.GW, x.x, x.comp), ver: dv + ' · ' + gv + ' (nháp)', st: 'Draft', graph: true });
     });
-    S.GD = KD.clone(S.GW);
-    if (!silent) KD.toast('Đã lưu bản nháp Graph ' + gv + '. Graph ' + S.graphVer + ' vẫn đang được sử dụng.');
+    S.GD = KD.clone(S.GW); S.draftAt = KD.nowIso(); S.draftBy = KD.ME;
+    if (!silent) KD.toast('Đã lưu vào bản nháp ' + dv + ' (Graph ' + gv + '). ' + S.docVer + ' · ' + S.graphVer + ' vẫn đang được sử dụng.');
     KD.rerender();
   }
-  function discard() {
-    var gv = KD.nextVer(S.graphVer, 'g');
-    KD.confirmDlg('Hủy bản nháp Graph ' + gv + '?', '<p>Mọi thay đổi entity và quan hệ chưa publish sẽ bị bỏ, graph quay về <b>' + S.graphVer + '</b>.</p>', 'Hủy bản nháp', function () {
-      if (KD.hasGraphDraft()) KD.rec({ comp: 'Version', act: 'Hủy nháp', field: 'Bản nháp Graph ' + gv, old: summary(diffGraph(S.GP, S.GD)), nw: '', sum: 'Hủy bản nháp Graph ' + gv, ver: gv + ' (nháp)', st: 'Draft' });
-      S.GD = KD.clone(S.GP); S.GW = KD.clone(S.GP); S.gBase = S.graphVer; SEL = null; EDIT = false; ETYPE = null; KD.rerender(); KD.toast('Đã hủy bản nháp Graph.');
+  /* "Bỏ thay đổi Graph": only the Graph part of the draft goes back to the published graph; content / metadata edits stay */
+  function discardGraph() {
+    var d = diffGraph(S.GP, S.GW), dv = KD.nextVer(S.docVer), other = !KD.same(S.D, S.P) || KD.anyUnsavedDoc();
+    KD.confirmDlg('Bỏ thay đổi Graph?', '<p>Graph trong bản nháp ' + dv + ' quay về <b>' + S.graphVer + '</b> đang dùng. Các thay đổi sẽ mất (' + summary(d) + '):</p><ul class="kd-lost">' +
+      d.map(function (x) { return '<li>' + (x.act === 'Xóa' ? 'Gỡ' : x.act) + ' ' + (x.comp === 'Entity' ? 'entity ' : 'quan hệ ') + esc(label(S.GW, x.x, x.comp)) + '</li>'; }).join('') + '</ul>' +
+      (S.restore && S.restore.scope === 'graph' ? '<p>Graph khôi phục từ ' + S.restore.doc + ' · ' + S.restore.graph + ' cũng bị bỏ.</p>' : '') +
+      '<p class="muted text-sm">' + (other ? 'Thay đổi nội dung và metadata trong bản nháp ' + dv + ' được giữ nguyên.' : 'Bản nháp chỉ có thay đổi Graph nên sẽ không còn bản nháp.') + ' Muốn bỏ cả bản nháp, dùng "Hủy bản nháp" ở thanh dưới.</p>', 'Bỏ thay đổi Graph', function () {
+      if (KD.hasGraphDraft()) KD.rec({ comp: 'Version', act: 'Bỏ thay đổi Graph', field: 'Graph trong bản nháp ' + dv, old: summary(diffGraph(S.GP, S.GD)), nw: '', sum: 'Bỏ thay đổi Graph trong bản nháp ' + dv, ver: dv + ' (nháp)', st: 'Draft', graph: true });
+      S.GD = KD.clone(S.GP); S.GW = KD.clone(S.GP); S.gBase = S.graphVer; if (S.restore && S.restore.scope === 'graph') S.restore = null;
+      SEL = null; EDIT = false; ETYPE = null; KD.rerender(); KD.toast('Đã bỏ thay đổi Graph. Graph quay về ' + S.graphVer + '.');
     }, true);
   }
-  function publish() {
-    if (KD.unsaved('graph')) {
-      KD.dlg({ title: 'Có thay đổi chưa lưu', html: '<p>Lưu các thay đổi graph đang mở vào bản nháp trước khi publish?</p>', actions: [{ l: 'Hủy' }, { l: 'Lưu nháp và tiếp tục', cls: 'btn-primary', fn: function () { save(true); setTimeout(publish, 50); } }] });
-      return;
-    }
-    if (!KD.hasGraphDraft()) return KD.toast('Chưa có bản nháp Graph để publish.');
-    var gv = KD.nextVer(S.graphVer, 'g'), d = diffGraph(S.GP, S.GD), errs = validate(S.GD);
-    var h = '<p class="kd-pub-sum">' + summary(d) + '</p>' +
-      (errs.length ? '<div class="banner banner-error kd-gban"><b>Không publish được: ' + errs.length + ' lỗi theo ontology</b><ul>' + errs.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul></div>'
-        : '<p class="kd-note">✓ ' + S.GD.nodes.length + ' entity và ' + S.GD.edges.length + ' quan hệ hợp lệ theo ontology <b>' + esc(ONT.name) + ' ' + ONT.ver + '</b> (đã phê duyệt ' + ONT.approved + ').</p>') +
-      '<h3 class="kd-sub">Thay đổi</h3><table class="table kd-mini"><thead><tr><th>Thành phần</th><th>Hành động</th><th>Đối tượng</th></tr></thead><tbody>' +
-      d.map(function (x) { return '<tr><td>' + x.comp + '</td><td>' + x.act + '</td><td>' + esc(label(S.GD, x.x, x.comp)) + '</td></tr>'; }).join('') + '</tbody></table>' +
-      (S.gBase !== S.graphVer ? '<p class="kd-note is-warn">Bản nháp dựa trên ' + S.gBase + ', graph hiện tại là ' + S.graphVer + '. Publish sẽ thay ' + S.graphVer + ' bằng bản nháp này.</p>' : '') +
-      '<h3 class="kd-sub">Hệ thống sẽ xử lý sau khi publish</h3><ul class="kd-jobplan"><li class="on"><span class="kd-jp-ico">✓</span><b>Cập nhật Graph index</b><span class="muted"> · ' + d.length + ' thay đổi</span></li><li class="on"><span class="kd-jp-ico">✓</span><b>Đồng bộ entity search</b><span class="muted"> · entity dùng cho Ask / Search</span></li><li class="off"><span class="kd-jp-ico">–</span>Re-chunking, Re-embedding<span class="muted"> · không chạy: tài liệu không đổi</span></li></ul>' +
-      (KBS ? '<p class="kd-note">Graph ' + gv + ' áp dụng cho toàn bộ Knowledge Base: Ask / Search dùng ngay sau khi publish.</p>' : '<p class="kd-note">Graph ' + gv + ' sẽ được liên kết với tài liệu <b>' + S.docVer + '</b>.</p>');
-    KD.dlg({ title: 'Publish Graph ' + gv + '?', size: 'lg', html: h, actions: [{ l: 'Hủy' }].concat(errs.length ? [] : [{ l: 'Publish ' + gv, cls: 'btn-primary', fn: function () { doPublish(gv, d); } }]) });
-  }
-  function doPublish(gv, d) {
-    var prev = S.graphVer;
-    S.GP = KD.clone(S.GD); S.GW = KD.clone(S.GD);
-    S.graphVersions.unshift({ v: gv, docV: KBS ? 'Sửa tay' : S.docVer, at: KD.nowIso(), by: KD.ME, note: 'Sửa tay: ' + summary(d) });
-    S.graphVer = gv; S.gBase = gv;
-    KD.rec({ comp: 'Version', act: 'Publish', field: 'Phiên bản Graph', old: prev, nw: gv, sum: 'Publish Graph ' + gv + (KBS ? '' : ' (từ tài liệu ' + S.docVer + ')') + ': ' + summary(d), ver: KBS ? gv : gv + ' (từ ' + S.docVer + ')', st: 'Published' });
-    var job = { id: 'JOB-' + (S.jid++), target: 'graph', ver: gv, st: 'queued', start: KD.nowIso(), steps: [
-      { k: 'gindex', n: 'Cập nhật Graph index', d: d.length + ' thay đổi', st: 'queued' },
-      { k: 'gsync', n: 'Đồng bộ entity search', d: S.GP.nodes.length + ' entity', st: 'queued' }] };
-    KD.runJob(job);
-    KD.toast('Đã publish Graph ' + gv + '.');
-    KD.rerender();
+  /* Xem thay đổi: one row per added / edited / removed instance, before → after, with its evidence */
+  function reviewTable(d, G) {
+    G = G || S.GD;
+    return '<table class="table kd-mini kd-gdiff"><thead><tr><th>Đối tượng</th><th>Thay đổi</th><th>Trước</th><th>Sau</th><th>Bằng chứng</th></tr></thead><tbody>' + d.map(function (x) {
+      var act = x.act === 'Xóa' ? 'Gỡ khỏi tài liệu' : x.act;
+      return '<tr><td>' + esc(label(x.act === 'Xóa' ? S.GP : G, x.x, x.comp)) + '<div class="muted text-xs">' + (x.comp === 'Entity' ? 'Entity' : 'Relationship') + '</div></td><td><span class="chip ' + (x.act === 'Thêm' ? 'chip-success' : x.act === 'Sửa' ? 'chip-warning' : 'chip-error') + '">' + act + '</span></td>' +
+        '<td class="text-sm kd-pre">' + (x.a ? esc(propsText(x.a)) : '<span class="muted">—</span>') + '</td><td class="text-sm kd-pre">' + (x.act === 'Xóa' ? '<span class="muted">(gỡ)</span>' : esc(propsText(x.x))) + '</td>' +
+        '<td class="mono text-sm">' + ((x.x.ev || []).join(', ') || '<span class="muted">—</span>') + '</td></tr>';
+    }).join('') + '</tbody></table>';
   }
 
   /* ---------- render ---------- */
@@ -195,7 +193,7 @@
     if (!pane.__built) { build(pane); pane.__built = true; }
     if (SEL && !(SEL.k === 'l' ? KD.byId(lex().nodes, SEL.id) : SEL.k === 'n' ? node(S.GW, SEL.id) : edge(S.GW, SEL.id))) { SEL = null; EDIT = false; ETYPE = null; }
     bar(); view(); inspector(); entities(); versions();
-    if (!VIEW.fitted) { VIEW.fitted = true; fit(); }
+    if (!VIEW.fitted) { VIEW.fitted = true; fit(); if (PRESEL) { var id = PRESEL; PRESEL = null; select(id); } }
   }
   function build(pane) {
     pane.innerHTML =
@@ -204,22 +202,24 @@
       '<section class="card kd-panel"><div class="kd-phead"><b>Biểu đồ tri thức</b><span class="muted text-sm" data-g-count></span><span class="grow"></span>' +
         '<div class="kd-glayers" role="group" aria-label="Graph layer"><span class="muted text-sm">Layer</span><button type="button" class="chip-filter" data-glayer="sem" aria-pressed="true" title="Entity và quan hệ (chỉnh sửa được)">Semantic</button><button type="button" class="chip-filter" data-glayer="lex" aria-pressed="false" title="' + (KBS ? 'Tài liệu nguồn của entity' : 'Tài liệu, chunk và chunk nguồn của entity') + ' (chỉ xem)">Lexical</button></div>' +
         '<div class="segmented kd-gmode" role="group" aria-label="Chế độ xem"><button type="button" data-gmode="graph" aria-pressed="true">Dạng đồ thị</button><button type="button" data-gmode="table" aria-pressed="false">Dạng bảng</button></div>' +
-        '<button class="btn btn-secondary btn-sm" type="button" data-g-addn>+ Entity</button><button class="btn btn-secondary btn-sm" type="button" data-g-adde>+ Quan hệ</button></div>' +
+        (KBS ? '' : '<button class="btn btn-secondary btn-sm" type="button" data-g-addn>+ Entity</button><button class="btn btn-secondary btn-sm" type="button" data-g-adde>+ Quan hệ</button>') + '</div>' +
         '<div class="kd-gwrap">' +
           '<div class="kd-gcanvas" data-g-canvas><svg data-g-svg role="img" aria-label="Knowledge Graph của ' + (KBS ? 'Knowledge Base' : 'tài liệu') + '"><defs><marker id="kd-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker><marker id="kd-arr-s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--text)"/></marker></defs><g data-g-root></g></svg>' +
             '<div class="kd-gzoom"><button class="icon-btn is-sm" type="button" data-gz="1.2" aria-label="Phóng to">+</button><span class="tnum text-sm" data-gzv></span><button class="icon-btn is-sm" type="button" data-gz="0.83" aria-label="Thu nhỏ">−</button><button class="icon-btn is-sm" type="button" data-gfit aria-label="Vừa màn hình" title="Vừa màn hình">⤢</button></div>' +
             '<div class="kd-glegend" data-g-legend></div></div>' +
           '<div class="kd-gtable" data-g-table hidden></div>' +
           '<aside class="card kd-ginsp" data-g-insp hidden></aside></div>' +
-        '<div class="kd-pfoot"><span class="muted text-sm">Kéo nền để di chuyển, cuộn để phóng to, kéo entity để sắp xếp.</span><span class="grow"></span><button class="btn btn-ghost btn-sm" type="button" data-g-ont>Xem ontology</button></div></section>' +
+        '<div class="kd-pfoot"><span class="muted text-sm">Kéo nền để di chuyển, cuộn để phóng to, kéo entity để sắp xếp.' + (KBS ? ' Graph tổng hợp chỉ xem: hiệu chỉnh ở tài liệu nguồn.' : '') + '</span><span class="grow"></span><button class="btn btn-ghost btn-sm" type="button" data-g-ont>Xem ontology</button></div></section>' +
       '<section class="card kd-panel"><div class="kd-phead"><b>Danh sách thực thể</b><span class="muted text-sm" data-g-ecount></span></div>' +
         '<div class="kd-ptool"><span class="kd-sbox">' + KD.ICO.search + '<input class="input input-sm" type="search" placeholder="Tìm kiếm thực thể…" data-g-q aria-label="Tìm thực thể"></span></div>' +
         '<div class="kd-pbody kd-elist" data-g-list></div></section></div>' +
       '<details class="card kd-gvers" data-g-vers></details>';
     var svg = $('[data-g-svg]', pane);
     $('[data-g-q]', pane).addEventListener('input', function (e) { Q = e.target.value.trim(); draw(); entities(); });
-    $('[data-g-addn]', pane).addEventListener('click', addNode);
-    $('[data-g-adde]', pane).addEventListener('click', function () { addEdge(SEL && SEL.k === 'n' ? SEL.id : ''); });
+    if (!KBS) {
+      $('[data-g-addn]', pane).addEventListener('click', addNode);
+      $('[data-g-adde]', pane).addEventListener('click', function () { addEdge(SEL && SEL.k === 'n' ? SEL.id : ''); });
+    }
     $('[data-g-ont]', pane).addEventListener('click', ontologyDlg);
     $$('[data-glayer]', pane).forEach(function (b) {
       b.addEventListener('click', function () {
@@ -338,13 +338,13 @@
       return '<g class="kd-ge' + (on ? ' is-on' : '') + (st ? ' is-' + st : '') + (dim ? ' is-dim' : '') + '" data-ge="' + e.id + '"><line class="kd-ge-hit" x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '"><title>' + esc(REL(e.type).label) + '</title></line><line class="kd-ge-l" x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" marker-end="url(#' + (on ? 'kd-arr-s' : 'kd-arr') + ')"/>' +
         (on || st ? '<text class="kd-ge-t" x="' + (a.x + b.x) / 2 + '" y="' + ((a.y + b.y) / 2 - 4) + '">' + esc(REL(e.type).label) + '</text>' : '') +
         /* selected relationship: drag either end onto another entity to reconnect it */
-        (selE === e.id ? '<circle class="kd-gh" data-gh="from" cx="' + x1 + '" cy="' + y1 + '" r="6"><title>Kéo để đổi entity nguồn</title></circle><circle class="kd-gh" data-gh="to" cx="' + x2 + '" cy="' + y2 + '" r="6"><title>Kéo để đổi entity đích</title></circle>' : '') + '</g>';
+        (selE === e.id && !KBS ? '<circle class="kd-gh" data-gh="from" cx="' + x1 + '" cy="' + y1 + '" r="6"><title>Kéo để đổi entity nguồn</title></circle><circle class="kd-gh" data-gh="to" cx="' + x2 + '" cy="' + y2 + '" r="6"><title>Kéo để đổi entity đích</title></circle>' : '') + '</g>';
     }).join('') + (!LAYER.sem ? '' : G.nodes.map(function (n) {
       var st = status('n', n.id), t = T(n.type), nm = n.name.length > 26 ? n.name.slice(0, 25) + '…' : n.name;
       var rel = selN && (selN === n.id || G.edges.some(function (e) { return (e.from === selN && e.to === n.id) || (e.to === selN && e.from === n.id); }));
       return '<g class="kd-gn' + (selN === n.id ? ' is-sel' : '') + (st ? ' is-' + st : '') + ((Q && !hit(n)) || (selN && !rel) ? ' is-dim' : '') + (Q && hit(n) ? ' is-hit' : '') + '" data-gn="' + n.id + '" transform="translate(' + n.x + ' ' + n.y + ')" tabindex="0" role="button" aria-label="' + esc(n.name + ', ' + t.label) + '">' +
         '<circle class="kd-gn-ring" r="' + (R + 5) + '"/><circle class="kd-gn-c" r="' + R + '" style="fill:' + t.color + '"/><text class="kd-gn-i" y="4">' + esc(t.label.split(' ').map(function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase()) + '</text>' +
-        '<text class="kd-gn-t" y="' + (R + 16) + '">' + esc(nm) + '</text>' + (st ? '<text class="kd-gn-b" x="' + (R - 2) + '" y="' + (-R + 4) + '">' + (st === 'new' ? 'Mới' : 'Sửa') + '</text>' : '') + '</g>';
+        '<text class="kd-gn-t" y="' + (R + 16) + '">' + esc(nm) + '</text>' + (st ? '<text class="kd-gn-b" x="' + (R - 2) + '" y="' + (-R + 4) + '">' + (st === 'new' ? 'Mới' : 'Đã sửa') + '</text>' : '') + '</g>';
     }).join(''));
     root.innerHTML = lh + h + lnodes;
     var kc = {}; L.nodes.forEach(function (n) { kc[n.kind] = (kc[n.kind] || 0) + 1; });
@@ -376,21 +376,30 @@
     $('[data-g-list]').innerHTML = shown ? h : (Q ? '<div class="kd-empty"><b>Không tìm thấy thực thể</b><span class="muted text-sm">Không có thực thể nào khớp "' + esc(Q) + '".</span></div>' : '<div class="kd-empty"><b>Chưa có thực thể</b><span class="muted text-sm">Thêm entity bằng nút + Entity.</span></div>');
   }
   function bar() {
-    var b = $('[data-g-bar]'), un = KD.unsaved('graph'), dr = KD.hasGraphDraft(), gv = KD.nextVer(S.graphVer, 'g'), cur = S.graphVersions[0];
-    var d = diffGraph(S.GP, S.GW), stale = S.gBase !== S.graphVer && (dr || un), docDraft = !KD.same(S.D, S.P);
-    b.innerHTML = '<div class="kd-gstat"><span class="kd-verlbl">Graph đang sử dụng</span><span><b>' + S.graphVer + '</b> <span class="chip chip-success">Published</span> <span class="muted text-sm">' + (KBS ? esc(cur.docV) : 'từ tài liệu ' + cur.docV) + '</span></span></div>' +
-      '<div class="kd-gstat' + (dr || un ? ' is-draft' : '') + '"><span class="kd-verlbl">Bản nháp Graph</span>' + (dr || un ? '<span><b>' + gv + '</b> <span class="chip chip-warning">' + (un ? 'Chưa lưu' : 'Draft') + '</span> <span class="muted text-sm">' + summary(d) + '</span></span>' : '<span class="muted">Không có</span>') + '</div>' +
-      '<div class="kd-gstat"><span class="kd-verlbl">Ontology</span><span><b>' + esc(ONT.name) + ' ' + ONT.ver + '</b> <span class="muted text-sm">đã duyệt · chỉ đọc</span></span></div>' +
+    var b = $('[data-g-bar]'), cur = S.graphVersions[0];
+    if (KBS) {   /* KB Graph: published knowledge only, nothing to save or publish here */
+      b.innerHTML = '<div class="kd-gstat"><span class="kd-verlbl">Graph tổng hợp đang dùng</span><span><b>' + S.graphVer + '</b> <span class="chip chip-success">Published</span> <span class="muted text-sm">' + esc(cur.docV) + '</span></span></div>' +
+        '<div class="kd-gstat"><span class="kd-verlbl">Ontology</span><span><b>' + esc(ONT.name) + ' ' + ONT.ver + '</b> <span class="muted text-sm">chỉ đọc</span></span></div>' +
+        '<span class="grow"></span><span class="chip chip-neutral">Chỉ xem</span>' +
+        '<div class="banner banner-info kd-gban">Tri thức tổng hợp từ phiên bản đã publish của các tài liệu trong KB. Muốn hiệu chỉnh, chọn entity hoặc quan hệ rồi bấm "Mở tài liệu để hiệu chỉnh": thay đổi có hiệu lực khi tài liệu đó Publish Version.</div>';
+      return;
+    }
+    var un = KD.unsaved('graph'), dr = KD.hasGraphDraft(), gv = KD.nextVer(S.graphVer, 'g'), dv = KD.nextVer(S.docVer);
+    var d = diffGraph(S.GP, S.GW), stale = S.gBase !== S.graphVer && (dr || un);
+    b.innerHTML = '<div class="kd-gstat"><span class="kd-verlbl">Graph đang dùng</span><span><b>' + S.graphVer + '</b> <span class="chip chip-success">Published</span> <span class="muted text-sm">từ tài liệu ' + esc(cur.docV) + '</span></span></div>' +
+      '<div class="kd-gstat' + (dr || un ? ' is-draft' : '') + '"><span class="kd-verlbl">Bản nháp Graph</span>' + (dr || un ? '<span><b>' + gv + '</b> <span class="chip chip-warning" data-g-state>' + (un ? 'Chưa lưu' : 'Đã lưu bản nháp') + '</span> <span class="muted text-sm">' + summary(d) + ' · trong bản nháp ' + dv + '</span></span>' : '<span class="muted">Không có</span>') + '</div>' +
+      '<div class="kd-gstat"><span class="kd-verlbl">Ontology</span><span><b>' + esc(ONT.name) + ' ' + ONT.ver + '</b> <span class="muted text-sm">chỉ đọc</span></span></div>' +
       '<span class="grow"></span>' +
-      (dr || un ? '<button class="btn btn-ghost btn-sm" type="button" data-g-discard>Hủy bản nháp</button>' : '') +
-      (un ? '<button class="btn btn-secondary btn-sm" type="button" data-g-save>Lưu bản nháp Graph</button>' : '') +
-      '<button class="btn btn-primary btn-sm" type="button" data-g-pub' + (dr || un ? '' : ' disabled') + '>' + (dr || un ? 'Publish Graph ' + gv : 'Publish Graph') + '</button>' +
-      (stale ? '<div class="banner banner-warning kd-gban">Bản nháp dựa trên ' + S.gBase + ', nhưng KG enrichment đã tạo ' + S.graphVer + '. Kiểm tra lại trước khi publish để không ghi đè thay đổi mới.</div>' : '') +
-      (docDraft ? '<div class="banner banner-info kd-gban">Tài liệu có bản nháp ' + KD.nextVer(S.docVer) + ' chưa publish. Graph vẫn dựa trên tài liệu ' + S.docVer + '; KG enrichment chỉ chạy khi publish tài liệu.</div>' : '');
+      '<button class="btn btn-ghost btn-sm" type="button" data-g-hist>Xem lịch sử Graph</button>' +
+      (dr || un ? '<button class="btn btn-ghost btn-sm" type="button" data-g-discard>Bỏ thay đổi Graph</button>' : '') +
+      '<button class="btn btn-secondary btn-sm" type="button" data-g-save' + (un ? '' : ' disabled') + '>Lưu bản nháp Graph</button>' +
+      (S.restore && S.restore.scope === 'graph' && dr ? '<div class="banner banner-info kd-gban">Graph trong bản nháp được khôi phục từ <b>' + S.restore.doc + ' · ' + S.restore.graph + '</b>. Nội dung và metadata của bản nháp giữ nguyên.</div>' : '') +
+      (dr || un ? '<div class="banner banner-info kd-gban">' + (un ? 'Bấm "Lưu bản nháp Graph" để đưa thay đổi vào bản nháp ' + dv + '. ' : '') + 'Thay đổi Graph có hiệu lực khi bấm <b>Publish ' + dv + '</b> ở thanh dưới. KB Graph và Explore vẫn dùng ' + S.docVer + ' · ' + S.graphVer + '.</div>' : '') +
+      (stale ? '<div class="banner banner-warning kd-gban">Bản nháp dựa trên ' + S.gBase + ', nhưng KG enrichment đã tạo ' + S.graphVer + '. Kiểm tra lại trước khi publish để không ghi đè thay đổi mới.</div>' : '');
     var x;
-    if ((x = b.querySelector('[data-g-discard]'))) x.addEventListener('click', discard);
-    if ((x = b.querySelector('[data-g-save]'))) x.addEventListener('click', function () { save(); });
-    b.querySelector('[data-g-pub]').addEventListener('click', publish);
+    if ((x = b.querySelector('[data-g-discard]'))) x.addEventListener('click', discardGraph);
+    b.querySelector('[data-g-save]').addEventListener('click', function () { save(); });
+    b.querySelector('[data-g-hist]').addEventListener('click', function () { KD.go('history', function () { if (KD.histGraph) KD.histGraph(); }); });
   }
   function inspector() {
     var box = $('[data-g-insp]');
@@ -420,11 +429,12 @@
     var head = '<div class="kd-ihead"><i class="kd-sw" style="background:' + t.color + '"></i><div class="grow"><b>' + esc(n.name) + '</b><div class="muted text-sm">' + esc(t.label) + ' · <span class="kd-est is-' + s + '">' + NST[s][1] + '</span></div></div><button class="icon-btn is-sm" type="button" data-gi-x aria-label="Đóng">' + KD.ICO.close + '</button></div>';
     if (EDIT) return head + '<div class="kd-ibody"><div class="field"><label for="gi-name">Tên entity</label><input id="gi-name" class="input input-sm" value="' + esc(n.name) + '"></div>' +
       t.props.map(function (p) { return '<div class="field"><label for="gi-' + p.k + '">' + esc(p.l) + (p.req ? ' *' : '') + '</label><input id="gi-' + p.k + '" class="input input-sm" data-gp="' + p.k + '" value="' + esc(n.props[p.k] || '') + '"></div>'; }).join('') +
-      '<p class="muted text-sm">Loại entity không đổi được. Chỉ nhập được thuộc tính có trong ontology ' + ONT.ver + '.</p><p class="field-err" data-gi-err hidden></p>' +
+      evEdit(n.ev) + '<p class="muted text-sm">Loại entity không đổi được. Chỉ nhập được thuộc tính có trong ontology ' + ONT.ver + '.</p><p class="field-err" data-gi-err hidden></p>' +
       '<div class="kd-ck-acts"><span class="grow"></span><button class="btn btn-ghost btn-sm" type="button" data-gi-cancel>Hủy</button><button class="btn btn-primary btn-sm" type="button" data-gi-ok>Cập nhật</button></div></div>';
-    return head + '<div class="kd-ibody"><dl class="kd-kv">' + propRows(t.props, n.props) + '<dt>Nguồn trích xuất</dt><dd>' + evLinks(n.ev) + '</dd>' + (n.verified ? '<dt>Xác minh</dt><dd>Theo tài liệu ' + n.verified + '</dd>' : '') + '</dl>' +
+    return head + '<div class="kd-ibody"><dl class="kd-kv">' + propRows(t.props, n.props) + (KBS ? '' : '<dt>Bằng chứng nguồn</dt><dd>' + evLinks(n.ev) + '</dd>') + (n.verified ? '<dt>Xác minh</dt><dd>Theo tài liệu ' + n.verified + '</dd>' : '') + '</dl>' +
+      (KBS ? KD.srcHtml(n) : alsoNote(n)) +
       '<h3 class="kd-sub">Quan hệ (' + rels.length + ')</h3><ul class="kd-glist">' + (rels.length ? rels.map(function (e) { var out = e.from === n.id, o = node(S.GW, out ? e.to : e.from); return '<li><button type="button" class="kd-linkbtn" data-gsel="' + e.id + '">' + (out ? '→ ' : '← ') + esc(REL(e.type).label) + ' · ' + esc(o.name) + '</button></li>'; }).join('') : '<li class="muted">Chưa có quan hệ</li>') + '</ul>' +
-      '<div class="kd-ck-acts"><button class="btn btn-secondary btn-sm" type="button" data-gi-edit>Sửa</button><button class="btn btn-secondary btn-sm" type="button" data-gi-rel>+ Quan hệ</button><span class="grow"></span><button class="btn btn-ghost btn-sm kd-danger" type="button" data-gi-del>Xóa</button></div></div>';
+      (KBS ? '' : '<div class="kd-ck-acts"><button class="btn btn-secondary btn-sm" type="button" data-gi-edit>Sửa</button><button class="btn btn-secondary btn-sm" type="button" data-gi-rel>+ Quan hệ</button><span class="grow"></span><button class="btn btn-ghost btn-sm kd-danger" type="button" data-gi-del>Gỡ khỏi tài liệu này</button></div>') + '</div>';
   }
   function edgeInsp(e) {
     var r = REL(EDIT && ETYPE || e.type), st = status('e', e.id) || 'pub', f = node(S.GW, e.from), t = node(S.GW, e.to);
@@ -436,11 +446,11 @@
       '<div class="field"><label for="ge-r">Loại quan hệ</label><select id="ge-r" class="input input-sm" data-ge-r>' + Object.keys(ONT.rels).map(function (k) { return '<option value="' + k + '"' + (k === (ETYPE || e.type) ? ' selected' : '') + '>' + esc(REL(k).label) + '</option>'; }).join('') + '</select></div>' +
       '<div class="field"><label for="ge-t">Entity đích</label><select id="ge-t" class="input input-sm" data-ge-t>' + opt(e.to) + '</select></div>' +
       r.props.map(function (p) { return '<div class="field"><label for="gi-' + p.k + '">' + esc(p.l) + (p.req ? ' *' : '') + '</label><input id="gi-' + p.k + '" class="input input-sm" data-gp="' + p.k + '" value="' + esc(e.props[p.k] || '') + '"></div>'; }).join('') +
-      '<p class="field-err" data-gi-err hidden></p><div class="kd-ck-acts"><span class="grow"></span><button class="btn btn-ghost btn-sm" type="button" data-gi-cancel>Hủy</button><button class="btn btn-primary btn-sm" type="button" data-gi-ok>Cập nhật</button></div></div>';
-    return head + '<div class="kd-ibody"><dl class="kd-kv">' + ends + propRows(r.props, e.props) + '<dt>Nguồn trích xuất</dt><dd>' + evLinks(e.ev) + '</dd></dl>' +
+      evEdit(e.ev) + '<p class="field-err" data-gi-err hidden></p><div class="kd-ck-acts"><span class="grow"></span><button class="btn btn-ghost btn-sm" type="button" data-gi-cancel>Hủy</button><button class="btn btn-primary btn-sm" type="button" data-gi-ok>Cập nhật</button></div></div>';
+    return head + '<div class="kd-ibody"><dl class="kd-kv">' + ends + propRows(r.props, e.props) + (KBS ? '' : '<dt>Bằng chứng nguồn</dt><dd>' + evLinks(e.ev) + '</dd>') + '</dl>' +
       '<p class="muted text-sm">Theo ontology: ' + r.from.map(function (x) { return T(x).label; }).join(' / ') + ' → ' + r.to.map(function (x) { return T(x).label; }).join(' / ') + '</p>' +
-      '<p class="muted text-sm">Kéo chấm tròn ở hai đầu đường nối sang entity khác để đổi nguồn / đích.</p>' +
-      '<div class="kd-ck-acts"><button class="btn btn-secondary btn-sm" type="button" data-gi-edit>Sửa quan hệ</button><span class="grow"></span><button class="btn btn-ghost btn-sm kd-danger" type="button" data-gi-del>Xóa quan hệ</button></div></div>';
+      (KBS ? KD.srcHtml(e) : alsoNote(e) + '<p class="muted text-sm">Kéo chấm tròn ở hai đầu đường nối sang entity khác để đổi nguồn / đích.</p>' +
+      '<div class="kd-ck-acts"><button class="btn btn-secondary btn-sm" type="button" data-gi-edit>Sửa quan hệ</button><span class="grow"></span><button class="btn btn-ghost btn-sm kd-danger" type="button" data-gi-del>Gỡ khỏi tài liệu này</button></div>') + '</div>';
   }
   function changed() { KD.refreshChrome(); bar(); draw(); tableView(); inspector(); entities(); }
   function bindInsp(box) {
@@ -474,6 +484,8 @@
           }
         }
         if (err) { var el = $('[data-gi-err]', box); el.textContent = err; el.hidden = false; return; }
+        var evb = $$('[data-gev]', box);
+        if (evb.length) x.ev = evb.filter(function (i) { return i.checked; }).map(function (i) { return i.value; });
         x.props = props; if (nm) x.name = nm.value.trim();
         if (gf) { x.from = gf.value; x.type = gr.value; x.to = gt.value; }
         EDIT = false; ETYPE = null; changed(); KD.toast('Đã cập nhật ' + (SEL.k === 'n' ? 'entity' : 'quan hệ') + ' (chưa lưu).');
@@ -482,12 +494,12 @@
       if (e.target.closest('[data-gi-del]')) {
         if (SEL.k === 'n') {
           var n = node(S.GW, SEL.id), rels = S.GW.edges.filter(function (r) { return r.from === n.id || r.to === n.id; });
-          KD.confirmDlg('Xóa entity "' + n.name + '"?', '<p>Entity bị gỡ khỏi bản nháp graph.' + (rels.length ? ' <b>' + rels.length + ' quan hệ</b> nối với entity này cũng bị xóa:</p><ul>' + rels.map(function (r) { return '<li>' + esc(label(S.GW, r, 'Relationship')) + '</li>'; }).join('') + '</ul>' : '</p>'), 'Xóa entity', function () {
+          KD.confirmDlg('Gỡ "' + n.name + '" khỏi tài liệu này?', '<p>Entity được gỡ khỏi Graph của tài liệu này trong bản nháp.' + (rels.length ? ' <b>' + rels.length + ' quan hệ</b> nối với entity này cũng được gỡ:</p><ul>' + rels.map(function (r) { return '<li>' + esc(label(S.GW, r, 'Relationship')) + '</li>'; }).join('') + '</ul>' : '</p>') + alsoNote(n) + '<p class="muted text-sm">Có hiệu lực khi Publish Version của tài liệu.</p>', 'Gỡ khỏi tài liệu này', function () {
             S.GW.nodes = S.GW.nodes.filter(function (x) { return x !== n; }); S.GW.edges = S.GW.edges.filter(function (r) { return rels.indexOf(r) === -1; }); SEL = null; changed();
           }, true);
         } else {
           var ed = edge(S.GW, SEL.id);
-          KD.confirmDlg('Xóa quan hệ?', '<p>' + esc(label(S.GW, ed, 'Relationship')) + '</p>', 'Xóa quan hệ', function () { S.GW.edges = S.GW.edges.filter(function (x) { return x !== ed; }); SEL = null; changed(); }, true);
+          KD.confirmDlg('Gỡ quan hệ khỏi tài liệu này?', '<p>' + esc(label(S.GW, ed, 'Relationship')) + '</p>' + alsoNote(ed) + '<p class="muted text-sm">Có hiệu lực khi Publish Version của tài liệu.</p>', 'Gỡ khỏi tài liệu này', function () { S.GW.edges = S.GW.edges.filter(function (x) { return x !== ed; }); SEL = null; changed(); }, true);
         }
       }
     };
@@ -497,9 +509,19 @@
     box.innerHTML = '<summary><b>Lịch sử phiên bản Graph</b><span class="muted text-sm"> · ' + S.graphVersions.length + (KBS ? ' phiên bản graph của Knowledge Base' : ' phiên bản, mỗi phiên bản gắn với phiên bản tài liệu sinh ra nó') + '</span></summary>' +
       '<table class="table kd-mini"><thead><tr><th>Graph</th><th>' + (KBS ? 'Nguồn' : 'Tài liệu') + '</th><th>Thời gian</th><th>Người / hệ thống</th><th>Ghi chú</th></tr></thead><tbody>' +
       S.graphVersions.map(function (g, i) { return '<tr><td><b>' + g.v + '</b>' + (i === 0 ? ' <span class="chip chip-success">Đang dùng</span>' : '') + '</td><td>' + g.docV + '</td><td class="nowrap tnum">' + KD.fmtDT(g.at) + '</td><td>' + esc(g.by) + '</td><td class="text-sm">' + esc(g.note) + '</td></tr>'; }).join('') + '</tbody></table>';
+    if (!KBS) box.insertAdjacentHTML('beforeend', '<p class="kd-pfoot"><button class="kd-linkbtn" type="button" data-g-hist2>Xem lịch sử Graph và khôi phục</button></p>');
+    else box.insertAdjacentHTML('beforeend', '<p class="kd-pfoot muted text-sm">Khôi phục phần tri thức của một tài liệu qua History của tài liệu nguồn.</p>');
+    var h2 = box.querySelector('[data-g-hist2]'); if (h2) h2.addEventListener('click', function () { KD.go('history', function () { if (KD.histGraph) KD.histGraph(); }); });
     box.open = open;
   }
 
+  /* edit form: re-pick the evidence chunks (chunks of the draft) */
+  function evEdit(ev) {
+    if (KBS) return '';
+    var miss = (ev || []).filter(function (c) { return !KD.byId(S.D.chunks, c); });
+    return '<div class="field"><span class="field-label">Bằng chứng nguồn (chunk)</span><div class="kd-evpick">' + S.D.chunks.map(function (c) { return '<label class="check"><input type="checkbox" data-gev value="' + c.id + '"' + ((ev || []).indexOf(c.id) !== -1 ? ' checked' : '') + '> <span class="mono">' + c.id + '</span> <span class="muted text-sm">' + esc(c.text.slice(0, 48)) + '…</span></label>'; }).join('') + '</div>' +
+      (miss.length ? '<span class="field-err">' + miss.join(', ') + ' không còn trong bản nháp. Chọn chunk thay thế.</span>' : '') + '</div>';
+  }
   /* ---------- dialogs ---------- */
   function chunkPick() {
     if (KD.evPick) return KD.evPick();
@@ -559,14 +581,22 @@
       } }] });
   }
   function ontologyDlg() {
-    KD.dlg({ title: 'Ontology ' + ONT.name + ' ' + ONT.ver, size: 'lg', html: '<p class="kd-note">Ontology đã được phê duyệt ngày ' + ONT.approved + ' và chỉ đọc ở đây. Mọi entity và quan hệ của graph phải khớp ontology này. ' + (KBS ? 'Thay đổi loại entity / quan hệ thực hiện ở <a class="link" href="config-ontology.html" target="_top">Ontology Studio</a> và cần phê duyệt.' : 'Thay đổi ontology thực hiện ở tab Ontology của Knowledge Base và cần phê duyệt.') + '</p>' +
+    KD.dlg({ title: 'Ontology ' + ONT.name + ' ' + ONT.ver, size: 'lg', html: '<p class="kd-note">Ontology đã được phê duyệt ngày ' + ONT.approved + ' và chỉ đọc ở đây. Mọi entity và quan hệ của graph phải khớp ontology này. ' + 'Entity Type, Relationship Type và ràng buộc được chỉnh ở <a class="link" href="config-ontology.html" target="_top">Ontology Studio</a> và cần phê duyệt.' + '</p>' +
       '<h3 class="kd-sub">Loại entity</h3><table class="table kd-mini"><thead><tr><th>Loại</th><th>Mã</th><th>Thuộc tính (* bắt buộc)</th></tr></thead><tbody>' +
       Object.keys(ONT.types).map(function (k) { var t = T(k); return '<tr><td><i class="kd-sw" style="background:' + t.color + '"></i>' + esc(t.label) + '</td><td class="mono">' + k + '</td><td>' + t.props.map(function (p) { return esc(p.l) + (p.req ? '*' : ''); }).join(', ') + '</td></tr>'; }).join('') + '</tbody></table>' +
       '<h3 class="kd-sub">Loại quan hệ</h3><table class="table kd-mini"><thead><tr><th>Quan hệ</th><th>Mã</th><th>Nguồn → Đích</th><th>Thuộc tính</th></tr></thead><tbody>' +
       Object.keys(ONT.rels).map(function (k) { var r = REL(k); return '<tr><td>' + esc(r.label) + '</td><td class="mono">' + k + '</td><td>' + r.from.map(function (x) { return T(x).label; }).join(' / ') + ' → ' + r.to.map(function (x) { return T(x).label; }).join(' / ') + '</td><td>' + (r.props.map(function (p) { return esc(p.l) + (p.req ? '*' : ''); }).join(', ') || '—') + '</td></tr>'; }).join('') + '</tbody></table>' });
   }
 
-  KD.graph = { render: render, save: save };
+  function select(id) {
+    if (!node(S.GW, id) && !edge(S.GW, id)) return;
+    SEL = { k: id[0] === 'n' ? 'n' : 'e', id: id }; EDIT = false; ETYPE = null;
+    draw(); inspector(); entities(); tableView(); if (SEL.k === 'n') center(id);
+  }
+  var PRESEL = new URLSearchParams(location.search).get('sel');
+  KD.graph = { render: render, save: save, select: select };
+  KD.graphDiff = diffGraph; KD.graphSummary = summary; KD.graphValidate = validate; KD.graphReview = reviewTable;
+  KD.graphLabel = function (G, x, comp) { return label(G, x, comp); };
   KD.pane('graph', render);
   window.addEventListener('resize', function () { if (S.tab === 'graph') draw(); });
 })();

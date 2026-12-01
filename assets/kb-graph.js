@@ -1,7 +1,9 @@
 /* KB workspace › Graph (kb-graph.html?kb=<id>&embed=1): the Knowledge Graph of the whole KB as instances
    (entities + relationships between them), edited with the same graph UI as Document Detail › Knowledge Graph (kb-doc-graph.js).
    This file is the small KD core that kb-doc-graph.js needs, at KB level: the KB's ontology preset (read-only, ECP_KB.ontologyOf),
-   its graph (published / saved draft / working copy) and the evidence = source documents of the KB.
+   its published graph (read-only here: instances are added / edited / removed in Document Detail › Knowledge Graph and go live with
+   that document's Publish Version) and the evidence = source documents of the KB, filtered by the user's access (ACCESS).
+   Backend: the KB graph = union of the published contributions of each document; access is checked per document.
    Mock: the graph of a KB is a fixture below; publish / draft are kept in this browser (localStorage ecp-kb-graph-<kb>). */
 (function () {
   var P = window.ECP_KB, D0 = window.KD_DATA;
@@ -63,13 +65,15 @@
   /* ---------- the KB's instance graph (fixture); ev = ids of the KB's source documents ---------- */
   var DOCS = { d1: 'Quy định cấp tín dụng đối với KHDN', d2: 'Hướng dẫn thẩm định hồ sơ vay vốn lưu động', d3: 'Quy trình phê duyệt tín dụng cấp Hội đồng', d4: 'Đào tạo: Sản phẩm tín dụng SME 2024',
     d5: 'Biên bản họp HĐTD 09/2024 (scan)', d6: 'Mẫu tờ trình đề xuất hạn mức', d7: 'Thông tư 39/2016/TT-NHNN', d8: 'Phụ lục 02: DN mới thành lập' };
+  /* documents the signed-in user may NOT open (mock): their contribution is counted but not listed */
+  var ACCESS = { d5: false };
   var CH = { 'CH-001': 'd1', 'CH-003': 'd1', 'CH-004': 'd1', 'CH-005': 'd1', 'CH-006': 'd4', 'CH-008': 'd7' };
   function N(id, type, name, props, ev, x, y) { return { id: id, type: type, name: name, props: props, ev: ev, x: x, y: y }; }
   function E(id, type, from, to, props, ev) { return { id: id, type: type, from: from, to: to, props: props || {}, ev: ev }; }
   function fixture() {
     if (kb.created) return { nodes: [], edges: [] };
     if (pre.id === 'tin-dung-dn') {
-      var g = clone(D0.graph), ev = function (x) { x.evc = x.ev.slice(); x.ev = x.ev.map(function (c) { return CH[c] || 'd1'; }).filter(function (v, i, a) { return a.indexOf(v) === i; }); };
+      var g = clone(D0.graph), ev = function (x) { x.evc = x.ev.slice(); x.ev = x.ev.map(function (c) { return CH[c] || 'd1'; }).concat(x.also || []).filter(function (v, i, a) { return a.indexOf(v) === i; }); delete x.also; };
       g.nodes.forEach(ev); g.edges.forEach(ev);
       g.nodes.push(N('n11', 'DieuKhoan', 'Điều 5 – Hồ sơ vay vốn lưu động', { so_hieu: 'Điều 5', tieu_de: 'Hồ sơ vay vốn lưu động' }, ['d2'], 980, 220),
         N('n12', 'HoSo', 'Báo cáo tài chính 2 năm gần nhất', { loai: 'Báo cáo tài chính' }, ['d2', 'd6'], 1000, 380),
@@ -192,6 +196,16 @@
     /* evidence at KB level = the source documents; a link opens that document's own graph */
     evHtml: function (ev) {
       return ev && ev.length ? ev.map(function (d) { return '<a class="link text-sm" target="_top" href="kb-document.html?kb=' + encodeURIComponent(kb.id) + '&amp;doc=' + d + '&amp;tab=graph">' + esc(DOCS[d] || d) + '</a>'; }).join('<br>') : '<span class="muted">Thêm thủ công, chưa có tài liệu nguồn</span>';
+    },
+    /* panel of a selected instance: its source documents the user may see, each with "Xem nguồn" and "Mở tài liệu để hiệu chỉnh" */
+    srcHtml: function (x) {
+      var ev = x.ev || [], ok = ev.filter(function (d) { return ACCESS[d] !== false && DOCS[d]; }), no = ev.length - ok.length, q = encodeURIComponent(kb.id);
+      return '<h3 class="kd-sub">Tài liệu nguồn (' + ev.length + ')</h3>' + (ok.length ? '<ul class="kd-srcs">' + ok.map(function (d) {
+        return '<li><b>' + esc(DOCS[d]) + '</b><span class="muted text-xs mono">' + d.toUpperCase() + '</span><div class="kd-ck-acts"><a class="btn btn-ghost btn-sm" target="_top" href="kb-document.html?kb=' + q + '&amp;doc=' + d + '&amp;tab=chunks">Xem nguồn</a>' +
+          '<a class="btn btn-secondary btn-sm" target="_top" href="kb-document.html?kb=' + q + '&amp;doc=' + d + '&amp;tab=graph&amp;sel=' + encodeURIComponent(x.id) + '">Mở tài liệu để hiệu chỉnh</a></div></li>';
+      }).join('') + '</ul>' : '<p class="muted text-sm">Chưa có tài liệu nguồn.</p>') +
+        (no ? '<p class="muted text-sm">' + no + ' tài liệu nguồn khác bạn không có quyền xem.</p>' : '') +
+        (ok.length > 1 ? '<p class="kd-note">' + ok.length + ' tài liệu cùng xác nhận. Hiệu chỉnh ở một tài liệu chỉ đổi phần đóng góp của tài liệu đó; phần của tài liệu còn lại vẫn giữ trên KB Graph.</p>' : '');
     },
     evPick: function () {
       return kb.created ? '' : '<div class="field"><span class="field-label">Tài liệu nguồn <span class="muted">(tùy chọn)</span></span><div class="kd-evpick">' + Object.keys(DOCS).map(function (d) { return '<label class="check"><input type="checkbox" value="' + d + '"> <span class="text-sm">' + esc(DOCS[d]) + '</span></label>'; }).join('') + '</div></div>';

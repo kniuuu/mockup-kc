@@ -384,3 +384,17 @@ button.kd-vseg:hover { background: var(--surface-2); }
 .kd-mtag.kd-inh { background: var(--chip-success-bg); color: var(--chip-success-fg); }
 .kd-mtag.kd-own { background: var(--chip-warning-bg); color: var(--chip-warning-fg); }
 
+
+/* ---------- Graph in the document draft: publish checks, lost parts, evidence, KB sources ---------- */
+.kd-checks { list-style: none; margin: 0 0 var(--sp-3); padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.kd-checks > li { display: flex; gap: var(--sp-2); align-items: flex-start; }
+.kd-checks > li.is-ok .kd-jp-ico { color: var(--chip-success-fg); }
+.kd-checks > li.is-err .kd-jp-ico, .kd-checks > li.is-err b { color: var(--chip-error-fg); }
+.kd-checks ul { margin: var(--sp-1) 0 0; padding-left: var(--sp-4); font-size: var(--fs-sm); }
+.kd-lost { margin: var(--sp-1) 0 var(--sp-2); padding-left: var(--sp-5); }
+.kd-evlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.kd-srcs { list-style: none; margin: 0 0 var(--sp-2); padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.kd-srcs > li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-2); padding: var(--sp-2); border: 1px solid var(--border); border-radius: var(--r-md); }
+.kd-srcs .kd-ck-acts { flex-basis: 100%; margin: 0; }
+.kd-gdiff td { vertical-align: top; }
+.kd-pre { white-space: pre-line; }

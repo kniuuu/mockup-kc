@@ -150,6 +150,8 @@
 .ecpg-chip { display: inline-block; font-size: var(--fs-xs); font-weight: 600; border-radius: 999px; padding: 2px 8px; color: var(--ecpg-caption); }
 .ecpg-chip.rel { border-radius: 4px; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); text-transform: uppercase; }
 .ecpg-ins-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+.ecpg-ins-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.ecpg-ins-ro { flex-basis: 100%; }
 .ecpg-ins-id { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--muted); }
 .ecpg-kv dd { min-width: 0; overflow-wrap: anywhere; }
 /* selected-properties running log (KG append path): entries stack flat, separated by a hairline — no card, consistent with the flat chat */

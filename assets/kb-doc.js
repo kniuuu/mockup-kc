@@ -3,8 +3,10 @@
    Tab modules (kb-doc-preview.js, kb-doc-chunks.js, kb-doc-graph.js, kb-doc-meta.js, kb-doc-history.js) register with KD.pane(name, render).
    Version model, the same for every component:
      P = published (what search / ask use), D = saved draft, W = working copy (unsaved edits in the open tab).
-   Parsed blocks, chunks and metadata share ONE document draft → Publish creates vX.Y+1.
-   The graph has its own draft → Publish Graph Version creates gN+1, linked to the document version it is based on.
+   Parsed blocks, chunks, metadata AND the Knowledge Graph share ONE document draft → Publish Version creates vX.Y+1 and,
+   when the graph changed, gN+1 with it (no separate graph publish). Graph layers: GP published, GD in the saved draft, GW working copy.
+   While a draft exists, search, KB Graph and Explore keep using the published version.
+   Restore (History): an old version is copied into the draft (whole version, or only its Graph) and takes effect on Publish Version.
    Publishing only queues the downstream jobs the change needs (planJobs). History records are append-only. */
 (function () {
   var DATA = window.KD_DATA, ME = DATA.me;
@@ -101,6 +103,11 @@
   });
   /* the oldest version = the parser's own output; "đã chỉnh sửa" is measured against it */
   S.rawVer = DATA.docVersions[DATA.docVersions.length - 1].v;
+  /* graph of each published graph version (mock: g4 / g3 rebuilt from g5 by undoing the logged changes; backend keeps real snapshots) */
+  S.gsnap = { g5: clone(DATA.graph) };
+  S.gsnap.g4 = clone(DATA.graph); S.gsnap.g4.nodes.forEach(function (n) { if (n.id === 'n8') n.props.nguong = '25%'; }); S.gsnap.g4.edges.forEach(function (e) { if (e.id === 'e7') e.props.nguong = '25%'; });
+  S.gsnap.g3 = clone(S.gsnap.g4); S.gsnap.g3.nodes = S.gsnap.g3.nodes.filter(function (n) { return n.id !== 'n9'; }); S.gsnap.g3.edges = S.gsnap.g3.edges.filter(function (e) { return e.id !== 'e8'; });
+  S.restore = null;   /* { scope: 'graph' | 'doc', doc: 'v2.2', graph: 'g4' } while the draft holds a restored version */
   S.raw = S.snap[S.rawVer];
   var TABS = [['preview', 'Preview'], ['chunks', 'Chunks'], ['graph', 'Knowledge Graph'], ['metadata', 'Metadata'], ['history', 'History']];
   var COMP = { preview: 'blocks', chunks: 'chunks', metadata: 'meta' };
@@ -108,7 +115,10 @@
   function nextVer(v, p) { var m = /^v(\d+)\.(\d+)$/.exec(v); return p === 'g' ? 'g' + (+v.slice(1) + 1) : 'v' + m[1] + '.' + (+m[2] + 1); }
   function unsaved(comp) { return comp === 'graph' ? !same(S.GW, S.GD) : !same(S.W[comp], S.D[comp]); }
   function anyUnsavedDoc() { return ['blocks', 'chunks', 'meta'].some(unsaved); }
-  function hasDocDraft() { return !same(S.D, S.P); }
+  function hasDocDraft() { return !same(S.D, S.P) || hasGraphDraft(); }
+  function anyUnsaved() { return anyUnsavedDoc() || unsaved('graph'); }
+  /* graph changes of the draft: saved (GD) or including unsaved edits (GW) */
+  function graphDiff(withUnsaved) { return KD.graphDiff ? KD.graphDiff(S.GP, withUnsaved && unsaved('graph') ? S.GW : S.GD) : []; }
   function hasGraphDraft() { return !same(S.GD, S.GP); }
 
   /* ---------- diffs ---------- */
@@ -213,7 +223,8 @@
 
   /* ---------- downstream jobs ---------- */
   /* Only what the change needs: parse never re-runs (the original file is unchanged). */
-  function planJobs(A, B) {
+  function planJobs(A, B, G) {
+    var gd = G && KD.graphDiff ? KD.graphDiff(S.GP, G) : [];
     var blocksCh = diffBlocks(A, B), dc = diffChunks(A, B), pend = affected(B), metaCh = diffMeta(A, B);
     var embed = dc.upd.concat(dc.cre).concat(pend.map(function (c) { return c.id; })).filter(function (v, i, a) { return a.indexOf(v) === i; });
     var idxMeta = metaCh.filter(function (k) { var f = fieldDef(k); return k.indexOf('custom.') === 0 || (f && f.idx); });
@@ -228,7 +239,8 @@
     else skip.push({ n: 'Re-indexing', why: 'chỉ đổi trường không được index' });
     if (ents.length) jobs.push({ k: 'kg', n: 'KG enrichment', d: ents.length + ' entity có evidence ở chunk đổi: ' + ents.map(function (n) { return n.name; }).join(', '), ents: ents.map(function (n) { return n.id; }) });
     else skip.push({ n: 'KG enrichment', why: 'không entity nào lấy evidence từ phần đổi' });
-    return { jobs: jobs, skip: skip, blocks: blocksCh, chunks: dc, pend: pend, meta: metaCh };
+    if (gd.length) jobs.push({ k: 'gindex', n: 'Cập nhật Graph index', d: gd.length + ' entity / quan hệ đổi trong Knowledge Graph' }, { k: 'gsync', n: 'Cập nhật KB Graph', d: 'phần tri thức tài liệu này đóng góp' });
+    return { jobs: jobs, skip: skip, blocks: blocksCh, chunks: dc, pend: pend, meta: metaCh, graph: gd };
   }
   function runJob(job) {
     S.jobs.unshift(job); S.jobOpen = false; renderJobs();
@@ -281,17 +293,28 @@
     if (!silent) toast('Đã lưu vào bản nháp ' + v + '. Phiên bản ' + S.docVer + ' đang dùng không thay đổi.');
     rerender();
   }
+  /* footer "Lưu bản nháp": the open content / metadata edits and the unsaved graph edits go into the same draft */
+  function saveAll(silent) {
+    var g = unsaved('graph'), d = anyUnsavedDoc();
+    if (d) saveDocDraft(true);
+    if (g && KD.graph) KD.graph.save(true);
+    if (!silent && (g || d)) toast('Đã lưu vào bản nháp ' + nextVer(S.docVer) + '. Phiên bản ' + S.docVer + ' · ' + S.graphVer + ' đang dùng không thay đổi.');
+  }
   function discardUnsaved(comp) { if (comp === 'graph') S.GW = clone(S.GD); else S.W[comp] = clone(S.D[comp]); rerender(); }
   function discardAllUnsaved() {
-    confirmDlg('Bỏ các thay đổi chưa lưu?', '<p>Các chỉnh sửa chưa lưu sẽ bị bỏ. Bản nháp đã lưu (nếu có) giữ nguyên.</p>', 'Bỏ thay đổi', function () {
-      ['blocks', 'chunks', 'meta'].forEach(function (c) { S.W[c] = clone(S.D[c]); }); rerender(); toast('Đã bỏ các thay đổi chưa lưu.');
+    confirmDlg('Bỏ các thay đổi chưa lưu?', '<p>Các chỉnh sửa chưa lưu (nội dung, metadata và Knowledge Graph) sẽ bị bỏ. Bản nháp đã lưu (nếu có) giữ nguyên.</p>', 'Bỏ thay đổi', function () {
+      ['blocks', 'chunks', 'meta'].forEach(function (c) { S.W[c] = clone(S.D[c]); }); S.GW = clone(S.GD); rerender(); toast('Đã bỏ các thay đổi chưa lưu.');
     }, true);
   }
+  /* "Hủy bản nháp" (document level) drops the whole draft: content, chunks, metadata and Graph. Tell what is lost first. */
   function discardDocDraft() {
-    var v = nextVer(S.docVer);
-    confirmDlg('Hủy bản nháp ' + v + '?', '<p>Mọi thay đổi chưa publish của nội dung parse, chunk và metadata sẽ bị bỏ, tài liệu quay về phiên bản <b>' + S.docVer + '</b>. Lịch sử các lần lưu nháp vẫn được giữ.</p>', 'Hủy bản nháp', function () {
-      rec({ comp: 'Version', act: 'Hủy nháp', field: 'Bản nháp ' + v, old: summaryText(planJobs(S.P, S.W)), nw: '', sum: 'Hủy bản nháp ' + v, ver: v + ' (nháp)', st: 'Draft' });
-      S.D = clone(S.P); S.W = clone(S.P); S.draftAt = null; rerender(); toast('Đã hủy bản nháp ' + v + '.');
+    var v = nextVer(S.docVer), pl = planJobs(S.P, anyUnsavedDoc() ? S.W : S.D, unsaved('graph') ? S.GW : S.GD);
+    var parts = summaryText(pl).split(' · ').filter(function (x) { return x !== 'Không có thay đổi'; });
+    confirmDlg('Hủy bản nháp ' + v + '?', '<p>Toàn bộ bản nháp ' + v + ' sẽ bị bỏ, tài liệu và Graph quay về <b>' + S.docVer + ' · ' + S.graphVer + '</b>. Các phần sẽ mất:</p>' +
+      '<ul class="kd-lost">' + (parts.length ? parts.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') : '<li>Không có thay đổi nội dung</li>') + (S.restore ? '<li>' + esc(restoreText()) + '</li>' : '') + '</ul>' +
+      '<p class="muted text-sm">Chỉ muốn bỏ phần Graph? Dùng "Bỏ thay đổi Graph" trong tab Knowledge Graph. Lịch sử các lần lưu nháp vẫn được giữ.</p>', 'Hủy bản nháp', function () {
+      rec({ comp: 'Version', act: 'Hủy nháp', field: 'Bản nháp ' + v, old: summaryText(pl), nw: '', sum: 'Hủy bản nháp ' + v, ver: v + ' (nháp)', st: 'Draft' });
+      S.D = clone(S.P); S.W = clone(S.P); S.GD = clone(S.GP); S.GW = clone(S.GP); S.gBase = S.graphVer; S.restore = null; S.draftAt = null; rerender(); toast('Đã hủy bản nháp ' + v + '.');
     }, true);
   }
   function summaryText(pl) {
@@ -299,10 +322,11 @@
     if (pl.blocks.length) p.push('Nội dung parse: ' + pl.blocks.length + ' khối');
     var c = pl.chunks.upd.length + pl.chunks.cre.length + pl.chunks.rem.length; if (c) p.push('Chunk: ' + c); if (pl.chunks.ord) p.push('Đổi thứ tự chunk');
     if (pl.meta.length) p.push('Metadata: ' + pl.meta.length + ' trường');
+    if (pl.graph && pl.graph.length) p.push('Knowledge Graph: ' + KD.graphSummary(pl.graph));
     return p.join(' · ') || 'Không có thay đổi';
   }
-  function reviewHtml(A, B) {
-    var pl = planJobs(A, B), h = '';
+  function reviewHtml(A, B, G) {
+    var pl = planJobs(A, B, G), h = '';
     if (pl.blocks.length) h += '<h3 class="kd-sub">Nội dung parse</h3>' + pl.blocks.map(function (id) { var a = byId(A.blocks, id), b = byId(B.blocks, id); return '<div class="kd-diff"><div class="kd-diff-h">' + esc(blockLabel(b)) + '</div><div class="kd-diff-b">' + diffHtml(blockText(a), blockText(b)) + '</div></div>'; }).join('');
     var dc = pl.chunks;
     if (dc.upd.length + dc.cre.length + dc.rem.length || dc.ord) h += '<h3 class="kd-sub">Chunks</h3>' + (dc.ord ? '<p class="kd-note">Thứ tự chunk đã thay đổi: ' + B.chunks.map(function (c) { return c.id; }).join(' → ') + '</p>' : '') +
@@ -314,26 +338,55 @@
       var c = k.indexOf('custom.') === 0, a = c ? A.meta.custom[k.slice(7)] : A.meta[k], b = c ? B.meta.custom[k.slice(7)] : B.meta[k];
       return '<tr><td>' + esc(metaLabel(k, B.meta)) + '</td><td class="muted">' + esc(a === undefined ? '—' : metaVal(a)) + '</td><td><b>' + esc(b === undefined ? '(gỡ)' : metaVal(b)) + '</b></td></tr>';
     }).join('') + '</tbody></table>';
+    if (pl.graph.length) h += '<h3 class="kd-sub">Knowledge Graph · ' + S.graphVer + ' → ' + nextVer(S.graphVer, 'g') + '</h3>' + KD.graphReview(pl.graph, G);
     if (B.meta._kbNew.length) h += '<p class="kd-note">Trường KB-wide mới sẽ được đăng ký vào Custom Metadata Schema của KB khi publish: ' + B.meta._kbNew.map(function (d) { return '<b>' + esc(d.l) + '</b>'; }).join(', ') + '.</p>';
     return { html: h || '<p class="muted">Không có thay đổi.</p>', plan: pl };
   }
   function reviewDoc() {
-    var r = reviewHtml(S.P, anyUnsavedDoc() ? S.W : S.D);
-    dlg({ title: 'Thay đổi so với ' + S.docVer + (anyUnsavedDoc() ? ' (gồm thay đổi chưa lưu)' : ''), html: r.html, size: 'lg' });
+    var u = anyUnsaved(), r = reviewHtml(S.P, anyUnsavedDoc() ? S.W : S.D, unsaved('graph') ? S.GW : S.GD), v = nextVer(S.docVer);
+    dlg({ title: 'Xem thay đổi · bản nháp ' + v + ' so với ' + S.docVer + ' · ' + S.graphVer + (u ? ' (gồm thay đổi chưa lưu)' : ''), size: 'lg',
+      html: '<p class="kd-pub-sum">' + summaryText(r.plan) + '</p>' + (S.restore ? '<p class="kd-note">' + esc(restoreText()) + '</p>' : '') + r.html +
+        '<p class="kd-note">Phiên bản <b>' + S.docVer + ' · ' + S.graphVer + '</b> vẫn được tìm kiếm, KB Graph và Explore sử dụng cho đến khi Publish ' + v + ' thành công.</p>',
+      actions: [{ l: 'Đóng' }].concat(hasDocDraft() || u ? [{ l: 'Publish ' + v, cls: 'btn-primary', fn: function () { setTimeout(publishDoc, 30); } }] : []) });
+  }
+  function restoreText() { return S.restore ? (S.restore.scope === 'graph' ? 'Khôi phục Graph từ ' : 'Khôi phục phiên bản từ ') + S.restore.doc + ' · ' + S.restore.graph : ''; }
+  /* checks before publish: permission, ontology, evidence links of the graph in the version being published.
+     Mock: permission comes from the page role; backend re-checks all three. */
+  function publishChecks() {
+    var role = document.documentElement.getAttribute('data-role') || 'owner', can = role !== 'viewer', out = [];
+    out.push({ k: 'perm', ok: can, t: can ? 'Quyền publish: bạn có quyền chỉnh sửa tài liệu này' : 'Bạn không có quyền publish tài liệu này', items: [] });
+    var gd = KD.graphDiff ? KD.graphDiff(S.GP, S.GD) : [];
+    var ont = gd.length ? KD.graphValidate(S.GD) : [];
+    out.push({ k: 'ont', ok: !ont.length, t: ont.length ? ont.length + ' lỗi theo ontology ' + DATA.ontology.name + ' ' + DATA.ontology.ver : 'Ràng buộc ontology ' + DATA.ontology.name + ' ' + DATA.ontology.ver + ': hợp lệ', items: ont.map(function (m) { return { t: m }; }) });
+    /* every added / edited instance must point at chunks that exist in the version being published */
+    var ids = S.D.chunks.map(function (c) { return c.id; }), bad = [];
+    gd.filter(function (x) { return x.act !== 'Xóa'; }).forEach(function (x) {
+      var miss = (x.x.ev || []).filter(function (c) { return ids.indexOf(c) === -1; });
+      if (miss.length) bad.push({ id: x.x.id, t: KD.graphLabel(S.GD, x.x, x.comp) + ': chunk nguồn ' + miss.join(', ') + ' không còn trong phiên bản ' + nextVer(S.docVer) + '. Chọn lại nguồn.' });
+    });
+    out.push({ k: 'ev', ok: !bad.length, t: bad.length ? bad.length + ' instance cần chọn lại nguồn' : 'Liên kết bằng chứng: mọi instance đổi đều trỏ tới chunk có trong ' + nextVer(S.docVer), items: bad });
+    return out;
   }
   function publishDoc() {
-    if (anyUnsavedDoc()) {
-      dlg({ title: 'Có thay đổi chưa lưu', html: '<p>Lưu các thay đổi đang mở vào bản nháp trước khi publish?</p>', actions: [{ l: 'Hủy', cls: 'btn-secondary' }, { l: 'Lưu nháp và tiếp tục', cls: 'btn-primary', fn: function () { saveDocDraft(true); setTimeout(publishDoc, 50); } }] });
+    if (anyUnsaved()) {
+      dlg({ title: 'Có thay đổi chưa lưu', html: '<p>Lưu các thay đổi đang mở (' + [anyUnsavedDoc() ? 'nội dung / metadata' : '', unsaved('graph') ? 'Knowledge Graph' : ''].filter(Boolean).join(', ') + ') vào bản nháp trước khi publish?</p>', actions: [{ l: 'Hủy', cls: 'btn-secondary' }, { l: 'Lưu nháp và tiếp tục', cls: 'btn-primary', fn: function () { saveAll(true); setTimeout(publishDoc, 50); } }] });
       return;
     }
     if (!hasDocDraft()) { toast('Chưa có bản nháp để publish.'); return; }
-    var v = nextVer(S.docVer), r = reviewHtml(S.P, S.D), pl = r.plan;
+    var v = nextVer(S.docVer), r = reviewHtml(S.P, S.D, S.GD), pl = r.plan, checks = publishChecks(), blocked = checks.some(function (c) { return !c.ok; });
+    var checksHtml = '<h3 class="kd-sub">Kiểm tra trước khi publish</h3><ul class="kd-checks">' + checks.map(function (c) {
+      return '<li class="' + (c.ok ? 'is-ok' : 'is-err') + '"><span class="kd-jp-ico">' + (c.ok ? '✓' : '✕') + '</span><span><b>' + esc(c.t) + '</b>' + (c.items.length ? '<ul>' + c.items.map(function (it) { return '<li>' + esc(it.t) + (it.id ? ' <button type="button" class="kd-linkbtn" data-fix="' + it.id + '">Chọn lại nguồn</button>' : '') + '</li>'; }).join('') + '</ul>' : '') + '</span></li>';
+    }).join('') + '</ul>' + (blocked ? '<p class="kd-note is-warn">Chưa publish được. Bản nháp ' + v + ' được giữ nguyên, sửa các mục trên rồi publish lại.</p>' : '');
     var jobsHtml = '<h3 class="kd-sub">Hệ thống sẽ xử lý sau khi publish</h3><ul class="kd-jobplan">' +
       pl.jobs.map(function (j) { return '<li class="on"><span class="kd-jp-ico">✓</span><b>' + j.n + '</b><span class="muted"> · ' + esc(j.d) + '</span></li>'; }).join('') +
       pl.skip.map(function (j) { return '<li class="off"><span class="kd-jp-ico">–</span>' + j.n + '<span class="muted"> · không chạy: ' + j.why + '</span></li>'; }).join('') + '</ul>' +
       (pl.jobs.length ? '<p class="kd-note">Hệ thống tạo Processing Job cho các bước được đánh dấu. Phiên bản ' + S.docVer + ' vẫn phục vụ tìm kiếm cho đến khi job hoàn tất.</p>' : '<p class="kd-note">Thay đổi không ảnh hưởng dữ liệu đã embedding, không tạo Processing Job.</p>');
-    dlg({ title: 'Publish phiên bản ' + v + '?', size: 'lg', html: '<p class="kd-pub-sum">' + summaryText(pl) + '</p>' + jobsHtml + '<details class="kd-details"><summary>Xem chi tiết thay đổi</summary>' + r.html + '</details>',
-      actions: [{ l: 'Hủy', cls: 'btn-secondary' }, { l: 'Publish ' + v, cls: 'btn-primary', fn: function () { doPublish(v, pl); } }] });
+    var gv = pl.graph.length ? nextVer(S.graphVer, 'g') : S.graphVer;
+    dlg({ title: 'Publish phiên bản ' + v + (pl.graph.length ? ' · Graph ' + gv : '') + '?', size: 'lg', html: '<p class="kd-pub-sum">' + summaryText(pl) + '</p>' + (S.restore ? '<p class="kd-note">' + esc(restoreText()) + '</p>' : '') + checksHtml + jobsHtml +
+        '<p class="kd-note">Sau khi publish, tài liệu ' + v + ' và Graph ' + gv + ' cùng có hiệu lực' + (pl.graph.length ? '; KB Graph cập nhật phần tri thức tài liệu này đóng góp' : '') + '.</p>' +
+        '<details class="kd-details"><summary>Xem chi tiết thay đổi</summary>' + r.html + '</details>',
+      mount: function (d) { d.addEventListener('click', function (e) { var b = e.target.closest('[data-fix]'); if (b) { d.close(); go('graph', function () { KD.graph.select(b.getAttribute('data-fix')); }); } }); },
+      actions: [{ l: 'Hủy', cls: 'btn-secondary' }].concat(blocked ? [] : [{ l: 'Publish ' + v, cls: 'btn-primary', fn: function () { doPublish(v, pl); } }]) });
   }
   function doPublish(v, pl) {
     var prev = S.docVer;
@@ -344,26 +397,35 @@
     S.docVer = v; S.updated = nowIso(); S.updatedBy = ME; S.draftAt = null;
     S.snap[v] = clone(S.P.blocks);
     var comps = []; if (pl.blocks.length) comps.push('Parsed Content'); if (pl.chunks.upd.length + pl.chunks.cre.length + pl.chunks.rem.length || pl.chunks.ord) comps.push('Chunk'); if (pl.meta.length) comps.push('Metadata');
-    S.docVersions.unshift({ v: v, note: summaryText(pl), at: S.updated, by: ME, comps: comps, jobs: pl.jobs.map(function (j) { return j.n + (j.d ? ' (' + j.d.split(':')[0] + ')' : ''); }), graph: S.graphVer });
-    rec({ comp: 'Version', act: 'Publish', field: 'Phiên bản tài liệu', old: prev, nw: v, sum: 'Publish ' + v + ': ' + (comps.join(', ') || 'metadata'), ver: v, st: 'Published' });
+    var pg = S.graphVer, rs = restoreText();
+    if (pl.graph.length) {   /* the graph of the draft goes live with the document version */
+      var gv = nextVer(S.graphVer, 'g'), keepW = unsaved('graph');
+      S.GP = clone(S.GD); if (!keepW) S.GW = clone(S.GD);
+      S.gsnap[gv] = clone(S.GD);
+      S.graphVersions.unshift({ v: gv, docV: v, at: S.updated, by: ME, note: rs || 'Sửa tay: ' + KD.graphSummary(pl.graph), changes: pl.graph.length });
+      S.graphVer = gv; S.gBase = gv; comps.push('Knowledge Graph');
+    }
+    S.docVersions.unshift({ v: v, note: (rs ? rs + ' · ' : '') + summaryText(pl), at: S.updated, by: ME, comps: comps, jobs: pl.jobs.map(function (j) { return j.n + (j.d ? ' (' + j.d.split(':')[0] + ')' : ''); }), graph: S.graphVer, restore: S.restore });
+    rec({ comp: 'Version', act: S.restore ? 'Publish · khôi phục' : 'Publish', field: 'Phiên bản tài liệu' + (pl.graph.length ? ' và Graph' : ''), old: prev + ' · ' + pg, nw: v + ' · ' + S.graphVer, sum: 'Publish ' + v + ' · ' + S.graphVer + ': ' + (rs ? rs + ' · ' : '') + (comps.join(', ') || 'metadata'), ver: v, st: 'Published', graph: pl.graph.length > 0 });
+    S.restore = null;
     if (pl.jobs.length) {
       var job = { id: 'JOB-' + (S.jid++), target: 'doc', ver: v, st: 'queued', start: nowIso(), steps: pl.jobs.map(function (j) { return { k: j.k, n: j.n, d: j.d, ents: j.ents, ids: j.ids || [], st: 'queued' }; }) };
       rec({ by: 'Hệ thống', comp: 'Version', act: 'Tạo job', field: job.id, old: '', nw: job.steps.map(function (s) { return s.n; }).join(', '), sum: 'Tạo Processing Job ' + job.id + ' cho ' + v, ver: v, st: 'Published' });
       runJob(job);
-      toast('Đã publish ' + v + '. Đang xử lý ' + job.steps.length + ' bước.');
+      toast('Đã publish ' + v + (pl.graph.length ? ' · Graph ' + S.graphVer : '') + '. Đang xử lý ' + job.steps.length + ' bước.');
     } else toast('Đã publish ' + v + '. Không cần Processing Job.');
     rerender();
   }
 
   /* ---------- header, tabs, footer, job tracker ---------- */
   function renderHeader() {
-    var m = S.P.meta, dv = nextVer(S.docVer), draft = hasDocDraft(), uns = anyUnsavedDoc();
+    var m = S.P.meta, dv = nextVer(S.docVer), draft = hasDocDraft(), uns = anyUnsaved();
     $('[data-kd-name]').textContent = m.name;
     $('[data-kd-crumb]').textContent = m.name; document.title = m.name + ' · MSB Context Platform';
     var st = $('[data-kd-status]'); st.textContent = m.docStatus; st.className = 'chip ' + (m.docStatus === 'Có hiệu lực' ? 'chip-success' : 'chip-neutral');
     $('[data-kd-meta]').innerHTML = '<span class="mono">' + DATA.doc.id + '</span><span>Nguồn: ' + esc(DATA.doc.source) + '</span><span>Cập nhật ' + fmtDT(S.updated) + ' bởi ' + esc(S.updatedBy) + '</span>';
     $('[data-kd-ver]').innerHTML =
-      '<button type="button" class="kd-vseg is-pub" data-kd-versions title="Phiên bản đang được tìm kiếm và trợ lý sử dụng (Graph ' + S.graphVer + '). Bấm để xem lịch sử."><span class="kd-vdot"></span><b>' + S.docVer + '</b><span>Đang dùng</span></button>' +
+      '<button type="button" class="kd-vseg is-pub" data-kd-versions title="Phiên bản đang được tìm kiếm, trợ lý, KB Graph và Explore sử dụng (Graph ' + S.graphVer + '). Bấm để xem lịch sử."><span class="kd-vdot"></span><b>' + S.docVer + '</b><span>Đang dùng' + (draft ? ' · Có bản nháp' : '') + '</span></button>' +
       (draft || uns
         ? '<span class="kd-varr" aria-hidden="true">→</span><span class="kd-vseg is-draft" title="' + (draft && S.draftAt ? 'Lưu lúc ' + fmtDT(S.draftAt) + ' bởi ' + esc(S.draftBy) : 'Chưa lưu vào bản nháp') + '. Chưa ảnh hưởng tìm kiếm."><span class="kd-vdot"></span><b>' + dv + '</b><span>' + (draft ? 'Bản nháp' : 'Chưa lưu') + '</span></span>'
         : '<span class="kd-vseg is-none">Không có bản nháp</span>');
@@ -381,7 +443,7 @@
     }).join('');
   }
   function renderFooter() {
-    var bar = $('[data-kd-pubbar]'), draft = hasDocDraft(), uns = anyUnsavedDoc(), v = nextVer(S.docVer), on = draft || uns;
+    var bar = $('[data-kd-pubbar]'), draft = hasDocDraft(), uns = anyUnsaved(), v = nextVer(S.docVer), on = draft || uns;
     bar.classList.toggle('is-on', on);
     bar.innerHTML = '<div class="kd-pb-txt">' + (on
         ? '<span class="kd-dot"></span><b>Bản nháp ' + v + '</b><span class="muted"> · ' + (draft && S.draftAt ? 'Cập nhật lúc ' + fmtDT(S.draftAt) + ' bởi ' + esc(S.draftBy) : 'Chưa lưu vào bản nháp') + '</span>' + (uns && draft ? '<span class="kd-uns"> · Có thay đổi chưa lưu</span>' : '')
@@ -392,7 +454,7 @@
       '<button class="btn btn-primary btn-sm" type="button" data-pb-publish' + (on ? '' : ' disabled') + '>Publish ' + (on ? v : 'Version') + '</button>';
     var b;
     if ((b = bar.querySelector('[data-pb-undo]'))) b.addEventListener('click', discardAllUnsaved);
-    if ((b = bar.querySelector('[data-pb-save]'))) b.addEventListener('click', function () { saveDocDraft(); });
+    if ((b = bar.querySelector('[data-pb-save]'))) b.addEventListener('click', function () { saveAll(); });
     bar.querySelector('[data-pb-review]').addEventListener('click', reviewDoc);
     bar.querySelector('[data-pb-discard]').addEventListener('click', discardDocDraft);
     bar.querySelector('[data-pb-publish]').addEventListener('click', publishDoc);
@@ -466,7 +528,7 @@
     blockText: blockText, srcOf: srcOf, tokens: tokens, byId: byId, byId2: byId2, secOf: secOf, hl: hl, diffHtml: diffHtml, renderBlockInner: renderBlockInner, structured: structured,
     diffBlocks: diffBlocks, diffChunks: diffChunks, diffMeta: diffMeta, fieldDef: fieldDef, customDef: customDef, metaLabel: metaLabel, metaVal: metaVal, blockLabel: blockLabel,
     affected: affected, rechunk: rechunk, rec: rec, dlg: dlg, confirmDlg: confirmDlg, planJobs: planJobs, runJob: runJob, summaryText: summaryText, reviewDoc: reviewDoc, reviewHtml: reviewHtml,
-    saveDocDraft: saveDocDraft, discardUnsaved: discardUnsaved, publishDoc: publishDoc, unsaved: unsaved, anyUnsavedDoc: anyUnsavedDoc, hasDocDraft: hasDocDraft, hasGraphDraft: hasGraphDraft,
+    saveDocDraft: saveDocDraft, saveAll: saveAll, restoreText: restoreText, graphDiffDraft: graphDiff, anyUnsaved: anyUnsaved, discardUnsaved: discardUnsaved, publishDoc: publishDoc, unsaved: unsaved, anyUnsavedDoc: anyUnsavedDoc, hasDocDraft: hasDocDraft, hasGraphDraft: hasGraphDraft,
     rerender: rerender, refreshChrome: refreshChrome, renderTabs: renderTabs, renderHeader: renderHeader, renderFooter: renderFooter, snapDialog: snapDialog, go: go,
     pane: function (name, render) { PANES[name] = render; },
     graph: null
@@ -494,9 +556,20 @@
       if (k === 'copy') toast('Đã sao chép liên kết tài liệu.');
       if (k === 'full') confirmDlg('Xử lý lại toàn bộ tài liệu?', '<p>Chạy lại toàn bộ pipeline: parse, chunk, embedding, index và dựng lại graph. Các manual override và chỉnh sửa nội dung parse sẽ bị thay bằng kết quả parse mới.</p><p class="kd-note is-warn">Thao tác này thay toàn bộ dữ liệu đã embedding. Chỉ dùng khi bản gốc thay đổi; sửa nội dung thông thường nên publish phiên bản để hệ thống chỉ chạy bước cần thiết.</p>', 'Xử lý lại toàn bộ', function () { toast('Đã tạo job xử lý lại toàn bộ (mô phỏng).'); }, true);
     });
-    window.addEventListener('beforeunload', function (e) { if (anyUnsavedDoc() || unsaved('graph')) { e.preventDefault(); e.returnValue = ''; } });
+    window.addEventListener('beforeunload', function (e) { if (anyUnsaved()) { e.preventDefault(); e.returnValue = ''; } });
     window.addEventListener('resize', placeFooter);
     if (window.ResizeObserver) new ResizeObserver(placeFooter).observe($('#main'));
     rerender();
+    if (/^graph-/.test(qs.get('mock') || '')) setTimeout(function () { mockState(qs.get('mock')); }, 700);
   });
+  /* review states (mock only): ?mock=graph-edit | graph-review | graph-restore
+     edit = one instance edited, not saved yet; review = a draft with only a Graph change, "Xem thay đổi" open;
+     restore = that draft, History filtered on Graph, v2.2 selected and "Khôi phục Graph vào bản nháp" open */
+  function mockState(m) {
+    function edit() { var n = byId(S.GW.nodes, 'n8'); n.props.nguong = '18%'; }
+    if (m === 'graph-edit') { if (S.tab !== 'graph') return; edit(); rerender(); KD.graph.select('n8'); return; }
+    edit(); KD.graph.save(true);
+    if (m === 'graph-review') return reviewDoc();
+    if (m === 'graph-restore') go('history', function () { KD.histGraph(); var li = $('[data-hv="v2.2"]'); if (li) li.click(); KD.restoreDlg('v2.2', 'graph'); });
+  }
 })();

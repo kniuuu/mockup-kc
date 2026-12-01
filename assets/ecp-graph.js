@@ -582,12 +582,23 @@
       if (s.kind === 'node') {
         var n = s.data;
         return '<p class="ecpg-ins-msg">' + esc(T('kg.inspectMsg', 'Đã mở thông tin node {type}: {name}', { type: lblName(n.labels[0]), name: n.caption })) + '</p>' +
-          '<div class="ecpg-ins-head"><b>' + esc(n.caption) + '</b>' + n.labels.map(chip).join('') + '<span class="ecpg-ins-id">&lt;id&gt; ' + esc(n.id) + '</span></div>' + kv(n.props);
+          '<div class="ecpg-ins-head"><b>' + esc(n.caption) + '</b>' + n.labels.map(chip).join('') + '<span class="ecpg-ins-id">&lt;id&gt; ' + esc(n.id) + '</span></div>' + kv(n.props) + srcActs(n.props);
       }
       var r = s.data;
       return '<p class="ecpg-ins-msg">' + esc(T('kg.inspectMsgRel', 'Đã mở thông tin relationship {type}', { type: r.type })) + '</p>' +
         '<div class="ecpg-ins-head"><span class="ecpg-chip rel">' + esc(r.type) + '</span><span class="ecpg-ins-id">&lt;id&gt; ' + esc(r.id) + '</span></div>' +
-        '<dl class="kv ecpg-kv"><dt>' + T('kg.fromTo', 'Từ → Đến') + '</dt><dd>' + esc(r.source.caption) + ' → ' + esc(r.target.caption) + '</dd></dl>' + kv(r.props);
+        '<dl class="kv ecpg-kv"><dt>' + T('kg.fromTo', 'Từ → Đến') + '</dt><dd>' + esc(r.source.caption) + ' → ' + esc(r.target.caption) + '</dd></dl>' + kv(r.props) + srcActs(r.props);
+    }
+    /* Explore is view-only: trace to the source passage (only when the user may see that document) and to the type definition.
+       Mock: every evidence opens the sample document's chunks; BC-ALCO stands for a document the user has no access to.
+       Backend: resolve evidence → document + chunk and check the user's document permission. */
+    function srcActs(p) {
+      var e = p && p.evidence, deny = e && /BC-ALCO/.test(e);
+      return '<div class="ecpg-ins-acts">' +
+        (e ? (deny ? '<span class="muted text-sm">Nguồn ' + esc(e) + ': bạn không có quyền xem tài liệu này.</span>'
+          : '<a class="btn btn-sm btn-secondary" href="kb-document.html?kb=credit-corp&amp;doc=d1&amp;tab=chunks">Mở đoạn nguồn · ' + esc(e) + '</a>') : '') +
+        '<a class="btn btn-sm btn-ghost" href="config-ontology.html">Xem định nghĩa type</a>' +
+        '<span class="muted text-xs ecpg-ins-ro">Chỉ xem. Hiệu chỉnh ở tab Knowledge Graph của tài liệu nguồn.</span></div>';
     }
     // KG append path: accumulate each new selection as an entry in a scrollable role="log" inside inspTarget (the .prop-card),
     // so previous entries remain, newest is visible and announced. Consecutive clicks on the SAME element do not duplicate.

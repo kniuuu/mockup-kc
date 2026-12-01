@@ -68,7 +68,9 @@ window.KD_DATA = (function () {
     }
   };
 
-  /* Knowledge Graph g5 (generated from document v2.3). ev = evidence chunks. */
+  /* Knowledge Graph g5 (generated from document v2.3). ev = evidence chunks; also = other documents of the KB that confirm the
+     same instance (their contribution stays on the KB Graph when this document removes its own). */
+  var docNames = { d3: 'Quy trình phê duyệt tín dụng cấp Hội đồng', d5: 'Biên bản họp HĐTD 09/2024 (scan)' };
   var graph = {
     nodes: [
       { id: 'n1', type: 'VanBan', name: 'QĐ cấp tín dụng KHDN', props: { so_hieu: '2210/2026/QĐ-TGĐ', hieu_luc: '01/07/2026' }, ev: ['CH-001', 'CH-008'], x: 420, y: 70 },
@@ -77,7 +79,7 @@ window.KD_DATA = (function () {
       { id: 'n4', type: 'PhanKhuc', name: 'SME', props: { ma: 'SME', doanh_thu: 'Dưới 200 tỷ đồng' }, ev: ['CH-003', 'CH-006'], x: 80, y: 330 },
       { id: 'n5', type: 'PhanKhuc', name: 'Doanh nghiệp lớn', props: { ma: 'DNL', doanh_thu: 'Trên 200 tỷ đồng' }, ev: ['CH-006'], x: 130, y: 440 },
       { id: 'n6', type: 'ChiTieu', name: 'Vốn tự có', props: { nguong: '15%', don_vi: '% vốn tự có' }, ev: ['CH-003'], x: 290, y: 430 },
-      { id: 'n7', type: 'CapPheDuyet', name: 'Hội đồng tín dụng', props: { cap: 'Hội sở / Vùng' }, ev: ['CH-003', 'CH-006'], x: 430, y: 360 },
+      { id: 'n7', type: 'CapPheDuyet', name: 'Hội đồng tín dụng', props: { cap: 'Hội sở / Vùng' }, ev: ['CH-003', 'CH-006'], also: ['d3'], x: 430, y: 360 },
       { id: 'n8', type: 'ChiTieu', name: 'Biến động doanh thu', props: { nguong: '20%', don_vi: '% so với kỳ trước' }, ev: ['CH-005'], x: 640, y: 400 },
       { id: 'n9', type: 'HoSo', name: 'Hồ sơ chứng minh doanh thu', props: { loai: 'Báo cáo tài chính' }, ev: ['CH-005'], x: 790, y: 310 },
       { id: 'n10', type: 'VanBan', name: 'QĐ 1520/2024/QĐ-TGĐ', props: { so_hieu: '1520/2024/QĐ-TGĐ' }, ev: ['CH-008'], x: 760, y: 90 }
@@ -88,7 +90,7 @@ window.KD_DATA = (function () {
       { id: 'e3', type: 'AP_DUNG_CHO', from: 'n2', to: 'n4', props: {}, ev: ['CH-003'] },
       { id: 'e4', type: 'AP_DUNG_CHO', from: 'n2', to: 'n5', props: {}, ev: ['CH-006'] },
       { id: 'e5', type: 'GIOI_HAN_BOI', from: 'n2', to: 'n6', props: { nguong: '15%' }, ev: ['CH-003'] },
-      { id: 'e6', type: 'PHE_DUYET_BOI', from: 'n2', to: 'n7', props: { dieu_kien: 'Khoản vượt ngưỡng' }, ev: ['CH-003'] },
+      { id: 'e6', type: 'PHE_DUYET_BOI', from: 'n2', to: 'n7', props: { dieu_kien: 'Khoản vượt ngưỡng' }, ev: ['CH-003'], also: ['d3'] },
       { id: 'e7', type: 'DUA_TREN', from: 'n3', to: 'n8', props: { nguong: '20%' }, ev: ['CH-005'] },
       { id: 'e8', type: 'CAN_CO', from: 'n3', to: 'n9', props: {}, ev: ['CH-005'] },
       { id: 'e9', type: 'THAY_THE', from: 'n1', to: 'n10', props: {}, ev: ['CH-008'] }
@@ -180,6 +182,6 @@ window.KD_DATA = (function () {
     { id: 'H-1003', at: '2026-08-02T14:05:00', by: 'Trần Hải', comp: 'Version', act: 'Publish', field: 'Phiên bản tài liệu', old: 'v2.0', nw: 'v2.1', sum: 'Tải bản gốc mới, chạy toàn bộ pipeline', ver: 'v2.1', st: 'Published' }
   ];
 
-  return { doc: doc, blocks: blocks, chunks: chunks, ontology: ontology, graph: graph, metaGroups: metaGroups, meta: meta,
+  return { doc: doc, docNames: docNames, blocks: blocks, chunks: chunks, ontology: ontology, graph: graph, metaGroups: metaGroups, meta: meta,
     kbSchema: kbSchema, docVersions: docVersions, graphVersions: graphVersions, history: history, me: 'Nguyễn Lan' };
 })();
