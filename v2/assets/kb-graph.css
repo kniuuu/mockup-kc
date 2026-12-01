@@ -1,0 +1,7 @@
+/* kb-graph.html: the KB instance graph inside the KB workspace › Ontology frame */
+.kbg-body { margin: 0; background: var(--bg); }
+.kbg-main { padding: 0; }
+/* the graph and the entity list fill the frame: version bar + panels + version history */
+.kbg-body { --kd-pane-h: max(460px, calc(100vh - 150px)); }
+.kbg-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-1); padding: var(--sp-6); text-align: center; pointer-events: none; }
+.kbg-empty[hidden] { display: none; }
