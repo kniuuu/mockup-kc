@@ -85,7 +85,7 @@
   /* ---------- metadata rows ---------- */
   var SUGGEST = null;
   function suggestions() { if (!SUGGEST) SUGGEST = TAXO.values().map(function (v) { return v.name; }).filter(function (v, i, a) { return a.indexOf(v) === i; }); return SUGGEST; }
-  /* KB metadata keys come from Metadata Management (ECP_META, scope KB or both, active); the value input follows the key's type.
+  /* KB metadata keys come from Metadata Management (ECP_META, active fields); the value input follows the key's type.
      A key the KB already has but that is no longer offered (Ngừng dùng) stays selectable for this KB. */
   function valueInput(label, v, i) {
     var f = window.ECP_META.byLabel(label), a = ' id="kf-mv' + i + '" class="input input-sm" data-mv';

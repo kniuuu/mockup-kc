@@ -41,8 +41,6 @@
 .mm-grid .mm-wide { grid-column: 1 / -1; }
 .mm-grid [hidden] { display: none; }
 .mm-dlg input[readonly] { background: var(--surface-2); cursor: default; }
-.mm-radios { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); }
-.mm-radios .check { font-weight: 400; display: inline-flex; align-items: center; gap: var(--sp-2); margin: 0; }
 .mm-optbox { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2); border: 1px solid var(--border); border-radius: var(--r-control); }
 .mm-optchips { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
 .mm-optadd { display: flex; gap: var(--sp-2); }

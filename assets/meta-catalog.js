@@ -1,10 +1,9 @@
 /* Metadata Management (config-metadata.html): the shared catalog of metadata fields.
-   Field: { key, label, type, opts, scope, use, hint, active, docs, by, at, log }
+   Field: { key, label, type, opts, hint, active, docs, by, at, log }
      key    snake_case, unique, fixed after create (^[a-z][a-z0-9_]{1,39}$)
      type   Text | Number | Date | Boolean | Dropdown (fixed once the field is in use)
-     scope  both | kb | doc: the KB form offers kb + both fields, the document Metadata tab doc + both fields.
-            A document inherits a KB value only for a "both" field; its own value wins.
-     use    filter (lọc) | boost (tăng điểm) | display (chỉ hiển thị): how agents use it in retrieval
+     Every active field is offered on both the KB form and the document Metadata tab.
+     A document inherits the KB value of a field; its own value wins.
      active false = Ngừng dùng: not offered in forms, values already set are kept
      docs   documents with a value (mock count); KB use is counted from ECP_KB (KB metadata is kept as [label, value])
    Excel import adds field definitions and their valid values; actual values are still set on the KB or the document.
@@ -15,24 +14,21 @@
   function L(at, by, t) { return { at: at, by: by, t: t }; }
   var FIELDS = [
     { key: 'phong_ban', label: 'Phòng ban', type: 'Dropdown', opts: ['Khối Khách hàng cá nhân', 'Khối Khách hàng doanh nghiệp', 'Khối Tín dụng', 'Khối Quản trị rủi ro', 'Khối Vận hành', 'Khối Nhân sự'],
-      scope: 'both', use: 'filter', hint: 'Đơn vị ban hành hoặc sở hữu nội dung. Lọc theo phòng ban của người hỏi khi câu hỏi nói về quy định nội bộ của một khối.', docs: 412, by: 'Nguyễn Lan', at: '2026-09-02T10:15',
-      log: [L('2026-11-12T09:30', 'Nguyễn Lan', 'Thêm giá trị "Khối Nhân sự"'), L('2026-10-03T14:20', 'Trần Hải', 'Đổi cách dùng khi tìm kiếm: Tăng điểm → Lọc'), L('2026-09-02T10:15', 'Nguyễn Lan', 'Tạo trường')] },
+      hint: 'Đơn vị ban hành hoặc sở hữu nội dung. Lọc theo phòng ban của người hỏi khi câu hỏi nói về quy định nội bộ của một khối.', docs: 412, by: 'Nguyễn Lan', at: '2026-09-02T10:15',
+      log: [L('2026-11-12T09:30', 'Nguyễn Lan', 'Thêm giá trị "Khối Nhân sự"'), L('2026-10-03T14:20', 'Trần Hải', 'Sửa mô tả cho agent'), L('2026-09-02T10:15', 'Nguyễn Lan', 'Tạo trường')] },
     { key: 'linh_vuc', label: 'Lĩnh vực', type: 'Dropdown', opts: ['Tín dụng', 'Tín dụng doanh nghiệp', 'Tiền gửi', 'Thẻ', 'Ngân hàng số', 'Tuân thủ', 'Vận hành', 'Nhân sự'],
-      scope: 'both', use: 'filter', hint: 'Lĩnh vực nghiệp vụ. Dùng để thu hẹp tìm kiếm khi câu hỏi nêu rõ lĩnh vực.', docs: 538, by: 'Nguyễn Lan', at: '2026-09-02T10:20' },
-    { key: 'nghiep_vu', label: 'Nghiệp vụ', type: 'Text', scope: 'both', use: 'boost', hint: 'Tên nghiệp vụ cụ thể (VD: Cấp tín dụng, Mở tài khoản). Tăng điểm kết quả khớp nghiệp vụ trong câu hỏi.', docs: 296, by: 'Trần Hải', at: '2026-09-10T14:00' },
-    { key: 'san_pham', label: 'Sản phẩm', type: 'Text', scope: 'both', use: 'filter', hint: 'Tên sản phẩm áp dụng. Lọc khi câu hỏi nhắc tới một sản phẩm cụ thể.', docs: 341, by: 'Trần Hải', at: '2026-09-10T14:05' },
-    { key: 'doi_tuong_kh', label: 'Đối tượng khách hàng', type: 'Dropdown', opts: ['KHCN', 'KHDN lớn', 'SME', 'Hộ kinh doanh'], scope: 'both', use: 'filter',
-      hint: 'Phân khúc khách hàng mà nội dung áp dụng. Tránh trả lời quy định KHCN cho câu hỏi về doanh nghiệp.', docs: 223, by: 'Nguyễn Lan', at: '2026-10-01T09:00' },
-    { key: 'kenh', label: 'Kênh', type: 'Dropdown', opts: ['Quầy giao dịch', 'Ngân hàng số', 'Contact center'], scope: 'both', use: 'boost', hint: 'Kênh phục vụ. Ưu tiên nội dung đúng kênh người hỏi đang dùng.', docs: 87, by: 'Trần Minh Tuấn', at: '2026-10-05T16:30' },
-    { key: 'ma_sp_noi_bo', label: 'Mã sản phẩm nội bộ', type: 'Text', scope: 'doc', use: 'filter', hint: 'Mã sản phẩm trong danh mục sản phẩm. Khớp chính xác khi câu hỏi chứa mã.', docs: 9, by: 'Trần Hải', at: '2026-08-02T14:10' },
-    { key: 'ngay_ra_soat', label: 'Ngày rà soát định kỳ', type: 'Date', scope: 'doc', use: 'display', hint: 'Hạn rà soát lại văn bản. Agent ghi chú khi văn bản đã quá hạn rà soát.', docs: 14, by: 'Trần Hải', at: '2026-08-02T14:12' },
-    { key: 'muc_uu_tien', label: 'Mức độ ưu tiên', type: 'Dropdown', opts: ['Cao', 'Trung bình', 'Thấp'], scope: 'doc', use: 'boost', hint: 'Ưu tiên khi nhiều tài liệu cùng trả lời được một câu hỏi.', docs: 3, by: 'Nguyễn Lan', at: '2026-10-20T11:00' },
-    { key: 'vung_ap_dung', label: 'Vùng áp dụng', type: 'Dropdown', opts: ['Toàn quốc', 'Miền Bắc', 'Miền Trung', 'Miền Nam'], scope: 'both', use: 'filter', hint: 'Phạm vi địa lý của quy định.', docs: 0, active: false, by: 'Trần Minh Tuấn', at: '2026-07-14T08:45',
+      hint: 'Lĩnh vực nghiệp vụ. Dùng để thu hẹp tìm kiếm khi câu hỏi nêu rõ lĩnh vực.', docs: 538, by: 'Nguyễn Lan', at: '2026-09-02T10:20' },
+    { key: 'nghiep_vu', label: 'Nghiệp vụ', type: 'Text', hint: 'Tên nghiệp vụ cụ thể (VD: Cấp tín dụng, Mở tài khoản). Tăng điểm kết quả khớp nghiệp vụ trong câu hỏi.', docs: 296, by: 'Trần Hải', at: '2026-09-10T14:00' },
+    { key: 'san_pham', label: 'Sản phẩm', type: 'Text', hint: 'Tên sản phẩm áp dụng. Lọc khi câu hỏi nhắc tới một sản phẩm cụ thể.', docs: 341, by: 'Trần Hải', at: '2026-09-10T14:05' },
+    { key: 'doi_tuong_kh', label: 'Đối tượng khách hàng', type: 'Dropdown', opts: ['KHCN', 'KHDN lớn', 'SME', 'Hộ kinh doanh'], hint: 'Phân khúc khách hàng mà nội dung áp dụng. Tránh trả lời quy định KHCN cho câu hỏi về doanh nghiệp.', docs: 223, by: 'Nguyễn Lan', at: '2026-10-01T09:00' },
+    { key: 'kenh', label: 'Kênh', type: 'Dropdown', opts: ['Quầy giao dịch', 'Ngân hàng số', 'Contact center'], hint: 'Kênh phục vụ. Ưu tiên nội dung đúng kênh người hỏi đang dùng.', docs: 87, by: 'Trần Minh Tuấn', at: '2026-10-05T16:30' },
+    { key: 'ma_sp_noi_bo', label: 'Mã sản phẩm nội bộ', type: 'Text', hint: 'Mã sản phẩm trong danh mục sản phẩm. Khớp chính xác khi câu hỏi chứa mã.', docs: 9, by: 'Trần Hải', at: '2026-08-02T14:10' },
+    { key: 'ngay_ra_soat', label: 'Ngày rà soát định kỳ', type: 'Date', hint: 'Hạn rà soát lại văn bản. Agent ghi chú khi văn bản đã quá hạn rà soát.', docs: 14, by: 'Trần Hải', at: '2026-08-02T14:12' },
+    { key: 'muc_uu_tien', label: 'Mức độ ưu tiên', type: 'Dropdown', opts: ['Cao', 'Trung bình', 'Thấp'], hint: 'Ưu tiên khi nhiều tài liệu cùng trả lời được một câu hỏi.', docs: 3, by: 'Nguyễn Lan', at: '2026-10-20T11:00' },
+    { key: 'vung_ap_dung', label: 'Vùng áp dụng', type: 'Dropdown', opts: ['Toàn quốc', 'Miền Bắc', 'Miền Trung', 'Miền Nam'], hint: 'Phạm vi địa lý của quy định.', docs: 0, active: false, by: 'Trần Minh Tuấn', at: '2026-07-14T08:45',
       log: [L('2026-10-28T10:00', 'Trần Minh Tuấn', 'Ngừng dùng: chưa có KB hay tài liệu nào dùng'), L('2026-07-14T08:45', 'Trần Minh Tuấn', 'Tạo trường')] }
   ];
   var TYPES = { Text: 'Văn bản', Number: 'Số', Date: 'Ngày', Boolean: 'Có / Không', Dropdown: 'Danh sách chọn' };
-  var SCOPES = { both: 'KB và tài liệu', kb: 'Chỉ KB', doc: 'Chỉ tài liệu' };
-  var USES = { filter: 'Lọc', boost: 'Tăng điểm', display: 'Chỉ hiển thị' };
   var ME = 'Nguyễn Lan';
   function canManage() { var r = document.documentElement.getAttribute('data-role') || 'owner'; return r === 'admin' || r === 'owner'; }
 
@@ -73,8 +69,6 @@
       if (a.length) t.push('Thêm giá trị ' + a.map(function (o) { return '"' + o + '"'; }).join(', '));
       if (r.length) t.push('Gỡ giá trị ' + r.map(function (o) { return '"' + o + '"'; }).join(', '));
     }
-    if (p.scope !== undefined && p.scope !== f.scope) t.push('Đổi phạm vi: ' + SCOPES[f.scope] + ' → ' + SCOPES[p.scope]);
-    if (p.use !== undefined && p.use !== f.use) t.push('Đổi cách dùng khi tìm kiếm: ' + USES[f.use] + ' → ' + USES[p.use]);
     if (p.hint !== undefined && p.hint !== f.hint) t.push('Sửa mô tả cho agent');
     if (p.active !== undefined && p.active !== f.active) t.push(p.active ? 'Kích hoạt lại' : 'Ngừng dùng');
     return t;
@@ -88,7 +82,6 @@
 
   /* ---------- Excel import (Nhập danh mục metadata) ----------
      Columns (row 1, any order): Tên hiển thị, Key, Kiểu dữ liệu, Giá trị hợp lệ (";"-separated), Mô tả cho agent.
-     The file has no scope / retrieval-use columns: imported fields start as "KB và tài liệu" and "Lọc", editable afterwards.
      check(): each data row → { row, label, key, st: 'ok' | 'dup' | 'err', msg, field }. A key already in the catalog or earlier in
      the file is skipped (existing fields are never changed). Only 'ok' rows are saved, after the user confirms. */
   var COLS = { label: 'Tên hiển thị', key: 'Key', type: 'Kiểu dữ liệu', opts: 'Giá trị hợp lệ', hint: 'Mô tả cho agent' };
@@ -101,7 +94,7 @@
     for (var i = 1; i < table.length; i++) {
       var r = table[i] || [], v = {}; Object.keys(COLS).forEach(function (k) { v[k] = String(r[idx[k]] == null ? '' : r[idx[k]]).trim(); });
       if (!Object.keys(v).some(function (k) { return v[k]; })) continue;
-      var f = { key: v.key, label: v.label, type: RT[v.type.toLowerCase()], scope: 'both', use: 'filter', hint: v.hint,
+      var f = { key: v.key, label: v.label, type: RT[v.type.toLowerCase()], hint: v.hint,
         opts: v.opts ? v.opts.split(/[;\n]/).map(function (x) { return x.trim(); }).filter(function (x, j, a) { return x && a.indexOf(x) === j; }) : [] };
       var e = [];
       if (!v.label) e.push('Thiếu tên hiển thị'); else if (byLabel(v.label) && (!get(v.key))) e.push('Trùng tên hiển thị');
@@ -129,13 +122,13 @@
   }
   function imports() { return (S.imports || []).slice(); }
 
-  /* fields an object type (kb | doc) may carry, by scope; forms offer only active ones */
-  function fieldsOf(target) { return S.fields.filter(function (f) { return f.scope === 'both' || f.scope === target; }); }
-  function forKb() { return fieldsOf('kb').filter(function (f) { return f.active; }); }
-  function forDoc() { return fieldsOf('doc').filter(function (f) { return f.active; }); }
-  /* a document inherits the KB value of a field only when the field applies to both KB and document */
-  function inherits(label) { var f = byLabel(label); return !!f && f.scope === 'both'; }
+  /* every field applies to both KB and document; forms offer only active ones */
+  function fieldsOf() { return S.fields.slice(); }
+  function forKb() { return fieldsOf().filter(function (f) { return f.active; }); }
+  function forDoc() { return fieldsOf().filter(function (f) { return f.active; }); }
+  /* a document inherits the KB value of any catalog field (its own value wins) */
+  function inherits(label) { return !!byLabel(label); }
 
-  window.ECP_META = { TYPES: TYPES, SCOPES: SCOPES, USES: USES, canManage: canManage, all: all, get: get, byLabel: byLabel, kbs: kbs, inUse: inUse,
+  window.ECP_META = { TYPES: TYPES, canManage: canManage, all: all, get: get, byLabel: byLabel, kbs: kbs, inUse: inUse,
     add: add, update: update, remove: remove, checkRows: checkRows, importRows: importRows, imports: imports, fieldsOf: fieldsOf, forKb: forKb, forDoc: forDoc, inherits: inherits };
 })();
