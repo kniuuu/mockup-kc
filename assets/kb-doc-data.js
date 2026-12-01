@@ -145,12 +145,10 @@ window.KD_DATA = (function () {
     scope: 'Theo phòng ban', roles: ['Chuyên viên tín dụng', 'Thẩm định viên', 'Quản lý rủi ro'], depts: ['Khối KHDN', 'Khối Quản trị rủi ro'], security: 'Internal',
     custom: { ma_sp_noi_bo: 'TD-KHDN-01', ngay_ra_soat: '2027-06-30' }
   };
-  /* Custom metadata schemas. KB-wide fields live in the KB's Custom Metadata Schema and can be reused by other documents. */
-  var kbSchema = [
-    { k: 'ma_sp_noi_bo', l: 'Mã sản phẩm nội bộ', type: 'Text', desc: 'Mã sản phẩm trong danh mục sản phẩm tín dụng', scope: 'kb', usedBy: 9 },
-    { k: 'ngay_ra_soat', l: 'Ngày rà soát định kỳ', type: 'Date', desc: 'Hạn rà soát lại văn bản', scope: 'kb', usedBy: 14 },
-    { k: 'muc_uu_tien', l: 'Mức độ ưu tiên', type: 'Dropdown', opts: ['Cao', 'Trung bình', 'Thấp'], desc: 'Ưu tiên khi trả lời truy vấn', scope: 'kb', usedBy: 3 }
-  ];
+  /* Custom metadata keys a document can carry: the keys of Metadata Management (meta-catalog.js) scoped to documents.
+     A key set to Ngừng dùng (off) keeps the values already set but is not offered in "+ Thêm metadata". */
+  var kbSchema = window.ECP_META.all().filter(function (f) { return f.scope !== 'kb'; })
+    .map(function (f) { return { k: f.key, l: f.label, type: f.type, opts: f.opts, desc: f.hint, scope: 'kb', usedBy: f.docs, off: !f.active }; });
 
   /* Version history (document + graph) and the parsed-content difference of older versions. */
   var docVersions = [

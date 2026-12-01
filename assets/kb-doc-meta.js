@@ -15,7 +15,7 @@
     var W = S.W.meta, std = [];
     DATA.metaGroups.forEach(function (g) { g.fields.forEach(function (f) { std.push({ k: f.k, l: f.l, type: f.type || 'text', opts: f.opts, ro: f.ro, calc: f.calc }); }); });
     std.splice(std.map(function (f) { return f.k; }).indexOf('desc') + 1, 0, { k: 'tags', l: 'Tags', type: 'list' });
-    var cus = S.kbSchema.concat(W._kbNew, W._docSchema).map(function (d) { return { k: d.k, l: d.l, type: CT[d.type], opts: d.opts, custom: true, desc: d.desc }; });
+    var cus = S.kbSchema.concat(W._kbNew, W._docSchema).map(function (d) { return { k: d.k, l: d.l, type: CT[d.type], opts: d.opts, custom: true, desc: d.desc, off: d.off }; });
     return std.concat(cus);
   }
   function get(f, M) { M = M || S.W.meta; if (f.k === '_updated') return KD.fmtDT(S.updated); if (f.k === '_updatedBy') return S.updatedBy; return f.custom ? M.custom[f.k] : M[f.k]; }
@@ -125,10 +125,10 @@
   }
   /* pick a field from the Metadata Management catalog (fields this document does not have yet), then give it a value */
   function addDialog() {
-    var avail = fields().filter(function (f) { return !f.ro && !present(f); });
-    var opt = function (f) { return '<option value="' + f.k + '">' + esc(f.l) + (f.custom ? ' · tùy chỉnh' : '') + '</option>'; };
+    var avail = fields().filter(function (f) { return !f.ro && !f.off && !present(f); });
+    var opt = function (f) { return '<option value="' + f.k + '">' + esc(f.l) + '</option>'; };
     var html = (avail.length ? '<div class="field"><label for="am-f">Trường metadata</label><select id="am-f" class="input">' + avail.filter(function (f) { return !f.custom; }).map(opt).join('') +
-        (avail.some(function (f) { return f.custom; }) ? '<optgroup label="Custom Metadata Schema của KB">' + avail.filter(function (f) { return f.custom; }).map(opt).join('') + '</optgroup>' : '') + '</select><span class="field-hint" data-am-desc></span></div>' +
+        (avail.some(function (f) { return f.custom; }) ? '<optgroup label="Metadata Management">' + avail.filter(function (f) { return f.custom; }).map(opt).join('') + '</optgroup>' : '') + '</select><span class="field-hint" data-am-desc></span></div>' +
         '<div class="field"><label for="md-__new">Giá trị</label><div data-am-val></div></div><p class="field-err" data-err hidden></p>'
       : '<p class="muted">Tài liệu đã có đủ các trường trong Metadata Management.</p>');
     KD.dlg({ title: 'Thêm metadata', size: 'md', html: html, mount: function (d) {

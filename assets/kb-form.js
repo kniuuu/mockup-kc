@@ -85,9 +85,22 @@
   /* ---------- metadata rows ---------- */
   var SUGGEST = null;
   function suggestions() { if (!SUGGEST) SUGGEST = TAXO.values().map(function (v) { return v.name; }).filter(function (v, i, a) { return a.indexOf(v) === i; }); return SUGGEST; }
+  /* KB metadata keys come from Metadata Management (ECP_META, scope KB or both, active); the value input follows the key's type.
+     A key the KB already has but that is no longer offered (Ngừng dùng) stays selectable for this KB. */
+  function valueInput(label, v, i) {
+    var f = window.ECP_META.byLabel(label), a = ' id="kf-mv' + i + '" class="input input-sm" data-mv';
+    if (f && f.type === 'Dropdown') return '<select' + a + '><option value="">Chọn giá trị</option>' + f.opts.concat(v && f.opts.indexOf(v) < 0 ? [v] : []).map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>';
+    if (f && f.type === 'Boolean') return '<select' + a + '><option value="">Chọn giá trị</option>' + ['Có', 'Không'].map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select>';
+    if (f && f.type === 'Date') return '<input type="date"' + a + ' value="' + esc(v) + '">';
+    if (f && f.type === 'Number') return '<input type="number"' + a + ' value="' + esc(v) + '">';
+    return '<input' + a + ' value="' + esc(v) + '" list="kf-mvals" placeholder="Nhập giá trị" maxlength="120">';
+  }
   function metaRow(r, i) {
-    return '<tr data-mrow><td><label class="sr-only" for="kf-mk' + i + '">Trường</label><input id="kf-mk' + i + '" class="input input-sm" data-mk value="' + esc(r[0]) + '" placeholder="VD: Phòng ban" maxlength="60"></td>' +
-      '<td><label class="sr-only" for="kf-mv' + i + '">Giá trị</label><input id="kf-mv' + i + '" class="input input-sm" data-mv value="' + esc(r[1]) + '" list="kf-mvals" placeholder="Nhập hoặc chọn giá trị" maxlength="120"></td>' +
+    var keys = window.ECP_META.forKb().map(function (f) { return f.label; });
+    if (r[0] && keys.indexOf(r[0]) < 0) keys.push(r[0]);
+    return '<tr data-mrow><td><label class="sr-only" for="kf-mk' + i + '">Trường</label><select id="kf-mk' + i + '" class="input input-sm" data-mk><option value="">Chọn key</option>' +
+        keys.map(function (k) { return '<option' + (k === r[0] ? ' selected' : '') + '>' + esc(k) + '</option>'; }).join('') + '</select></td>' +
+      '<td><label class="sr-only" for="kf-mv' + i + '">Giá trị</label>' + valueInput(r[0], r[1], i) + '</td>' +
       '<td class="kf-mdel"><button class="icon-btn" type="button" data-mdel aria-label="Xóa dòng metadata' + (r[0] ? ' ' + esc(r[0]) : '') + '" title="Xóa">' + ICO.trash + '</button></td></tr>';
   }
 
@@ -117,7 +130,7 @@
         '<div class="field"><span class="kf-lbl">Owner</span><div class="kf-owner" aria-readonly="true">' + av(owner) + '<span class="chip chip-success">' + (create ? 'Người tạo KB' : 'Owner') + '</span></div>' +
           (create ? '' : '<span class="field-hint">Chuyển quyền sở hữu ở Overview › Owner.</span>') + '</div>' +
         mselHtml('kf-stw', 'Steward <span class="muted">(tùy chọn)</span>', 'Chỉ hiện người được CI ACL cấp quyền truy cập Knowledge Center.') + '</div></section>' +
-      '<section class="kf-sec"><div class="kf-sechead"><div><h3>' + ICO.meta + 'Metadata của KB</h3><p class="muted text-sm">Tài liệu kế thừa giá trị metadata từ KB.</p></div><button class="btn btn-secondary btn-sm" type="button" data-madd>+ Thêm metadata</button></div>' +
+      '<section class="kf-sec"><div class="kf-sechead"><div><h3>' + ICO.meta + 'Metadata của KB</h3><p class="muted text-sm">Tài liệu kế thừa giá trị metadata từ KB. Key lấy từ <a class="link" href="config-metadata.html">Metadata Management</a>.</p></div><button class="btn btn-secondary btn-sm" type="button" data-madd>+ Thêm metadata</button></div>' +
         '<table class="table kf-meta"><caption class="sr-only">Metadata của KB</caption><thead><tr><th scope="col">Trường</th><th scope="col">Giá trị</th><th scope="col"><span class="sr-only">Xóa</span></th></tr></thead><tbody data-mrows></tbody></table>' +
         '<p class="muted text-sm kf-mempty" data-mempty>Chưa có metadata. Bấm "+ Thêm metadata" để thêm trường.</p><span class="field-err" data-kf-err="meta" hidden></span>' +
         '<datalist id="kf-mvals">' + suggestions().map(function (v) { return '<option value="' + esc(v) + '">'; }).join('') + '</datalist></section>' +
@@ -135,6 +148,11 @@
     ((kb && kb.meta) || []).forEach(function (r) { body.insertAdjacentHTML('beforeend', metaRow(r, n++)); });
     syncEmpty();
     root.querySelector('[data-madd]').addEventListener('click', function () { body.insertAdjacentHTML('beforeend', metaRow(['', ''], n++)); syncEmpty(); body.lastElementChild.querySelector('[data-mk]').focus(); });
+    body.addEventListener('change', function (e) {
+      if (!e.target.matches('[data-mk]')) return;
+      var td = e.target.closest('tr').children[1], i = e.target.id.slice(5);
+      td.innerHTML = '<label class="sr-only" for="kf-mv' + i + '">Giá trị</label>' + valueInput(e.target.value, '', i);
+    });
     body.addEventListener('click', function (e) {
       var b = e.target.closest('[data-mdel]'); if (!b) return;
       var tr = b.closest('tr'), next = tr.nextElementSibling || tr.previousElementSibling; tr.remove(); syncEmpty();
