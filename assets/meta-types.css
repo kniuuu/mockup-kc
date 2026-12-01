@@ -1,0 +1,31 @@
+/* Review page metadata-types.html: 7 frames, each = add-field form (A) beside a value-assignment example (B) */
+.mt-toc { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-5); }
+.mt-toc .chip { text-decoration: none; color: var(--text); }
+.mt-toc .chip:hover { text-decoration: underline; }
+.mt-frame { margin-bottom: var(--sp-6); padding: var(--sp-4) var(--sp-5) var(--sp-5); border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface-2); scroll-margin-top: var(--sp-4); }
+.mt-fhead { margin-bottom: var(--sp-4); }
+.mt-fhead h2 { display: flex; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-1); font-size: var(--fs-h2); line-height: var(--lh-h2); }
+.mt-fhead p { margin: 0; }
+.mt-code { padding: 1px 6px; border-radius: var(--r-sm); background: var(--surface); border: 1px solid var(--border); font-size: var(--fs-sm); font-weight: 400; }
+.mt-sub { margin: var(--sp-4) 0 var(--sp-2); font-size: var(--fs-body); }
+.mt-sub:first-of-type { margin-top: 0; }
+.mt-pair { display: grid; grid-template-columns: minmax(0, 640px) minmax(0, 1fr); gap: var(--sp-5); align-items: start; }
+.mt-pair + .mt-sub { margin-top: var(--sp-5); }
+.mt-col { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.mt-step { margin: 0; color: var(--muted); font-size: var(--fs-sm); font-weight: 700; text-transform: uppercase; letter-spacing: .02em; }
+/* the dialog box drawn in place (not modal) */
+.q-dialog.mt-dlg { position: static; display: flex; flex-direction: column; width: 100%; max-width: none; margin: 0; }
+.mt-dlg .kf-body { overflow: visible; }
+.mt-ctx { padding: var(--sp-3) var(--sp-4); }
+.mt-ctx + .mt-ctx, .mt-note + .mt-ctx { margin-top: var(--sp-2); }
+.mt-ctxhead { margin: 0 0 var(--sp-2); color: var(--muted); font-size: var(--fs-sm); }
+.mt-ctxhead b { color: var(--text); }
+.kd-mlist.mt-one { grid-template-columns: minmax(0, 1fr); }
+.mt-note { display: block; margin-top: var(--sp-1); color: var(--muted); font-size: var(--fs-sm); }
+p.mt-note { margin: 0; }
+.mt-states { display: flex; flex-direction: column; gap: var(--sp-3); }
+.mt-state { display: grid; grid-template-columns: 88px minmax(0, 1fr); align-items: center; gap: var(--sp-3); }
+.mt-statelbl { color: var(--muted); font-size: var(--fs-sm); }
+.mt-ctx .table.kf-meta td { vertical-align: top; }
+@media (max-width: 1280px) { .mt-pair { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { .mt-frame { padding: var(--sp-3); } }

@@ -85,15 +85,12 @@
   /* ---------- metadata rows ---------- */
   var SUGGEST = null;
   function suggestions() { if (!SUGGEST) SUGGEST = TAXO.values().map(function (v) { return v.name; }).filter(function (v, i, a) { return a.indexOf(v) === i; }); return SUGGEST; }
-  /* KB metadata keys come from Metadata Management (ECP_META, active fields); the value input follows the key's type.
+  /* KB metadata keys come from Metadata Management (ECP_META, active fields); the value input follows the key's type (ECP_MI, meta-input.js).
      A key the KB already has but that is no longer offered (Ngừng dùng) stays selectable for this KB. */
   function valueInput(label, v, i) {
-    var f = window.ECP_META.byLabel(label), a = ' id="kf-mv' + i + '" class="input input-sm" data-mv';
-    if (f && f.type === 'Dropdown') return '<select' + a + '><option value="">Chọn giá trị</option>' + f.opts.concat(v && f.opts.indexOf(v) < 0 ? [v] : []).map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>';
-    if (f && f.type === 'Boolean') return '<select' + a + '><option value="">Chọn giá trị</option>' + ['Có', 'Không'].map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select>';
-    if (f && f.type === 'Date') return '<input type="date"' + a + ' value="' + esc(v) + '">';
-    if (f && f.type === 'Number') return '<input type="number"' + a + ' value="' + esc(v) + '">';
-    return '<input' + a + ' value="' + esc(v) + '" list="kf-mvals" placeholder="Nhập giá trị" maxlength="120">';
+    var f = window.ECP_META.byLabel(label);
+    if (f) return window.ECP_MI.control(f, v, 'kf-mv' + i);
+    return '<input id="kf-mv' + i + '" class="input input-sm" data-mv value="' + esc(v) + '" list="kf-mvals" placeholder="Nhập giá trị" maxlength="120">';
   }
   function metaRow(r, i) {
     var keys = window.ECP_META.forKb().map(function (f) { return f.label; });
@@ -175,15 +172,24 @@
       if (field === 'name') root.querySelector('#kf-name').setAttribute('aria-invalid', String(!!msg));
     }
     function meta() {
-      return Array.prototype.map.call(body.querySelectorAll('[data-mrow]'), function (tr) { return [tr.querySelector('[data-mk]').value.trim(), tr.querySelector('[data-mv]').value.trim()]; })
-        .filter(function (r) { return r[0] || r[1]; });
+      return Array.prototype.map.call(body.querySelectorAll('[data-mrow]'), function (tr) {
+        var w = tr.querySelector('[data-mi]'); return [tr.querySelector('[data-mk]').value.trim(), w ? window.ECP_MI.read(w) : tr.querySelector('[data-mv]').value.trim()];
+      }).filter(function (r) { return r[0] || r[1]; });
     }
     function check() {
       ['name', 'meta', 'form'].forEach(function (f) { error('', f); });
-      var ok = true, m = meta(), seen = {};
+      var ok = true, bad = false, m = meta(), seen = {};
       if (!root.querySelector('#kf-name').value.trim()) { error('Nhập tên Knowledge Base.', 'name'); ok = false; }
-      for (var i = 0; i < m.length; i++) {
-        if (!m[i][0] || !m[i][1]) { error('Mỗi dòng metadata cần đủ Trường và Giá trị (hoặc xóa dòng đó).', 'meta'); ok = false; break; }
+      /* a value of the wrong type is flagged on its own row (VD: "Vui lòng nhập số nguyên") */
+      Array.prototype.forEach.call(body.querySelectorAll('[data-mi]'), function (w) {
+        var f = window.ECP_META.byLabel(w.closest('tr').querySelector('[data-mk]').value), e = f ? window.ECP_MI.check(f, window.ECP_MI.read(w)) : '';
+        window.ECP_MI.showErr(w, e); if (e) bad = true;
+      });
+      if (bad) { error('Sửa giá trị metadata không hợp lệ.', 'meta'); ok = false; }
+      /* Có / Không may stay empty: that row is saved as Chưa gán */
+      for (var i = 0; !bad && i < m.length; i++) {
+        var bf = window.ECP_META.byLabel(m[i][0]);
+        if (!m[i][0] || (!m[i][1] && !(bf && bf.type === 'boolean'))) { error('Mỗi dòng metadata cần đủ Trường và Giá trị (hoặc xóa dòng đó).', 'meta'); ok = false; break; }
         var k = m[i][0].toLowerCase(); if (seen[k]) { error('Trường "' + m[i][0] + '" bị trùng.', 'meta'); ok = false; break; } seen[k] = 1;
       }
       if (!ok) { var f = root.querySelector('[aria-invalid="true"], [data-kf-err]:not([hidden])'); if (f && f.id === 'kf-name') f.focus(); }

@@ -67,7 +67,7 @@
     return '<aside class="card mm-panel" aria-labelledby="mp-t"><div class="mm-phead"><div class="grow"><h2 id="mp-t">' + esc(f.label) + '</h2><span class="mono muted text-sm">' + esc(f.key) + '</span></div>' + stChip(f) +
         (CAN ? '<button class="btn btn-secondary btn-sm" type="button" data-fedit="' + f.key + '">Sửa</button>' : '') + '<button class="icon-btn" type="button" data-pclose aria-label="Đóng chi tiết">' + ICO.close + '</button></div>' +
       '<section class="mm-psec"><h3>Cấu hình</h3><dl class="mm-kv">' +
-        '<dt>Kiểu dữ liệu</dt><dd>' + M.TYPES[f.type] + (f.type === 'Dropdown' ? '<div class="mm-opts">' + f.opts.map(function (o) { return '<span class="chip chip-neutral">' + esc(o) + '</span>'; }).join('') + '</div>' : '') + '</dd>' +
+        '<dt>Kiểu dữ liệu</dt><dd>' + M.TYPES[f.type] + (f.type === 'enum' ? ' · ' + (f.multi ? 'Chọn nhiều' : 'Chọn một') : '') + (f.unit ? ' · đơn vị ' + esc(f.unit) : '') + (f.type === 'enum' ? '<div class="mm-opts">' + f.opts.map(function (o) { return '<span class="chip chip-neutral">' + esc(o) + '</span>'; }).join('') + '</div>' : '') + '</dd>' +
         '<dt>Mô tả cho agent</dt><dd>' + esc(f.hint) + '</dd>' +
         '<dt>Cập nhật</dt><dd>' + esc(f.by) + ' · ' + DTT.format(new Date(f.at)) + '</dd></dl></section>' +
       '<section class="mm-psec"><h3>Đang dùng ở</h3><dl class="mm-kv">' +
@@ -88,7 +88,7 @@
 
   function render() {
     main.innerHTML = '<div class="page-header mm-head"><div class="page-header-main"><h1 class="page-title">Metadata Management</h1>' +
-      '<p class="page-subtitle">Danh mục trường metadata dùng chung cho Knowledge Base và tài liệu. Agent dùng kiểu dữ liệu và mô tả của trường để lọc và xếp hạng khi tìm kiếm.' + (CAN ? '' : ' Bạn có quyền xem.') + '</p></div></div>' +
+      '<p class="page-subtitle">Danh mục trường metadata dùng chung cho Knowledge Base và tài liệu. Agent dùng kiểu dữ liệu và mô tả của trường để lọc và xếp hạng khi tìm kiếm. <a class="link" href="metadata-types.html">Xem 7 kiểu dữ liệu</a>' + (CAN ? '' : ' Bạn có quyền xem.') + '</p></div></div>' +
       fieldsTab();
     sync();
   }
@@ -121,48 +121,19 @@
     d.showModal(); return d;
   }
   function confirmDlg(title, text, okLabel, danger, fn) { dialog('', title, '<p class="qd-body">' + text + '</p>', okLabel, function () { fn(); }, danger); }
-  function slug(s) { return s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^[^a-z]+/, '').slice(0, 40); }
-
-  /* add / edit a field: one step; Danh sách chọn edits its values in place */
+  /* add / edit a field: one step (ECP_MF, meta-form.js) */
   function fieldForm(key) {
-    var f = key ? M.get(key) : null, used = f && M.inUse(f), v = f || { key: '', label: '', type: 'Text', opts: [], hint: '' }, opts = (v.opts || []).slice(), keyTouched = !!f;
-    var body = '<div class="mm-grid">' +
-      '<div class="field"><label for="mf-label">Tên hiển thị <span class="kf-req" aria-hidden="true">*</span></label><input id="mf-label" class="input" maxlength="60" value="' + esc(v.label) + '" placeholder="VD: Phòng ban"><span class="field-err" data-mf-err="label" hidden></span></div>' +
-      '<div class="field"><label for="mf-key">Key <span class="kf-req" aria-hidden="true">*</span></label><input id="mf-key" class="input mono" maxlength="40" value="' + esc(v.key) + '"' + (f ? ' readonly' : ' placeholder="VD: phong_ban"') + ' aria-describedby="mf-key-h">' +
-        '<span class="field-hint" id="mf-key-h">' + (f ? 'Key không đổi sau khi tạo.' : 'Tự gợi ý từ tên. Chữ thường không dấu, số, dấu gạch dưới. Không đổi được sau khi tạo.') + '</span><span class="field-err" data-mf-err="key" hidden></span></div>' +
-      '<div class="field"><label for="mf-type">Kiểu dữ liệu</label><select id="mf-type" class="input"' + (used ? ' disabled' : '') + ' aria-describedby="mf-type-h">' + Object.keys(M.TYPES).map(function (k) { return '<option value="' + k + '"' + (k === v.type ? ' selected' : '') + '>' + M.TYPES[k] + '</option>'; }).join('') + '</select>' +
-        '<span class="field-hint" id="mf-type-h">' + (used ? 'Không đổi được vì trường đang được dùng.' : 'Agent so khớp giá trị theo kiểu này (VD: Ngày lọc được theo khoảng).') + '</span></div><div></div>' +
-      '<div class="field mm-wide" data-mf-optsf' + (v.type === 'Dropdown' ? '' : ' hidden') + '><span class="field-label" id="mf-opts-l">Giá trị chọn <span class="kf-req" aria-hidden="true">*</span></span>' +
-        '<div class="mm-optbox" role="group" aria-labelledby="mf-opts-l"><span class="mm-optchips" data-optchips></span><span class="mm-optadd"><label class="sr-only" for="mf-opt">Giá trị mới</label><input id="mf-opt" class="input input-sm" maxlength="80" placeholder="Nhập giá trị rồi nhấn Enter"><button class="btn btn-secondary btn-sm" type="button" data-optadd>Thêm</button></span></div>' +
-        '<span class="field-err" data-mf-err="opts" hidden></span></div>' +
-      '<div class="field mm-wide"><label for="mf-hint">Mô tả cho agent <span class="kf-req" aria-hidden="true">*</span></label><textarea id="mf-hint" class="textarea input" rows="3" maxlength="300" placeholder="Trường này nghĩa là gì và agent nên dùng khi nào">' + esc(v.hint) + '</textarea><span class="field-err" data-mf-err="hint" hidden></span></div></div>';
-    var d = dialog('kf-dlg mm-dlg', f ? 'Sửa trường metadata' : 'Thêm trường metadata', body, f ? 'Lưu' : 'Thêm', function (d) {
-      Array.prototype.forEach.call(d.querySelectorAll('[data-mf-err]'), function (e) { e.hidden = true; });
-      var type = $('#mf-type').value, p = { label: $('#mf-label').value.trim(), type: type, opts: type === 'Dropdown' ? opts.slice() : [], hint: $('#mf-hint').value.trim() };
-      if (!f) p.key = $('#mf-key').value.trim();
+    var f = key ? M.get(key) : null, used = f && M.inUse(f), v = f || { key: '', label: '', type: 'string', opts: [], hint: '' }, form;
+    var d = dialog('kf-dlg mm-dlg', f ? 'Sửa trường metadata' : 'Thêm trường metadata', ECP_MF.html(v, { edit: !!f, used: used }), f ? 'Lưu' : 'Thêm', function () {
+      form.clear();
+      var p = form.values(); if (f) delete p.key;
       var r = f ? M.update(f.key, p) : M.add(p);
-      if (!r.ok) { var e = $('[data-mf-err="' + (r.field || 'label') + '"]'); e.textContent = r.err; e.hidden = false; var inp = $(r.field === 'opts' ? '#mf-opt' : '#mf-' + (r.field || 'label')); if (inp) inp.focus(); return false; }
+      if (!r.ok) { form.showErr(r.field || 'label', r.err); var inp = d.querySelector(r.field === 'opts' ? '#mf-opt' : '#mf-' + (r.field || 'label')); if (inp) inp.focus(); return false; }
       V.field = r.ok.key; render();
       toast(f ? 'Đã lưu trường "' + p.label + '".' : 'Đã thêm trường "' + p.label + '".');
     });
-    var $ = function (s) { return d.querySelector(s); };
-    function chips() {
-      $('[data-optchips]').innerHTML = opts.map(function (o, i) { return '<span class="chip chip-pick">' + esc(o) + '<button type="button" class="chip-x" data-optdel="' + i + '" aria-label="Gỡ giá trị ' + esc(o) + '">×</button></span>'; }).join('') || '<span class="muted text-sm">Chưa có giá trị.</span>';
-    }
-    function addOpt() {
-      var inp = $('#mf-opt'), val = inp.value.trim(), err = $('[data-mf-err="opts"]'); err.hidden = true;
-      if (!val) return;
-      if (opts.some(function (o) { return o.toLowerCase() === val.toLowerCase(); })) { err.textContent = 'Đã có giá trị "' + val + '".'; err.hidden = false; return; }
-      opts.push(val); inp.value = ''; chips(); inp.focus();
-    }
-    chips();
-    $('[data-optadd]').addEventListener('click', addOpt);
-    $('#mf-opt').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addOpt(); } });
-    $('[data-optchips]').addEventListener('click', function (e) { var b = e.target.closest('[data-optdel]'); if (b) { opts.splice(+b.getAttribute('data-optdel'), 1); chips(); $('#mf-opt').focus(); } });
-    $('#mf-type').addEventListener('change', function () { $('[data-mf-optsf]').hidden = this.value !== 'Dropdown'; });
-    $('#mf-key').addEventListener('input', function () { keyTouched = true; });
-    $('#mf-label').addEventListener('input', function () { if (!keyTouched) $('#mf-key').value = slug(this.value); });
-    $('#mf-label').focus();
+    form = ECP_MF.mount(d, v, { edit: !!f, used: used });
+    d.querySelector('#mf-label').focus();
   }
   function fieldMenu(btn, key) {
     var f = M.get(key), items = [{ l: 'Xem chi tiết', fn: function () { V.field = key; render(); } }, { l: 'Sửa', fn: function () { fieldForm(key); } }];
@@ -214,7 +185,7 @@
   /* sample preview for review (?mock=import): rows 2–5 of a metadata.xlsx with 2 new fields, 1 duplicate key, 1 error */
   var SAMPLE = [['Tên hiển thị', 'Key', 'Kiểu dữ liệu', 'Giá trị hợp lệ', 'Mô tả cho agent'],
     ['Hình thức bảo đảm', 'hinh_thuc_bao_dam', 'Danh sách chọn', 'Thế chấp; Cầm cố; Bảo lãnh; Không có TSBĐ', 'Hình thức bảo đảm của khoản tín dụng. Lọc khi câu hỏi nêu rõ có hay không có tài sản bảo đảm.'],
-    ['Loại khoản vay', 'loai_khoan_vay', 'Danh sách chọn', 'Ngắn hạn; Trung hạn; Dài hạn', 'Kỳ hạn khoản vay mà văn bản quy định.'],
+    ['Thời hạn vay tối đa', 'thoi_han_vay_toi_da', 'Số nguyên', '', 'Số tháng vay tối đa mà văn bản quy định. Agent lọc theo khoảng khi câu hỏi nêu thời hạn.'],
     ['Sản phẩm', 'san_pham', 'Văn bản', '', 'Tên sản phẩm áp dụng.'],
     ['Kênh giao dịch', 'kenh_giao_dich', '', '', 'Kênh khách hàng thực hiện giao dịch.']];
   var RES = { ok: ['chip-success', ICO.ok], dup: ['chip-warning', ICO.warn], err: ['chip-error', ICO.err] };
@@ -223,7 +194,7 @@
     var st = { file: null, rows: null, err: '' };
     var d = document.createElement('dialog'); d.className = 'q-dialog kf-dlg mm-dlg mm-imp'; d.setAttribute('aria-labelledby', 'im-t');
     d.innerHTML = '<div class="kf-head"><h2 id="im-t">Nhập danh mục metadata</h2><button class="icon-btn" type="button" data-x aria-label="Đóng">' + ICO.close + '</button></div>' +
-      '<div class="kf-body"><div class="mm-impinfo">' + ICO.info + '<span class="grow">Nhập trường metadata theo mẫu Excel của KC: Tên hiển thị, Key, Kiểu dữ liệu, Giá trị hợp lệ, Mô tả cho agent. Trường đã có trong danh mục được giữ nguyên.</span>' +
+      '<div class="kf-body"><div class="mm-impinfo">' + ICO.info + '<span class="grow">Nhập trường metadata theo mẫu Excel của KC: Tên hiển thị, Key, Kiểu dữ liệu (7 kiểu như ở form), Giá trị hợp lệ (cho Danh sách chọn), Mô tả cho agent. Trường đã có trong danh mục được giữ nguyên.</span>' +
         '<a class="btn btn-secondary btn-sm" href="assets/metadata-template.xlsx" download="mau-danh-muc-metadata.xlsx">' + ICO.download + 'Tải mẫu Excel</a></div>' +
         '<input type="file" id="im-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden><div data-im-body></div></div>' +
       '<div class="qd-foot kf-foot"><button class="btn btn-secondary" type="button" data-x>Hủy</button><button class="btn btn-primary" type="button" data-ok disabled>Nhập 0 trường</button></div>';

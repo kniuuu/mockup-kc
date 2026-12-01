@@ -61,7 +61,7 @@
       ['Phiên bản', '<span class="mono">' + W.esc(K.ver) + '</span>'],
       ['Nguồn', !(K.srcs || []).length ? '<span class="muted">Chưa có nguồn</span>' : '<span class="ov-src" title="' + W.esc((K.srcs || []).join('\n')) + '">' + (K.srcs || []).length + ' nguồn</span><div class="ov-srclist">' + (K.srcs || []).map(function (x) { return '<span class="mono">' + W.esc(x) + '</span>'; }).join('') + '</div>'],
       ['Package', n ? '<b class="tnum">' + n + '</b><span class="ov-pk">' + Object.keys(s.pkgs).map(function (k) { return k + ' ' + s.pkgs[k]; }).join(' · ') + '</span>' : '<span class="muted">Chưa có package</span>'],
-      ['Metadata', meta.length ? '<span class="ov-meta">' + meta.map(function (r) { return '<span class="ov-mk">' + W.esc(r[0]) + '</span><span>' + W.esc(r[1]) + '</span>'; }).join('') + '</span><span class="muted text-xs">Tài liệu kế thừa các giá trị này.</span>' : '<span class="muted">—</span>'],
+      ['Metadata', meta.length ? '<span class="ov-meta">' + meta.map(function (r) { return '<span class="ov-mk">' + W.esc(r[0]) + '</span><span>' + ECP_MI.fmtLabel(r[0], r[1]) + '</span>'; }).join('') + '</span><span class="muted text-xs">Tài liệu kế thừa các giá trị này.</span>' : '<span class="muted">—</span>'],
       ['Owner', '<span class="ov-owner">' + people(K.owners || []) + (P.can.deactivate(K) ? '<button class="btn btn-ghost btn-sm" type="button" data-ov-owner>Chuyển quyền sở hữu</button>' : '') + '</span>'],
       ['Steward', people(K.stewards || [])]
     ];

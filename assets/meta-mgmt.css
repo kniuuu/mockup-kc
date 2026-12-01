@@ -42,7 +42,12 @@
 .mm-grid [hidden] { display: none; }
 .mm-dlg input[readonly] { background: var(--surface-2); cursor: default; }
 .mm-optbox { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2); border: 1px solid var(--border); border-radius: var(--r-control); }
-.mm-optchips { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.mm-optlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.mm-optrow { display: flex; align-items: center; gap: var(--sp-1); }
+.mm-optrow .input { flex: 1; min-width: 0; }
+.mm-optrow .icon-btn .ico { width: 16px; height: 16px; }
+.mm-optbox [hidden], .mm-grid [hidden] { display: none; }
+.mm-optbox + .field-err + .field-label, .mm-optbox + .field-err[hidden] + .field-label { margin-top: var(--sp-2); }
 .mm-optadd { display: flex; gap: var(--sp-2); }
 .mm-optadd .input { flex: 1; }
 .mm-dlg [hidden] { display: none; }

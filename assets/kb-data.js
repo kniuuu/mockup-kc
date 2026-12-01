@@ -63,7 +63,7 @@
     { id: 'credit-corp', name: 'Quy trình tín dụng doanh nghiệp', desc: 'Bộ quy trình, quy định và hướng dẫn thẩm định cấp tín dụng cho khách hàng doanh nghiệp lớn và SME.',
       srcs: ['s3://ecp-landing/tin-dung/khdn/', 's3://ecp-landing/tuan-thu/chung/'], ver: 'v2.3', owners: ['nl'], stewards: ['th', 'tt', 'nh'],
       tags: [['BIZ_BLOCK', 'Khối Khách hàng doanh nghiệp'], ['PROCESS', 'Thẩm định tín dụng'], ['RISK', 'Rủi ro tín dụng']],
-      meta: [['Phòng ban', 'Khối Tín dụng'], ['Lĩnh vực', 'Tín dụng doanh nghiệp']],
+      meta: [['Phòng ban', 'Khối Tín dụng'], ['Lĩnh vực', 'Tín dụng doanh nghiệp'], ['Yêu cầu tài sản bảo đảm', 'Có']],
       counts: { suggest: 1, pending: 3 }, updated: '2026-10-15T12:30', approval: ['changes', 'agent'], stewardAgent: true, pii: ['national_id', 'account_no', 'phone'],
       delegations: [
         { id: 'dl-1', steward: 'th', perms: ['changes'], active: true, by: 'nl', at: '2026-10-02T09:10' },
@@ -139,7 +139,7 @@
     var id = b, n = 2; while (base(id)) id = b + '-' + n++;
     return id;
   }
-  function metaText(m) { return m.length ? m.map(function (r) { return r[0] + ' = ' + r[1]; }).join('; ') : '—'; }
+  function metaText(m) { return m.length ? m.map(function (r) { return r[0] + ' = ' + (window.ECP_MI ? ECP_MI.textLabel(r[0], r[1]) : r[1]); }).join('; ') : '—'; }
   function names(ids) { return ids.length ? ids.map(function (i) { return (PEOPLE[i] || [i])[0]; }).join(', ') : '—'; }
   /* Create KB in one step (POST /knowledge-bases mock): name, domain, desc, tags, stewards, meta. The Owner is the signed-in user
      (the server takes it from the session, never from the form). An empty KB starts no processing job.
