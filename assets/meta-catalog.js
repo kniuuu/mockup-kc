@@ -1,18 +1,15 @@
-/* Metadata Management (config-metadata.html): the shared catalog of metadata fields and the schemas that group them per object type.
-   - Field: { key, label, type, opts, scope, use, hint, active, docs, by, at, log }. One field (e.g. Phòng ban) can sit in several schemas
-     and keeps one key, type and value list everywhere.
-       key    snake_case, unique, fixed after create (^[a-z][a-z0-9_]{1,39}$)
-       type   Text | Number | Date | Boolean | Dropdown (fixed once the field is in use)
-       scope  both | kb | doc: which object types the field may be added to
-       use    filter (lọc) | boost (tăng điểm) | display (chỉ hiển thị): how agents use it in retrieval
-       active false = Ngừng dùng: not offered in forms, values already set are kept
-       docs   documents with a value (mock count); KB use is counted from ECP_KB (KB metadata is kept as [label, value])
-   - Schema: { id, name, target, def, fields: [key], log }. target = object type (TARGETS; P1: kb, doc; later e.g. role).
-     P1: each object type uses its default schema (def). The KB form offers the fields of the KB schema, the document Metadata tab
-     those of the document schema. A document inherits a KB value only for a field in both schemas; its own value wins.
+/* Metadata Management (config-metadata.html): the shared catalog of metadata fields.
+   Field: { key, label, type, opts, scope, use, hint, active, docs, by, at, log }
+     key    snake_case, unique, fixed after create (^[a-z][a-z0-9_]{1,39}$)
+     type   Text | Number | Date | Boolean | Dropdown (fixed once the field is in use)
+     scope  both | kb | doc: the KB form offers kb + both fields, the document Metadata tab doc + both fields.
+            A document inherits a KB value only for a "both" field; its own value wins.
+     use    filter (lọc) | boost (tăng điểm) | display (chỉ hiển thị): how agents use it in retrieval
+     active false = Ngừng dùng: not offered in forms, values already set are kept
+     docs   documents with a value (mock count); KB use is counted from ECP_KB (KB metadata is kept as [label, value])
    Mock: changes are kept in this browser (localStorage ecp-meta-catalog); ?mock=reset clears them. */
 (function () {
-  var KEY = 'ecp-meta-catalog-v2';
+  var KEY = 'ecp-meta-catalog-v3';
   function L(at, by, t) { return { at: at, by: by, t: t }; }
   var FIELDS = [
     { key: 'phong_ban', label: 'Phòng ban', type: 'Dropdown', opts: ['Khối Khách hàng cá nhân', 'Khối Khách hàng doanh nghiệp', 'Khối Tín dụng', 'Khối Quản trị rủi ro', 'Khối Vận hành', 'Khối Nhân sự'],
@@ -31,20 +28,6 @@
     { key: 'vung_ap_dung', label: 'Vùng áp dụng', type: 'Dropdown', opts: ['Toàn quốc', 'Miền Bắc', 'Miền Trung', 'Miền Nam'], scope: 'both', use: 'filter', hint: 'Phạm vi địa lý của quy định.', docs: 0, active: false, by: 'Trần Minh Tuấn', at: '2026-07-14T08:45',
       log: [L('2026-10-28T10:00', 'Trần Minh Tuấn', 'Ngừng dùng: chưa có KB hay tài liệu nào dùng'), L('2026-07-14T08:45', 'Trần Minh Tuấn', 'Tạo trường')] }
   ];
-  /* object types a schema can describe; P1 has KB and document (add e.g. { role: 'Role' } later) */
-  var TARGETS = { kb: 'Knowledge Base', doc: 'Tài liệu' };
-  function seedSchemas() {
-    var on = FIELDS.filter(function (f) { return f.active !== false; });
-    var keys = function (t) { return on.filter(function (f) { return f.scope === 'both' || f.scope === t; }).map(function (f) { return f.key; }); };
-    return [
-      { id: 'kb-default', name: 'Metadata KB mặc định', target: 'kb', def: true, fields: keys('kb'),
-        log: [L('2026-10-05T16:40', 'Trần Minh Tuấn', 'Thêm trường Kênh'), L('2026-10-01T09:10', 'Nguyễn Lan', 'Thêm trường Đối tượng khách hàng'), L('2026-09-10T14:10', 'Trần Hải', 'Thêm trường Nghiệp vụ, Sản phẩm'),
-          L('2026-09-02T10:30', 'Nguyễn Lan', 'Tạo schema với trường Phòng ban, Lĩnh vực')] },
-      { id: 'doc-default', name: 'Metadata tài liệu mặc định', target: 'doc', def: true, fields: keys('doc'),
-        log: [L('2026-10-28T10:05', 'Trần Minh Tuấn', 'Gỡ trường Vùng áp dụng'), L('2026-10-20T11:05', 'Nguyễn Lan', 'Thêm trường Mức độ ưu tiên'), L('2026-10-05T16:40', 'Trần Minh Tuấn', 'Thêm trường Kênh'),
-          L('2026-08-02T14:15', 'Trần Hải', 'Tạo schema với trường Mã sản phẩm nội bộ, Ngày rà soát định kỳ')] }
-    ];
-  }
   var TYPES = { Text: 'Văn bản', Number: 'Số', Date: 'Ngày', Boolean: 'Có / Không', Dropdown: 'Danh sách chọn' };
   var SCOPES = { both: 'KB và tài liệu', kb: 'Chỉ KB', doc: 'Chỉ tài liệu' };
   var USES = { filter: 'Lọc', boost: 'Tăng điểm', display: 'Chỉ hiển thị' };
@@ -52,7 +35,7 @@
 
   var S;
   try { if (new URLSearchParams(location.search).get('mock') === 'reset') localStorage.removeItem(KEY); S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
-  if (!S || !Array.isArray(S.fields)) S = { fields: JSON.parse(JSON.stringify(FIELDS)), schemas: seedSchemas() };
+  if (!S || !Array.isArray(S.fields)) S = { fields: JSON.parse(JSON.stringify(FIELDS)) };
   S.fields.forEach(function (f) { if (f.active === undefined) f.active = true; if (!f.log) f.log = [L(f.at, f.by, 'Tạo trường')]; });
   function persist() { try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { return false; } }
   function now() { var d = new Date(), p = function (n) { return ('0' + n).slice(-2); }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()); }
@@ -63,8 +46,7 @@
   function get(key) { return S.fields.filter(function (f) { return f.key === key; })[0] || null; }
   function byLabel(l) { l = (l || '').trim().toLowerCase(); return S.fields.filter(function (f) { return f.label.toLowerCase() === l; })[0] || null; }
   function kbs(f) { var P = window.ECP_KB; return P ? P.all().filter(function (k) { return (k.meta || []).some(function (r) { return r[0].toLowerCase() === f.label.toLowerCase(); }); }) : []; }
-  function schemasOf(f) { return S.schemas.filter(function (s) { return s.fields.indexOf(f.key) >= 0; }); }
-  function inUse(f) { return f.docs > 0 || kbs(f).length > 0 || schemasOf(f).length > 0; }
+  function inUse(f) { return f.docs > 0 || kbs(f).length > 0; }
   function check(f, old) {
     if (!old && !/^[a-z][a-z0-9_]{1,39}$/.test(f.key)) return { field: 'key', err: 'Key gồm chữ thường không dấu, số và dấu gạch dưới, bắt đầu bằng chữ, 2–40 ký tự.' };
     if (!old && get(f.key)) return { field: 'key', err: 'Đã có key "' + f.key + '".' };
@@ -74,13 +56,10 @@
     if (!f.hint) return { field: 'hint', err: 'Mô tả cho agent biết trường này dùng để làm gì khi tìm kiếm.' };
     return null;
   }
-  /* a new field joins the default schema of each object type its scope allows */
   function add(f) {
     var c = check(f); if (c) return c;
     f.active = true; f.docs = 0; f.by = ME; f.at = now(); f.log = [L(f.at, ME, 'Tạo trường')]; S.fields.push(f);
-    var to = S.schemas.filter(function (s) { return s.def && (f.scope === 'both' || f.scope === s.target); });
-    to.forEach(function (s) { s.fields.push(f.key); log(s, 'Thêm trường ' + f.label); });
-    return persist() ? { ok: f, schemas: to } : { err: 'Không lưu được. Hãy thử lại.' };
+    return persist() ? { ok: f } : { err: 'Không lưu được. Hãy thử lại.' };
   }
   function diffText(f, p) {
     var t = [];
@@ -104,32 +83,13 @@
   }
   function remove(key) { var f = get(key); if (!f || inUse(f)) return false; S.fields.splice(S.fields.indexOf(f), 1); return persist(); }
 
-  /* ---------- schemas ---------- */
-  function schemas() { return S.schemas.slice(); }
-  function schema(id) { return S.schemas.filter(function (s) { return s.id === id; })[0] || null; }
-  function defSchema(target) { return S.schemas.filter(function (s) { return s.def && s.target === target; })[0]; }
-  /* fields a schema of `target` may hold, not in it yet (active, scope allows the type) */
-  function candidates(s) { return S.fields.filter(function (f) { return f.active && s.fields.indexOf(f.key) < 0 && (f.scope === 'both' || f.scope === s.target); }); }
-  function addFields(id, keys) {
-    var s = schema(id); keys.forEach(function (k) { if (s.fields.indexOf(k) < 0) s.fields.push(k); });
-    log(s, 'Thêm trường ' + keys.map(function (k) { return get(k).label; }).join(', ')); return persist();
-  }
-  function removeField(id, key) { var s = schema(id); s.fields = s.fields.filter(function (k) { return k !== key; }); log(s, 'Gỡ trường ' + get(key).label); return persist(); }
-  function createSchema(o) {
-    if (!o.name) return { field: 'name', err: 'Nhập tên schema.' };
-    if (S.schemas.some(function (s) { return s.name.toLowerCase() === o.name.toLowerCase(); })) return { field: 'name', err: 'Đã có schema tên "' + o.name + '".' };
-    var s = { id: 's-' + Date.now(), name: o.name, target: o.target, def: false, fields: o.fields.slice(), log: [] };
-    log(s, 'Tạo schema' + (s.fields.length ? ' với trường ' + s.fields.map(function (k) { return get(k).label; }).join(', ') : ''));
-    S.schemas.push(s); return persist() ? { ok: s } : { err: 'Không lưu được. Hãy thử lại.' };
-  }
-  /* fields of the default schema of an object type; forms offer only active ones */
-  function fieldsOf(target) { return defSchema(target).fields.map(get).filter(Boolean); }
+  /* fields an object type (kb | doc) may carry, by scope; forms offer only active ones */
+  function fieldsOf(target) { return S.fields.filter(function (f) { return f.scope === 'both' || f.scope === target; }); }
   function forKb() { return fieldsOf('kb').filter(function (f) { return f.active; }); }
   function forDoc() { return fieldsOf('doc').filter(function (f) { return f.active; }); }
-  /* a document inherits the KB value of a field only when the field is in both default schemas */
-  function inherits(label) { var f = byLabel(label); return !!f && defSchema('kb').fields.indexOf(f.key) >= 0 && defSchema('doc').fields.indexOf(f.key) >= 0; }
+  /* a document inherits the KB value of a field only when the field applies to both KB and document */
+  function inherits(label) { var f = byLabel(label); return !!f && f.scope === 'both'; }
 
-  window.ECP_META = { TYPES: TYPES, SCOPES: SCOPES, USES: USES, TARGETS: TARGETS, all: all, get: get, byLabel: byLabel, kbs: kbs, schemasOf: schemasOf, inUse: inUse,
-    add: add, update: update, remove: remove, schemas: schemas, schema: schema, defSchema: defSchema, candidates: candidates, addFields: addFields, removeField: removeField,
-    createSchema: createSchema, fieldsOf: fieldsOf, forKb: forKb, forDoc: forDoc, inherits: inherits };
+  window.ECP_META = { TYPES: TYPES, SCOPES: SCOPES, USES: USES, all: all, get: get, byLabel: byLabel, kbs: kbs, inUse: inUse,
+    add: add, update: update, remove: remove, fieldsOf: fieldsOf, forKb: forKb, forDoc: forDoc, inherits: inherits };
 })();
