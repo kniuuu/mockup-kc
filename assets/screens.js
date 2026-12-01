@@ -69,6 +69,7 @@
   var CONSUMER_NAV = ['enterprise-search-home.html', 'knowledge-graph.html', 'ek-overview-grid.html', 'ek-overview-list.html', 'settings.html'];
   function getRole() {
     var r = params.get('role');
+    if (r && ROLE_LABEL[r]) { try { localStorage.setItem('ecp-role', r); } catch (e) {} }   // ?role= sticks for the next pages
     if (!r) { try { r = localStorage.getItem('ecp-role'); } catch (e) {} }
     return ROLE_LABEL[r] ? r : 'owner';
   }
@@ -216,8 +217,7 @@
       '<div class="up-row"><span id="dark-lbl" data-i18n="common.darkMode">Giao diện tối</span><span class="switch-wrap"><span class="muted" id="dark-state">Light</span><button class="switch" id="dark-switch" type="button" role="switch" aria-checked="false" aria-labelledby="dark-lbl" aria-describedby="dark-state"></button></span></div>' +
       '<div class="up-row"><span id="lang-lbl" data-i18n-skip>Ngôn ngữ / Language</span><span class="lang-seg" role="group" aria-labelledby="lang-lbl" data-exclusive data-lang-switch data-i18n-skip><button type="button" lang="vi" data-lang="vi" aria-label="Tiếng Việt" aria-pressed="' + (curLang === 'vi') + '">VI</button><button type="button" lang="en" data-lang="en" aria-label="English" aria-pressed="' + (curLang === 'en') + '">EN</button></span></div>' +
       '<button class="up-row up-item" type="button" data-i18n="common.logout">Đăng xuất</button>';
-    // the web account menu has no role row (roles come from the session): the mock role switch shows only with ?rolesw=1 (?role=<r> still sets the role)
-    if (!params.get('rolesw')) pop.querySelector('.role-seg').parentNode.style.display = 'none';
+    // mock role switch (the web app takes roles from the session): always shown in the mockup so reviewers can switch to System Admin
     wrap.appendChild(pop);
     // the button shows the name above the role (role text set by syncRole); the static markup still has avatar + "Owner ▾"
     var oldRole = btn.querySelector('.role');
