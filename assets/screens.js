@@ -90,7 +90,7 @@
   // Consumer sidebar: show only Enterprise Search, Knowledge Graph, Overview; hide empty sections.
   // Planned ("Sắp có") screens and Taxonomy / Package Templates / Thay đổi & Phê duyệt are hidden for every role for now
   // (the pages still open by URL).
-  var HIDDEN_NAV = ['quality-eval-lab.html', 'quality-gaps.html', 'quality-overview.html', 'quality-feedback.html', 'usage-retrieval.html',
+  var HIDDEN_NAV = ['quality-gaps.html', 'quality-overview.html', 'quality-feedback.html', 'usage-retrieval.html',
     'serving-performance.html', 'knowledge-value.html', 'config-taxonomy.html', 'config-templates.html', 'changes-approval-v2.html'];
   function syncSidebarRole(r) {
     var limited = r === 'consumer';
