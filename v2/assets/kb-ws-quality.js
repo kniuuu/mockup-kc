@@ -7,6 +7,9 @@
     extraction: 'Chất lượng trích xuất', resolution: 'Phân giải thực thể', wrongrel: 'Quan hệ sai', ontology: 'Vi phạm ontology',
     duplicate: 'Thực thể trùng', noevidence: 'Thiếu bằng chứng nguồn', conflict: 'Tri thức mâu thuẫn'
   };
+  /* document-level group "Trùng lặp và thay thế tài liệu" (kb-ws-quality-doc.js) */
+  var DOCQ = window.KBQ_DOC;
+  if (DOCQ) GROUPS[DOCQ.group[0]] = DOCQ.group[1];
   var SEV = { high: ['Cao', 'is-high', 'chip-error'], mid: ['Trung bình', 'is-mid', 'chip-warning'], low: ['Thấp', 'is-low', 'chip-success'] };
   var ST = { open: ['Chưa xử lý', 'chip-error'], review: ['Đang kiểm tra', 'chip-info'], done: ['Đã xử lý', 'chip-success'] };
   var SRCDOC = 'Quy định cấp tín dụng kênh số';
@@ -49,6 +52,7 @@
       ev: [{ doc: SRCDOC, loc: 'Điều 6, trang 8', q: 'Khoản vay vượt hạn mức kênh số chuyển Hội Đồng Tín Dụng xem xét.' }],
       note: 'Cùng một cấp phê duyệt, khác cách viết hoa giữa hai văn bản.' }
   ];
+  if (DOCQ) ISSUES = ISSUES.concat(DOCQ.issues);
   var Q = { sev: '', g: '', q: '', sel: ISSUES[0].id }, W, pane;
 
   function esc(s) { return W.esc(s); }
@@ -56,8 +60,9 @@
   function open() { return ISSUES.filter(function (x) { return x.st !== 'done'; }); }
   function list() {
     var q = W.norm(Q.q.trim());
-    return ISSUES.filter(function (x) { return (!Q.sev || x.sev === Q.sev) && (!Q.g || x.g === Q.g) && (!q || W.norm(x.t + ' ' + x.id + ' ' + GROUPS[x.g]).indexOf(q) !== -1); });
+    return ISSUES.filter(function (x) { return (!Q.sev || x.sev === Q.sev) && (!Q.g || x.g === Q.g) && (!q || W.norm(x.t + ' ' + x.id + ' ' + gLabel(x)).indexOf(q) !== -1); });
   }
+  function gLabel(x) { return GROUPS[x.g] + (x.obj.k === 'doc' ? ' · ' + DOCQ.typeLabel(x) : ''); }
   function sevChip(s) { return '<span class="chip ' + SEV[s][2] + ' qa-sev ' + SEV[s][1] + '"><span class="qa-sev-ico" aria-hidden="true"></span>' + SEV[s][0] + '</span>'; }
   function stChip(s) { return '<span class="chip ' + ST[s][1] + '">' + ST[s][0] + '</span>'; }
 
@@ -74,7 +79,7 @@
       '<span class="qa-search"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input class="input input-sm" type="search" placeholder="Tìm vấn đề" aria-label="Tìm vấn đề" data-qa-q value="' + esc(Q.q) + '"></span></div>' +
       (l.length ? '<div class="table-scroll"><table class="table qa-table"><caption class="sr-only">Vấn đề chất lượng tri thức</caption><thead><tr><th scope="col">Vấn đề</th><th scope="col">Đối tượng</th><th scope="col">Mức độ</th><th scope="col">Trạng thái</th></tr></thead><tbody>' +
         l.map(function (x) {
-          return '<tr data-qa-row="' + x.id + '" tabindex="0" aria-selected="' + (Q.sel === x.id) + '"' + (Q.sel === x.id ? ' class="is-sel"' : '') + '><td><span class="qa-t">' + esc(x.t) + '</span><span class="qa-g muted">' + GROUPS[x.g] + '</span></td><td class="mono nowrap">' + x.id + '</td><td>' + sevChip(x.sev) + '</td><td>' + stChip(x.st) + '</td></tr>';
+          return '<tr data-qa-row="' + x.id + '" tabindex="0" aria-selected="' + (Q.sel === x.id) + '"' + (Q.sel === x.id ? ' class="is-sel"' : '') + '><td><span class="qa-t">' + esc(x.t) + '</span><span class="qa-g muted">' + gLabel(x) + '</span></td><td class="mono nowrap">' + x.id + '</td><td>' + sevChip(x.sev) + '</td><td>' + stChip(x.st) + '</td></tr>';
         }).join('') + '</tbody></table></div>'
         : '<div class="qa-empty"><b>Không có vấn đề phù hợp</b><span class="muted">Thử bỏ bộ lọc hoặc từ khóa.</span><button class="btn btn-ghost btn-sm" type="button" data-qa-clear>Xóa lọc</button></div>') +
       '<div class="qa-foot"><span>Hiển thị ' + l.length + '/' + ISSUES.length + ' vấn đề</span><span class="muted">Lỗi kỹ thuật (chunk chưa embedding, job lỗi) theo dõi ở <a class="link" href="kb-workspace.html?kb=' + W.kb.id + '&amp;tab=construction">Construction</a></span></div></section>';
@@ -88,6 +93,7 @@
   function detail() {
     var x = byId(Q.sel);
     if (!x) return '<section class="card ov-panel qa-det"><div class="ov-phead"><h2>Chi tiết vấn đề</h2></div><p class="muted qa-pad">Chọn một vấn đề trong danh sách để xem chi tiết.</p></section>';
+    if (x.obj.k === 'doc') { x.sevChip = sevChip(x.sev); x.stChipHtml = stChip(x.st); x.gName = GROUPS[x.g]; return DOCQ.detail(x); }
     return '<section class="card ov-panel qa-det" aria-live="polite"><div class="ov-phead"><h2>Chi tiết vấn đề</h2></div><div class="qa-pad">' +
       '<div class="qa-dhead"><h3>' + esc(x.t) + '</h3><span class="qa-dchips">' + sevChip(x.sev) + '<span class="chip chip-neutral mono">' + x.id + '</span></span></div>' +
       '<p class="qa-meta muted text-sm">' + GROUPS[x.g] + ' · ' + stChip(x.st) + '</p>' +
@@ -108,6 +114,8 @@
 
   window.KBWS.quality = function (p) {
     W = window.KBWS; pane = p;
+    if (DOCQ) DOCQ.init(W);
+    var g0 = new URLSearchParams(location.search).get('qg'); if (g0 && GROUPS[g0]) { Q.g = g0; var f0 = list()[0]; if (f0) Q.sel = f0.id; }
     /* a new, empty KB has no extracted knowledge to check yet */
     if (W.kb.created) { pane.innerHTML = '<section class="card empty"><h2 class="empty-title">Chưa có vấn đề cần xử lý</h2><p class="empty-body">Vấn đề chất lượng xuất hiện sau khi tài liệu của Knowledge Base được xử lý.</p></section>'; return; }
     render();
@@ -118,6 +126,7 @@
       /* one "Hiệu chỉnh" button for every group; the form per group lives in kb-ws-quality-fix.js.
          The status changes only in the done callback, i.e. after the (mock) save succeeded. */
       if (e.target.closest('[data-qa-fix]')) { var x = byId(Q.sel); return W.qaFix(x, GROUPS[x.g], function (msg) { x.st = 'done'; x.fixed = msg; render(); W.toast('Đã lưu hiệu chỉnh ' + x.id + '. Bản mẫu chưa có API: thay đổi chỉ lưu trên trang này.'); }); }
+      if ((b = e.target.closest('[data-qd-act]'))) { var dx = byId(Q.sel); return DOCQ.act(dx, b.getAttribute('data-qd-act'), function (res) { dx.st = 'done'; render(); W.toast('Đã xử lý ' + dx.id + ': ' + res + '.'); }); }
       if ((b = e.target.closest('[aria-disabled="true"]'))) { e.preventDefault(); return; }
       if ((b = e.target.closest('[data-qa-row]'))) { Q.sel = b.getAttribute('data-qa-row'); render(true); }
     });

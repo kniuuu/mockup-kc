@@ -81,12 +81,14 @@
     var e = EFF[d.eff];
     return '<span class="chip ' + e.chip + ' mono ws-ver" data-ecp-tip tabindex="0" title="' + e.label + '">' + esc(d.ver) + '</span>';
   }
+  /* Quality › Trùng lặp và thay thế tài liệu: A stays effective until B is published, then becomes "Đã thay thế" */
+  function qdState(d) { var q = window.KBQ_DOC && KBQ_DOC.docState(d.id); return q ? ' <span class="chip chip-warning qd-dstate" title="Đã xác nhận ở ' + q.issue + '; A chuyển Đã thay thế khi ' + q.by + ' có hiệu lực">Chờ thay thế bởi ' + q.by + '</span>' : ''; }
   function row(d) {
     return '<tr data-doc="' + d.id + '"' + (sel[d.id] ? ' class="selected"' : '') + (d.eff === 'off' ? ' data-off' : '') + '>' +
       '<td class="ws-ck"><input type="checkbox" data-ck="' + d.id + '"' + (sel[d.id] ? ' checked' : '') + ' aria-label="Chọn ' + esc(d.name) + '"></td>' +
       '<td class="c-type"><span class="file-ico sm ft-' + d.kind + '">' + KIND[d.kind] + '</span></td>' +
       '<td><a class="link bold ws-doc-link" href="kb-document.html?kb=' + kb.id + '&amp;doc=' + d.id + '">' + esc(d.name) + '</a><div class="ws-src"><span class="mono">' + d.code + '</span> · ' + esc(SRC[d.src]) + '</div></td>' +
-      '<td>' + verChip(d) + '</td>' +
+      '<td>' + verChip(d) + qdState(d) + '</td>' +
       '<td class="nowrap">' + esc(d.by) + '</td>' +
       '<td class="nowrap tnum muted">' + date(d.at) + '</td>' +
       '<td><button type="button" role="switch" class="switch switch-sm" data-eff-switch="' + d.id + '" aria-checked="' + (d.eff === 'on') + '" aria-label="Hiệu lực của ' + esc(d.name) + '" title="' + (d.eff === 'on' ? 'Có hiệu lực: bấm để chuyển sang hết hiệu lực' : 'Hết hiệu lực: bấm để chuyển sang có hiệu lực') + '"></button></td>' +
