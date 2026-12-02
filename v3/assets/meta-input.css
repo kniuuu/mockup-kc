@@ -1,0 +1,35 @@
+/* Metadata value controls (meta-input.js), one per data type */
+.mi { display: flex; flex-direction: column; gap: var(--sp-1); width: 100%; min-width: 0; }
+.mi [hidden] { display: none !important; }
+.mi > .input, .mi select.input { width: 100%; }
+.mi-err { font-size: var(--fs-sm); }
+.mi [aria-invalid="true"] { border-color: var(--chip-error-fg); }
+
+/* number with unit: [ 85,5 | % ] */
+.mi-affix { display: flex; align-items: stretch; width: 100%; }
+.mi-affix .input { flex: 1; min-width: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.mi-unit { display: inline-flex; align-items: center; padding: 0 var(--sp-3); border: 1px solid var(--border-strong); border-left: 0; border-radius: 0 var(--r-control) var(--r-control) 0; background: var(--surface-2); color: var(--muted); font-size: var(--fs-sm); }
+
+/* date / datetime: text in dd/mm/yyyy (hh:mm) + calendar button that opens the native picker */
+.mi-pick { position: relative; display: flex; width: 100%; }
+.mi-pick .input { flex: 1; min-width: 0; padding-right: 36px; }
+.mi-cal { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--r-control); background: none; color: var(--muted); cursor: pointer; }
+.mi-cal:hover { background: var(--surface-2); color: var(--text); }
+.mi-cal:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 0; }
+.mi-cal .ico { width: 16px; height: 16px; }
+.mi-native { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+
+/* boolean: Có / Không segmented, "Chưa gán" when neither is chosen */
+.mi-bool { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); }
+.mi-seg { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--border); border-radius: var(--r-control); background: var(--field-bg); }
+.mi-segopt { position: relative; display: inline-flex; margin: 0; cursor: pointer; }
+.mi-segopt input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.mi-segopt span { display: inline-flex; align-items: center; height: calc(var(--h-sm) - 6px); padding: 0 var(--sp-3); border-radius: var(--r-control); font-size: var(--fs-body); color: var(--text); }
+.mi-segopt input:checked + span { background: var(--surface); font-weight: 700; box-shadow: 0 0 0 1px var(--border-strong); }
+.mi-segopt input:focus-visible + span { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+
+/* enum, multiple: chosen values as chips + a select to add one more */
+.mi-multi { box-sizing: border-box; width: 100%; display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1); min-height: var(--h-sm); padding: 2px var(--sp-1); border: 1px solid var(--border-strong); border-radius: var(--r-control); background: var(--surface); }
+.mi-chips { display: contents; }
+.mi-multi .mi-madd { flex: 1; min-width: 140px; width: auto; height: calc(var(--h-sm) - 6px); border: 0; background-color: transparent; }
+.mi-vchips { display: inline-flex; flex-wrap: wrap; gap: var(--sp-1); }

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="vi" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thay đổi &amp; Phê duyệt (v2) · MSB Context Platform</title>
+<link rel="stylesheet" href="assets/shell.css">
+<link rel="stylesheet" href="assets/screens.css">
+<script src="assets/i18n.js"></script><script src="assets/ecp-taxonomy.js"></script><script src="assets/kb-data.js"></script><script src="assets/screens.js"></script><script src="assets/cr-data.js"></script>
+<link rel="stylesheet" href="assets/command-center.css">
+<link rel="stylesheet" href="assets/cr-approval.css">
+</head>
+<body>
+<div class="app">
+<header class="app-header"><div class="hdr-brand"><img class="logo logo-light" src="assets/msb_logo_black.svg" alt="MSB" height="20"><img class="logo logo-dark" src="assets/msb_logo_white.svg" alt="MSB" height="20"><img class="logo-symbol" src="assets/msb_symbol.svg" alt="MSB" width="40" height="23"><span class="brand-text">Context<br>Platform</span><button class="sb-toggle" type="button" aria-controls="sidebar" aria-expanded="true" aria-label="Thu gọn sidebar"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button></div><div class="hdr-main"><nav class="breadcrumb" aria-label="Breadcrumb"><a data-i18n="common.qualityImprovement" href="changes-approval-v2.html">Chất lượng &amp; Cải tiến</a><span class="sep" aria-hidden="true">›</span><span data-i18n="common.changesApproval" class="crumb-current" aria-current="page">Thay đổi &amp; Phê duyệt</span></nav><label data-i18n="common.quickSearch" class="sr-only" for="qs">Tìm kiếm nhanh</label><input data-i18n-attr="placeholder:ca2.h.qs" id="qs" class="global-search" type="search" placeholder="Tìm request theo mã, tiêu đề, tên hoặc mã tài liệu…"><div class="user-menu"><button data-i18n-attr="aria-label:common.accountNguyenLanRoleOwner" class="user-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="user-pop" aria-label="Tài khoản Nguyễn Lan, vai trò Owner"><span class="avatar" aria-hidden="true">NL</span><span class="role" aria-hidden="true">Owner ▾</span></button></div></div></header>
+<aside class="sidebar" id="sidebar"><nav data-i18n-attr="aria-label:common.mainNavigation" class="sidebar-nav" aria-label="Điều hướng chính"><div id="sb"><div class="nav-section"><ul><li><a class="nav-item" href="dashboard.html" title="Overview" aria-label="Overview" data-i18n-skip><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="nav-text">Overview</span></a></li></ul></div><div class="nav-section"><div class="nav-label" data-i18n-skip>Knowledge Service</div><ul><li><a class="nav-item" href="ek-overview-list.html" title="Knowledge Base List" aria-label="Knowledge Base List" data-i18n-skip><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg><span class="nav-text">Knowledge Base List</span></a></li><li><a class="nav-item" href="ek-overview-list.html?create=1" title="Create Knowledge Base" aria-label="Create Knowledge Base" data-i18n-skip><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/></svg><span class="nav-text">Create Knowledge Base</span></a></li></ul></div><div class="nav-section"><ul><li><a class="nav-item" href="admin-config.html" title="Administration" aria-label="Administration" data-i18n-skip><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span class="nav-text">Administration</span></a></li></ul></div></div></nav></aside>
+<main class="app-main ca2-main" id="main"><h1 class="sr-only" data-i18n="ca2.h.title">Thay đổi &amp; Phê duyệt</h1>
+<section class="card ca2-card" data-i18n-attr="aria-label:ca2.h.title" aria-label="Thay đổi &amp; Phê duyệt">
+  <div class="ca2-top">
+    <div class="tabs" role="tablist" data-i18n-attr="aria-label:ca2.h.title" aria-label="Thay đổi &amp; Phê duyệt" id="ca2-tabs">
+      <button type="button" role="tab" id="ca2-tab-PENDING" data-queue="PENDING" aria-controls="ca2-pane" aria-selected="true" tabindex="0"><span data-i18n="ca2.h.pending">Chờ duyệt</span><span class="ca2-count" id="ca2-n" hidden></span></button>
+      <button type="button" role="tab" id="ca2-tab-DECIDED" data-queue="DECIDED" aria-controls="ca2-pane" aria-selected="false" tabindex="-1"><span data-i18n="ca2.h.history">Lịch sử duyệt</span></button>
+    </div>
+    <span class="ca2-tools"><label class="sr-only" for="ca2-kb" data-i18n="ca2.h.kbFilter">Lọc theo tri thức</label><select class="input select ca2-sel" id="ca2-kb"></select></span>
+  </div>
+  <div id="ca2-pane" role="tabpanel" aria-labelledby="ca2-tab-PENDING" class="ca2-pane">
+    <div class="ca2-bulk" id="ca2-bulk" role="region" data-i18n-attr="aria-label:ca2.h.selRegion" aria-label="Request đã chọn" hidden></div>
+    <ul class="ca2-crs" id="ca2-crs" data-i18n-attr="aria-label:web.ca.presetCrs" aria-label="Yêu cầu thay đổi preset chờ duyệt" hidden></ul>
+    <div class="table-wrap ca2-scroll" id="ca2-list"></div>
+    <div class="ek-foot" id="ca2-pager" hidden></div>
+  </div>
+</section>
+</main>
+</div>
+<script src="assets/cr-approval.js"></script>
+</body>
+</html>

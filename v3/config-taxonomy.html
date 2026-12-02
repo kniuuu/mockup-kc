@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="vi" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taxonomy Management · MSB Context Platform</title>
+<link rel="stylesheet" href="assets/shell.css">
+<link rel="stylesheet" href="assets/screens.css">
+<script src="assets/i18n.js"></script><script src="assets/ecp-taxonomy.js"></script><script src="assets/screens.js"></script><script src="assets/versions.js"></script><script src="assets/version-diff.js"></script>
+<link rel="stylesheet" href="assets/command-center.css">
+</head>
+<body>
+<div class="app">
+<header class="app-header"><div class="hdr-brand"><img class="logo logo-light" src="assets/msb_logo_black.svg" alt="MSB" height="20"><img class="logo logo-dark" src="assets/msb_logo_white.svg" alt="MSB" height="20"><img class="logo-symbol" src="assets/msb_symbol.svg" alt="MSB" width="40" height="23"><span class="brand-text">Context<br>Platform</span><button class="sb-toggle" type="button" aria-controls="sidebar" aria-expanded="true" aria-label="Thu gọn sidebar"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button></div><div class="hdr-main"><nav class="breadcrumb" aria-label="Breadcrumb"><a data-i18n="common.knowledgeConfiguration" href="config-taxonomy.html">Quản trị ngữ cảnh</a><span class="sep" aria-hidden="true">›</span><a href="config-taxonomy.html">Taxonomy Management</a><span class="sep" aria-hidden="true">›</span><span id="crumb-preset" class="crumb-preset"></span><span class="crumb-slot" id="crumb-add"><details class="tax-add-menu" id="tax-add"><summary class="crumb-action tax-add-btn">+ <span data-i18n="common.add">Thêm</span></summary><div class="menu" role="menu" data-tax-add-menu></div></details></span></nav><div class="user-menu"><button data-i18n-attr="aria-label:common.accountNguyenLanRoleOwner" class="user-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="user-pop" aria-label="Tài khoản Nguyễn Lan, vai trò Owner"><span class="avatar" aria-hidden="true">NL</span><span class="role" aria-hidden="true">Owner ▾</span></button></div></div></header>
+<aside class="sidebar" id="sidebar"><nav data-i18n-attr="aria-label:common.mainNavigation" class="sidebar-nav" aria-label="Điều hướng chính"><div id="sb"><div class="nav-section"><ul><li><a class="nav-item" href="dashboard.html" title="Overview" aria-label="Overview" data-i18n-skip><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="nav-text">Overview</span></a></li></ul></div><div class="nav-section"><div class="nav-label" data-i18n-skip>Knowledge Service</div><ul><li><a class="nav-item" href="ek-overview-list.html" title="Knowledge Base List" aria-label="Knowledge Base List" data-i18n-skip><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg><span class="nav-text">Knowledge Base List</span></a></li><li><a class="nav-item" href="ek-overview-list.html?create=1" title="Create Knowledge Base" aria-label="Create Knowledge Base" data-i18n-skip><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/></svg><span class="nav-text">Create Knowledge Base</span></a></li></ul></div><div class="nav-section"><ul><li><a class="nav-item" href="admin-config.html" title="Administration" aria-label="Administration" data-i18n-skip><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span class="nav-text">Administration</span></a></li></ul></div></div></nav></aside>
+<main class="app-main cfg-main tax-cfg-main" id="main"><h1 class="sr-only">Taxonomy Management</h1>
+<div class="cfg-split tax-split">
+<section class="card fill-card cfg-card" aria-labelledby="tax-h"><h2 id="tax-h" class="sr-only" data-i18n="cfg.tax.heading">Taxonomy theo phạm vi tri thức</h2>
+<div class="preset-bar" data-preset-bar="taxonomy" hidden></div>
+<div class="art-head tax-head" data-tax-pending hidden></div>
+<div class="tax-cols" data-tax-cols>
+<nav class="tax-types" aria-labelledby="tax-types-h"><h3 class="tax-types-h" id="tax-types-h"><span data-i18n="cfg.tax.tagTypes">Nhóm tag</span><span data-tax-type-count>0</span></h3><ul data-tax-type-list role="tree" aria-labelledby="tax-types-h"></ul></nav>
+<div class="tax-col2" data-tax-col2></div>
+<aside class="card fill-card cfg-side tax-detail" id="tax-detail" aria-labelledby="tax-detail-h tax-hero-n">
+<div class="cfg-side-head"><div><div class="bold" id="tax-detail-h" data-tax-detail-title data-i18n-skip></div><div class="text-xs muted" data-tax-detail-sub data-i18n-skip></div></div><button class="btn btn-secondary btn-sm tax-edit-btn" type="button" data-tax-edit-btn hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg><span data-tax-edit-label>Sửa</span></button><button class="icon-btn" type="button" data-panel-toggle="tax-detail" aria-controls="tax-detail" aria-expanded="true" aria-label="Thu gọn chi tiết" title="Thu gọn chi tiết" data-i18n-attr="aria-label:cfg.tax.collapseDetail;title:cfg.tax.collapseDetail"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div>
+<div class="fill-body cfg-side-body" data-tax-detail-body data-i18n-skip></div>
+</aside>
+<div class="tax-resizer" data-tax-resize="c1" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Đổi độ rộng cột nhóm tag" data-i18n-attr="aria-label:cfg.tax.resizeTypes" aria-valuemin="0" aria-valuemax="40"></div>
+<div class="tax-resizer" data-tax-resize="c3" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Đổi độ rộng cột chi tiết" data-i18n-attr="aria-label:cfg.tax.resizeDetail" aria-valuemin="0" aria-valuemax="40"></div>
+<button class="icon-btn cfg-reopen" type="button" data-panel-toggle="tax-detail" aria-controls="tax-detail" aria-expanded="true" aria-label="Hiện chi tiết" title="Hiện chi tiết" data-i18n-attr="aria-label:cfg.tax.showDetail;title:cfg.tax.showDetail"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+</div>
+</section>
+</div>
+</main>
+</div>
+</body>
+</html>
