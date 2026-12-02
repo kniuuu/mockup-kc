@@ -22,6 +22,8 @@
   function fresh() { return KB.isEmpty(W.kb); }
 
   function upload() {
+    /* a KB that has not been through Construction yet: documents (with their metadata) are managed in Setup › Upload Documents */
+    if (fresh() && window.KBSetup) return KBSetup.open(3);
     var files = fresh() ? NEWKB_FILES : MORE_FILES, meta = W.kb.meta || [], d = document.createElement('dialog'), extra = [];
     d.className = 'q-dialog up-dlg'; d.setAttribute('aria-labelledby', 'up-t'); d.setAttribute('data-i18n-skip', '');
     d.innerHTML = '<div class="kf-head"><h2 id="up-t">Tải tài liệu lên · ' + W.esc(W.kb.name) + '</h2><button class="icon-btn" type="button" data-x aria-label="Đóng">✕</button></div>' +
@@ -50,11 +52,10 @@
       if (b.hasAttribute('data-mdel')) { extra.splice(+b.getAttribute('data-mdel'), 1); rows(); return; }
       if (b.hasAttribute('data-ok')) {
         var picked = Array.prototype.map.call(d.querySelectorAll('[data-f]:checked'), function (c) { return files[+c.getAttribute('data-f')]; });
-        var run = { t0: Date.now(), at: new Date().toISOString().slice(0, 16), files: picked, fresh: fresh(), meta: extra.filter(function (r) { return r[0] && r[1]; }), id: 'TJ-' + (4900 + Math.floor(Math.random() * 90)) };
-        store(run);
-        if (run.fresh) KB.save(W.kb.id, { proc: { at: run.at, n: picked.length } });
-        d.close();
-        location.href = 'kb-workspace.html?kb=' + encodeURIComponent(W.kb.id) + '&tab=construction';
+        /* v3: uploading does not start processing; the Owner runs Construction from its tab */
+        var run = { pending: true, at: new Date().toISOString().slice(0, 16), files: picked, fresh: fresh(), meta: extra.filter(function (r) { return r[0] && r[1]; }), id: 'TJ-' + (4900 + Math.floor(Math.random() * 90)) };
+        store(run); d.close(); runBox();
+        W.toast('Đã tải lên ' + picked.length + ' tài liệu. Mở tab Construction và bấm Chạy Construction khi sẵn sàng.');
       }
     });
     count(); d.showModal();
@@ -73,6 +74,8 @@
   }
   function runBox() {
     var box = document.querySelector('[data-up-run]'), run = load(); if (!box) return;
+    if (!run && fresh() && window.KBSetup) { var su = KBSetup.state(W.kb.id); if (su && su.finished && su.docs.length) return pending(box, su.docs.map(function (x) { return x.name; }), 'Thiết lập ban đầu'); }
+    if (run && run.pending) return pending(box, run.files, 'Sources');
     if (!run || run.closed) { box.innerHTML = ''; return; }
     var i = run.done ? STEPS.length : Math.min(STEPS.length, Math.floor((Date.now() - run.t0) / STEP_MS));
     if (i >= STEPS.length && !run.done) { finish(run); W.toast(run.fresh ? 'Construction hoàn tất: Candidate Graph đã sẵn sàng ở Quality.' : 'Construction hoàn tất: phát hiện tài liệu trùng lặp / thay thế, xem ở Quality › AI Issues.'); }
@@ -87,12 +90,27 @@
     clearTimeout(timer); if (!run.done) timer = setTimeout(runBox, 500);
   }
 
+  /* documents uploaded but not processed yet: the Owner starts Construction by hand */
+  function pending(box, names, from) {
+    box.innerHTML = '<section class="card up-run up-pend"><div class="up-rhead"><div><b>' + names.length + ' tài liệu chờ xử lý</b><span class="muted text-sm"> · tải lên ở ' + from + ' · chưa chạy Construction</span></div><span class="grow"></span><button type="button" class="btn btn-primary btn-sm" data-up-start>Chạy Construction</button></div>' +
+      '<ul class="up-plist">' + names.map(function (n) { return '<li>' + W.esc(n) + '</li>'; }).join('') + '</ul>' +
+      '<p class="muted text-sm">Construction chạy ' + STEPS.length + ' bước: ' + STEPS.map(function (s) { return s[0]; }).join(' → ') + '. Kết quả (Candidate Graph, chunk, AI Issues) hiện ở Quality.</p></section>';
+  }
+  function start() {
+    var run = load(), now = new Date().toISOString().slice(0, 16);
+    if (!run || run.done) { var su = KBSetup.state(W.kb.id); run = { at: now, files: su.docs.map(function (x) { return x.name; }), fresh: true, meta: [], id: 'TJ-' + (4900 + Math.floor(Math.random() * 90)) }; }
+    run.pending = false; run.t0 = Date.now(); run.at = now; store(run);
+    if (run.fresh) KB.save(W.kb.id, { proc: { at: run.at, n: run.files.length } });
+    runBox();
+  }
+
   window.KBWS.upload = function () { W = window.KBWS; KEY = 'ecp-v3-up-' + W.kb.id; upload(); };
   document.addEventListener('DOMContentLoaded', function () {
     W = window.KBWS; KEY = 'ecp-v3-up-' + W.kb.id;
     if (new URLSearchParams(location.search).get('mock') === 'reset') store(null);
     var box = document.querySelector('[data-up-run]'); if (!box) return;
     box.addEventListener('click', function (e) {
+      if (e.target.closest('[data-up-start]')) return start();
       var run = load(); if (!run) return;
       if (e.target.closest('[data-up-fast]')) { run.t0 = Date.now() - STEPS.length * STEP_MS; store(run); runBox(); }
       if (e.target.closest('[data-up-close]')) { run.closed = true; if (!run.done) { run.t0 = Date.now() - STEPS.length * STEP_MS; store(run); runBox(); run = load(); run.closed = true; } store(run); runBox(); }

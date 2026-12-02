@@ -144,21 +144,21 @@
   /* Create KB in one step (POST /knowledge-bases mock): name, domain, desc, tags, stewards, meta. The Owner is the signed-in user
      (the server takes it from the session, never from the form). An empty KB starts no processing job.
      Returns { kb } or { err } (duplicate name; ?mock=createfail simulates a server error). */
-  function ontName(id) { var p = ONT_PRESETS.filter(function (x) { return x.id === id; })[0]; return p ? p.name + ' v' + p.version : id; }
+  function ontName(id) { if (id === 'kb') return 'Ontology riêng của KB'; var p = ONT_PRESETS.filter(function (x) { return x.id === id; })[0]; return p ? p.name + ' v' + p.version : id; }
   function create(o) {
     var name = (o.name || '').trim();
     if (!name) return { err: 'Nhập tên Knowledge Base.', field: 'name' };
     if (new URLSearchParams(location.search).get('mock') === 'createfail') return { err: 'Không lưu được Knowledge Base (lỗi máy chủ, mã 503). Dữ liệu bạn nhập vẫn được giữ, hãy thử lại.' };
     if (all().some(function (k) { return k.name.trim().toLowerCase() === name.toLowerCase(); })) return { err: 'Đã có Knowledge Base tên "' + name + '". Hãy đặt tên khác.', field: 'name' };
     var owner = me() || 'nl', at = nowIso();
-    var kb = { id: slug(name), code: nextCode(at), name: name, desc: (o.desc || '').trim(), domain: o.domain || 'ekg', ontology: o.ontology || 'global', srcs: [], ver: 'v0.1', owners: [owner],
+    var kb = { id: slug(name), code: nextCode(at), name: name, desc: (o.desc || '').trim(), domain: o.domain || 'ekg', ontology: o.ontology || 'kb', srcs: [], ver: 'v0.1', owners: [owner],
       stewards: [], tags: o.tags || [], meta: o.meta || [],
       counts: {}, updated: at, approval: ['changes', 'agent'], stewardAgent: false, delegations: [], created: { by: owner, at: at } };
     STATE.__new = (STATE.__new || []).concat([kb]);
     if (!persist()) { STATE.__new.pop(); return { err: 'Không lưu được Knowledge Base (bộ nhớ trình duyệt đầy). Hãy thử lại.' }; }
     KBS.push(JSON.parse(JSON.stringify(kb)));
     addLog(kb.id, { k: 'kb', t: 'Tạo Knowledge Base', d: 'KB ID: ' + kb.code + ' · Knowledge Domain: ' + DOMAINS[0].name, at: at, by: owner,
-      diff: [['Ontology preset', '', ontName(kb.ontology)], ['Owner', '', names(kb.owners)], ['Metadata', '', metaText(kb.meta)]] });
+      diff: [['Owner', '', names(kb.owners)], ['Metadata', '', metaText(kb.meta)]] });
     return { kb: get(kb.id) };
   }
   function base(id) { for (var i = 0; i < KBS.length; i++) if (KBS[i].id === id) return KBS[i]; return null; }
@@ -229,7 +229,6 @@
         ' data-i18n-attr="title:' + k + '" data-i18n-args="' + attrArgs({ n: n }) + '" title="' + esc(T(k, one ? s.tip[1] : s.tip[0], { n: n })) + '">' + esc(T('kbst.' + s.id, s.vi)) + '</span>';
     }).join('');
   }
-  function inactiveChip() { return '<span class="chip chip-neutral ecp-inactive" data-i18n="kbst.inactive">' + esc(T('kbst.inactive', 'Ngừng hoạt động')) + '</span>'; }
   function tagsHtml(kb, opts) { return (kb.tags || []).map(function (t) { return TAXO.tagHtml(t, opts); }).join(''); }
   // role label + first person + "+N" (full list in the tooltip)
   function people(ids, label, av2, compact) {
@@ -276,12 +275,13 @@
       '<p class="kb-desc clamp-2" data-i18n-skip>' + esc(kb.desc) + '</p>' +
       ((kb.tags || []).length ? '<div class="row-wrap kb-tags">' + tagsHtml(kb) + '</div>' : '') + // left out when there are no tags
       '<div class="people">' + people(kb.owners, 'Owner') + '</div>' +
-      (kb.active ? '' : '<div class="badges kb-status">' + inactiveChip() + '</div>') + // KB list shows no workflow status chips (Đề xuất, Chờ duyệt, Unverified…); only "Ngừng hoạt động"
       '<div class="kb-foot"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg><span class="grow"><time datetime="' + kb.updated + '" data-kb-rel="' + kb.updated + '" data-kb-rel-pre></time></span>' +
         // web: the version chip is green on an active KB, neutral on an inactive one
-        verChip(kb) + '</div>';
+        stChip(kb) + verChip(kb) + '</div>';
     fmtRel(el);
   }
+  // v3: KB status on every card: Active / Inactive
+  function stChip(kb) { return '<span class="chip ' + (kb.active ? 'chip-success' : 'chip-neutral') + ' kb-st">' + (kb.active ? 'Active' : 'Inactive') + '</span>'; }
   // version chip (grid + list): green = KB in effect, grey = expired (inactive); the tooltip names the state
   function verChip(kb) {
     var k = kb.active ? 'ek.stActive' : 'esr.statusExpired';

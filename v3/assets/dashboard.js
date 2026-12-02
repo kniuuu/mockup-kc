@@ -44,8 +44,8 @@
     var kbs = P.all(), docs = 0; kbs.forEach(function (k) { docs += DOCS[k.id] || 0; });
     var q = s.reduce(function (a, x) { return a + x.v; }, 0), prev = Math.round(q * PREV[PERIOD]), dq = (q - prev) / prev;
     var T = [
-      ['Knowledge Base', num(kbs.length), 'đang hoạt động', 'ek-overview-list.html'],
-      ['Tài liệu', num(docs), '+' + num(PERIOD === 7 ? 36 : PERIOD === 30 ? 148 : 402) + ' trong ' + PERIOD + ' ngày', 'ek-overview-list.html'],
+      ['Knowledge Base', num(kbs.length), 'đang hoạt động', 'ek-overview-grid.html'],
+      ['Tài liệu', num(docs), '+' + num(PERIOD === 7 ? 36 : PERIOD === 30 ? 148 : 402) + ' trong ' + PERIOD + ' ngày', 'ek-overview-grid.html'],
       ['Entity · Relationship', num(18420) + ' · ' + num(41365), 'trong Knowledge Graph', 'knowledge-graph.html'],
       ['Lượt hỏi đáp & tìm kiếm', num(q), (dq >= 0 ? '▲ ' : '▼ ') + pct(Math.abs(dq)) + ' so với ' + PERIOD + ' ngày trước', 'enterprise-search-home.html', dq >= 0 ? 'is-up' : 'is-down'],
       ['Câu trả lời có trích dẫn', pct(0.934), 'trên tổng câu trả lời của Ask', 'enterprise-search-home.html'],
@@ -163,7 +163,7 @@
         '<section class="card db-card db-wide" aria-labelledby="db-h1"><div class="db-chead"><h2 class="card-title" id="db-h1">Lượt hỏi đáp & tìm kiếm mỗi ngày</h2><span class="muted text-sm">Ask/Agent + Enterprise Search · ' + PERIOD + ' ngày</span></div><div class="db-chart" data-line></div>' +
           '<details class="db-tv"><summary>Xem dạng bảng</summary><table class="table db-table"><thead><tr><th scope="col">Ngày</th><th scope="col" class="num">Lượt</th></tr></thead><tbody>' + s.slice().reverse().map(function (p) { return '<tr><td>' + dlong(p.d) + '</td><td class="num">' + num(p.v) + '</td></tr>'; }).join('') + '</tbody></table></details></section>' +
         '<section class="card db-card" aria-labelledby="db-h2"><div class="db-chead"><h2 class="card-title" id="db-h2">Việc cần xử lý</h2></div>' + todo(kbs) + '</section>' +
-        '<section class="card db-card" aria-labelledby="db-h3"><div class="db-chead"><h2 class="card-title" id="db-h3">Tài liệu theo Knowledge Base</h2><a class="link text-sm" href="ek-overview-list.html">Tất cả KB</a></div>' + barChart(kbs) + '</section>' +
+        '<section class="card db-card" aria-labelledby="db-h3"><div class="db-chead"><h2 class="card-title" id="db-h3">Tài liệu theo Knowledge Base</h2><a class="link text-sm" href="ek-overview-grid.html">Tất cả KB</a></div>' + barChart(kbs) + '</section>' +
         '<section class="card db-card" aria-labelledby="db-h4"><div class="db-chead"><h2 class="card-title" id="db-h4">Xử lý tài liệu</h2></div>' + pipeline(kbs) + '</section>' +
         '<section class="card db-card" aria-labelledby="db-h5"><div class="db-chead"><h2 class="card-title" id="db-h5">Chất lượng tri thức</h2></div>' + quality() + '</section>' +
         '<section class="card db-card" aria-labelledby="db-h6"><div class="db-chead"><h2 class="card-title" id="db-h6">Evaluation Lab</h2><a class="link text-sm" href="quality-eval-lab.html">Bộ câu hỏi</a></div>' + evalRuns() + '</section>' +

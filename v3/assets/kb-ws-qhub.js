@@ -37,6 +37,8 @@
     var b = pane.querySelector('[data-qh-body]'), q = encodeURIComponent(W.kb.id), empty = P.isEmpty(W.kb);
     b.className = 'qh-body is-' + sub;
     if (sub === 'ontology') {
+      /* v3: a KB created here owns its ontology (Setup step 1): edit it in place */
+      if (W.kb.created && window.KBSetup && KBSetup.state(W.kb.id)) { b.innerHTML = '<div data-sw-qont></div>'; KBSetup.ontologyPanel(b.querySelector('[data-sw-qont]')); return; }
       var o = ONT_Q[W.kb.ontology];
       b.innerHTML = '<div class="qh-note"><b>Ontology của KB:</b> ' + W.esc(P.ontName(W.kb.ontology)) + '. Bảng là cách chính để xem và quản lý Entity Type, Relationship Type, thuộc tính và ràng buộc; nút đồ thị ở góc phải mở chế độ studio. Sửa ontology ngay tại đây, không cần sang màn khác.</div>' +
         frame('config-ontology.html?embed=1' + (o ? '&kb=' + o : ''), 'Ontology');

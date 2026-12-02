@@ -46,7 +46,14 @@
   DOCS.forEach(function (d, i) { d.code = 'DOC-' + String(1021 + i * 7).padStart(5, '0'); });
   /* a KB created in this browser (Tạo Knowledge Base) starts empty: documents come later via Source Path or upload */
   /* v3: a KB created here stays empty until its first upload has gone through Construction (kb.proc → kb.ready) */
-  if (KBAPI.isEmpty(kb)) DOCS = kb.proc ? DOCS.slice(0, kb.proc.n).map(function (d) { d = JSON.parse(JSON.stringify(d)); d.proc = true; d.by = 'Nguyễn Lan'; d.src = 'up'; d.ver = 'v1.0'; d.at = kb.proc.at; return d; }) : []; else if (kb.created && kb.docsN) DOCS = DOCS.slice(0, kb.docsN).map(function (d) { d.by = 'Nguyễn Lan'; d.src = 'up'; d.ver = 'v1.0'; return d; });
+  /* v3: documents of a KB created here are the ones uploaded in Setup › Upload Documents (names, type, metadata);
+     the rest of each row reuses a sample document so its detail pages still open */
+  var SU = null; try { SU = JSON.parse(localStorage.getItem('ecp-v3-setup-' + kb.id) || 'null'); } catch (e) {}
+  function fromSetup(list) { return list.map(function (x, i) { var d = JSON.parse(JSON.stringify(DOCS[i % DOCS.length])); d.name = x.name.replace(/\.[^.]+$/, ''); d.kind = x.kind; d.src = 'up'; d.ver = 'v1.0'; d.eff = 'on'; d.by = 'Nguyễn Lan'; d.at = x.at; d.meta = x.meta; return d; }); }
+  var SDOCS = kb.created && SU && SU.docs && SU.docs.length ? fromSetup(SU.docs) : null;
+  if (KBAPI.isEmpty(kb)) DOCS = SDOCS ? SDOCS.map(function (d) { if (kb.proc) d.proc = true; else d.wait = true; return d; }) : kb.proc ? DOCS.slice(0, kb.proc.n).map(function (d) { d = JSON.parse(JSON.stringify(d)); d.proc = true; d.by = 'Nguyễn Lan'; d.src = 'up'; d.ver = 'v1.0'; d.at = kb.proc.at; return d; }) : [];
+  else if (SDOCS) DOCS = SDOCS;
+  else if (kb.created && kb.docsN) DOCS = DOCS.slice(0, kb.docsN).map(function (d) { d.by = 'Nguyễn Lan'; d.src = 'up'; d.ver = 'v1.0'; return d; });
   var NOW = new Date('2026-11-30T15:30');
   var datePick;
   var PAGE = 10, st = { q: '', kind: '', eff: '', src: '', from: '', to: '', page: 1 }, sel = {};
@@ -89,7 +96,7 @@
     return '<tr data-doc="' + d.id + '"' + (sel[d.id] ? ' class="selected"' : '') + (d.eff === 'off' ? ' data-off' : '') + '>' +
       '<td class="ws-ck"><input type="checkbox" data-ck="' + d.id + '"' + (sel[d.id] ? ' checked' : '') + ' aria-label="Chọn ' + esc(d.name) + '"></td>' +
       '<td class="c-type"><span class="file-ico sm ft-' + d.kind + '">' + KIND[d.kind] + '</span></td>' +
-      (d.proc ? '<td><b>' + esc(d.name) + '</b><div class="ws-src"><span class="mono">' + d.code + '</span> · ' + esc(SRC[d.src]) + ' · <span class="chip chip-info">Đang xử lý ở Construction</span></div></td>'
+      (d.proc || d.wait ? '<td><b>' + esc(d.name) + '</b><div class="ws-src"><span class="mono">' + d.code + '</span> · ' + esc(SRC[d.src]) + ' · ' + (d.proc ? '<span class="chip chip-info">Đang xử lý ở Construction</span>' : '<span class="chip chip-neutral">Chờ chạy Construction</span>') + '</div></td>'
         : '<td><a class="link bold ws-doc-link" href="kb-document.html?kb=' + kb.id + '&amp;doc=' + d.id + '&amp;view=source">' + esc(d.name) + '</a><div class="ws-src"><span class="mono">' + d.code + '</span> · ' + esc(SRC[d.src]) + ' · <span class="chip chip-success">Đã xử lý</span></div></td>') +
       '<td>' + verChip(d) + qdState(d) + '</td>' +
       '<td class="nowrap">' + esc(d.by) + '</td>' +
@@ -282,7 +289,7 @@
   document.addEventListener('DOMContentLoaded', function () {
     header(); initEdit();
     if (qs.get('created')) {   /* just created from the Tạo Knowledge Base modal */
-      toast('Đã tạo Knowledge Base "' + kb.name + '". Bấm "Tải tài liệu lên" để thêm tài liệu gốc; KB trống chưa chạy job xử lý.');
+      toast('Đã tạo Knowledge Base "' + kb.name + '". Tiếp tục với Thiết lập ban đầu: Ontology → Metadata Definition → Upload Documents.');
       try { history.replaceState(null, '', 'kb-workspace.html?kb=' + encodeURIComponent(kb.id) + '&tab=' + tab); } catch (e) {}
     }
     /* the upload button sits in the header, so it works on every tab */

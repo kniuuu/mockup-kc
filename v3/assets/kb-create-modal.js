@@ -23,7 +23,7 @@
         var r = KB.create(F.values());
         busy = false; ok.disabled = false; ok.textContent = 'Tạo KB';
         if (r.err) { F.error(r.err, r.field === 'name' ? 'name' : 'form'); if (r.field === 'name') d.querySelector('#kf-name').focus(); return; }
-        location.href = 'kb-workspace.html?kb=' + encodeURIComponent(r.kb.id) + '&tab=sources&created=1';
+        location.href = 'kb-workspace.html?kb=' + encodeURIComponent(r.kb.id) + '&tab=overview&created=1&setup=1';   /* v3: straight into the Initial Setup Wizard */
       }, 400);
     });
     d.showModal();
@@ -36,11 +36,11 @@
   /* sample data toggle on the empty state (v3) */
   document.addEventListener('click', function (e) {
     if (!e.target.closest('[data-ek-sample]')) return;
-    KB.setSample(true); location.href = 'ek-overview-list.html';
+    KB.setSample(true); location.href = 'ek-overview-grid.html';
   });
-  /* sidebar › Create Knowledge Base links here with ?create=1 */
+  /* ?create=1 opens the modal (deep link to the Create Knowledge Base popup) */
   document.addEventListener('DOMContentLoaded', function () {
-    var u = new URLSearchParams(location.search); if (u.get('sample') === '1') { KB.setSample(true); location.replace('ek-overview-list.html'); return; } if (u.get('create') !== '1') return;
+    var u = new URLSearchParams(location.search); if (u.get('sample') === '1') { KB.setSample(true); location.replace('ek-overview-grid.html'); return; } if (u.get('create') !== '1') return;
     u.delete('create'); try { history.replaceState(null, '', location.pathname + (u.toString() ? '?' + u : '')); } catch (e) {}
     setTimeout(open, 0);
   });

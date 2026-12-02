@@ -16,7 +16,7 @@
         '<div class="banner banner-info">Sources lưu và hiển thị <b>tài liệu gốc</b> (chỉ xem). Hiệu chỉnh nội dung đã parse, chunk và entity / relationship trích xuất ở ' +
         '<a class="link" href="kb-workspace.html?kb=' + kb + '&amp;tab=quality&amp;qv=content&amp;doc=' + doc + '">Quality › Nội dung tài liệu &amp; Chunks</a>.</div>';
       head.parentNode.insertBefore(box, head.nextSibling);
-      var bc = document.querySelector('.breadcrumb a[href^="ek-overview-list"]');
+      var bc = document.querySelector('.breadcrumb a[href^="ek-overview-"]');
       var crumbs = document.querySelectorAll('.breadcrumb a');
       crumbs.forEach(function (a) { if (/kb-workspace\.html/.test(a.getAttribute('href') || '')) a.href = 'kb-workspace.html?kb=' + kb + '&tab=sources'; });
     }

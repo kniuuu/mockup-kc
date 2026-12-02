@@ -104,8 +104,9 @@
   };
 
   /* ---------- the Share modal ---------- */
-  function open() {
-    var c = context(), kb = c.kb, ws = workspaceOf(kb.id), owner = isOwner(kb), isDoc = c.type === 'doc';
+  function open(kbId) {
+    /* v3: the Knowledge Base List shares a KB picked there (kbId); other pages take the scope from the URL */
+    var c = typeof kbId === 'string' && KB.get(kbId) ? { type: 'kb', kb: KB.get(kbId), name: KB.get(kbId).name } : context(), kb = c.kb, ws = workspaceOf(kb.id), owner = isOwner(kb), isDoc = c.type === 'doc';
     var kbA = kbAccess(kb.id);
     /* working copy: nothing is saved before Done */
     var st = { general: kbA.general, direct: (isDoc ? docAccess(kb.id, c.docId) : kbA.people).map(function (g) { return { id: g.id, by: g.by, at: g.at }; }), picked: [], q: '' };

@@ -56,7 +56,7 @@
     try { run = JSON.parse(localStorage.getItem('ecp-v3-up-' + K.id) || 'null'); g = JSON.parse(localStorage.getItem('ecp-kb-graph-' + K.id) || 'null'); } catch (e) {}
     var pub = window.ECP_V3KG ? ECP_V3KG.published(K.id) : null, pend = g && g.GD && JSON.stringify(g.GD) !== JSON.stringify(g.GP);
     var job = run ? (run.done ? '<span class="chip chip-success">Hoàn tất</span> ' + run.id + ' · ' + run.files.length + ' tài liệu' : '<span class="chip chip-info">Đang chạy</span> ' + run.id)
-      : P.isEmpty(K) ? '<span class="chip chip-neutral">Chưa có tài liệu</span>' : '<span class="chip chip-success">Hoàn tất</span> Lần xử lý gần nhất 30/11/2026';
+      : P.isEmpty(K) ? (W.docs().length ? '<span class="chip chip-warning">Chờ chạy</span> ' + W.docs().length + ' tài liệu chưa xử lý' : '<span class="chip chip-neutral">Chưa có tài liệu</span>') : '<span class="chip chip-success">Hoàn tất</span> Lần xử lý gần nhất 30/11/2026';
     var c = [
       ['Construction', job, 'construction', 'Xem tiến trình'],
       ['Quality', P.isEmpty(K) ? '<span class="muted">Chưa có dữ liệu</span>' : issues ? '<span class="chip chip-error">' + issues + ' vấn đề mở</span> ' + (pend ? '· Candidate có thay đổi chưa publish' : '') : '<span class="chip chip-success">Không còn vấn đề mở</span>', 'quality&qv=' + (issues ? 'issues' : 'graph'), 'Mở Quality'],
@@ -70,7 +70,7 @@
     var rows = [
       ['KB ID', '<span class="ov-code"><span class="mono">' + W.esc(K.code) + '</span><button class="icon-btn is-sm" type="button" data-ov-copy title="Sao chép KB ID" aria-label="Sao chép KB ID"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg></button></span>'],
       ['Knowledge Domain', W.esc(dom.name)],
-      ['Ontology preset', W.esc(P0.ontName(K.ontology))],
+      ['Ontology', W.esc(P0.ontName(K.ontology))],
       ['Mô tả', K.desc ? W.esc(K.desc) : '<span class="muted">—</span>'],
       ['Tags', (K.tags || []).length ? '<span class="ov-tags">' + P.tagsHtml(K) + '</span>' : '<span class="muted">—</span>'],
       ['Phiên bản', '<span class="mono">' + W.esc(K.ver) + '</span>'],
@@ -101,7 +101,7 @@
       }).join('') + '</ol>' : '<p class="muted ov-empty">Không có hoạt động thuộc loại này.</p>') + '</section>';
   }
   function render(pane) {
-    pane.innerHTML = cards() + status() + '<div class="ov-grid">' + info() + history() + '</div>';
+    pane.innerHTML = (window.KBSetup ? KBSetup.checklist(K) : '') + cards() + status() + '<div class="ov-grid">' + info() + history() + '</div>';
   }
   window.KBWS.overview = function (pane) {
     W = window.KBWS; K = W.kb;
@@ -110,5 +110,6 @@
     pane.addEventListener('click', function (e) { if (e.target.closest('[data-ov-edit]')) W.editKb(); if (e.target.closest('[data-ov-owner]')) W.transferOwner();
       if (e.target.closest('[data-ov-copy]')) { try { navigator.clipboard.writeText(K.code).catch(function () {}); } catch (x) {} W.toast('Đã sao chép KB ID'); } });
     W.onKbSaved = function () { render(pane); };
+    W.refreshOverview = function () { render(pane); };
   };
 })();
