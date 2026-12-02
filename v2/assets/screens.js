@@ -64,9 +64,7 @@
   }
   var syncDetail = null; // set by row->detail init: reload the drawer from the shown tab's table
   // ---- user menu: avatar/role button -> dropdown (role, Cài đặt, Giao diện tối switch, ngôn ngữ, Đăng xuất) ----
-  var ROLE_LABEL = { admin: 'System Admin', owner: 'Owner', steward: 'Steward', consumer: 'Consumer' };
-  // Consumer only sees these sidebar destinations (by href page, no query/hash).
-  var CONSUMER_NAV = ['enterprise-search-home.html', 'knowledge-graph.html', 'ek-overview-grid.html', 'ek-overview-list.html', 'settings.html'];
+  var ROLE_LABEL = { admin: 'System Admin', owner: 'Owner' };
   function getRole() {
     var r = params.get('role');
     if (r && ROLE_LABEL[r]) { try { localStorage.setItem('ecp-role', r); } catch (e) {} }   // ?role= sticks for the next pages
@@ -80,15 +78,14 @@
     document.querySelectorAll('.user-btn .user-role').forEach(function (el) { el.textContent = ROLE_LABEL[r]; });
     document.querySelectorAll('.user-btn').forEach(function (b) { b.setAttribute('aria-label', T('common.account', 'Tài khoản') + ' Nguyễn Lan, ' + T('common.role', 'Vai trò').toLowerCase() + ' ' + ROLE_LABEL[r]); });
     document.querySelectorAll('[data-role]').forEach(function (b) { if (b.tagName === 'BUTTON') b.setAttribute('aria-pressed', String(b.getAttribute('data-role') === r)); });
-    // Owner: no Owner filter; Steward: no Owner + Steward filters; Admin: all
-    var hide = r === 'owner' ? ['owner'] : r === 'steward' ? ['owner', 'steward'] : [];
+    // Owner: no Owner filter; Admin: all
+    var hide = r === 'owner' ? ['owner'] : [];
     document.querySelectorAll('[data-role-filter]').forEach(function (el) { el.hidden = hide.indexOf(el.getAttribute('data-role-filter')) !== -1; });
     syncSidebarRole(r);
     applyRoleGates();
     syncPendingBadge(r);
     document.dispatchEvent(new CustomEvent('ecp-rolechange'));
   }
-  // Consumer sidebar: show only Enterprise Search, Knowledge Graph, Overview; hide empty sections.
   // Planned ("Sắp có") screens and Taxonomy / Package Templates / Thay đổi & Phê duyệt are hidden for every role for now
   // (the pages still open by URL).
   var HIDDEN_NAV = ['quality-gaps.html', 'quality-overview.html', 'quality-feedback.html', 'usage-retrieval.html',
@@ -96,11 +93,10 @@
   // System administration (Quản trị hệ thống): System Admin only.
   var ADMIN_NAV = ['admin-users.html', 'admin-config.html'];
   function syncSidebarRole(r) {
-    var limited = r === 'consumer';
     document.querySelectorAll('.sidebar-nav .nav-item').forEach(function (a) {
       var li = a.closest('li'); if (!li) return;
       var href = (a.getAttribute('href') || '').split(/[?#]/)[0];
-      li.hidden = HIDDEN_NAV.indexOf(href) >= 0 || (limited && CONSUMER_NAV.indexOf(href) === -1) || (r !== 'admin' && ADMIN_NAV.indexOf(href) >= 0);
+      li.hidden = HIDDEN_NAV.indexOf(href) >= 0 || (r !== 'admin' && ADMIN_NAV.indexOf(href) >= 0);
     });
     document.querySelectorAll('.sidebar-nav .nav-section').forEach(function (sec) {
       var visible = sec.querySelectorAll('.nav-item').length &&
@@ -109,8 +105,8 @@
     });
   }
   // Pending count on the sidebar "Thay đổi & Phê duyệt" chip, if a page renders one (the header badge is gone, as in
-  // micro-frontend/web): Owner/Admin = việc chờ duyệt; Steward = việc đang ASSIGNED cho Steward.
-  var PENDING = { owner: 12, admin: 12, steward: 3 };
+  // micro-frontend/web): Owner/Admin = việc chờ duyệt.
+  var PENDING = { owner: 12, admin: 12 };
   function syncPendingBadge(r) {
     var n = PENDING[r];
     document.querySelectorAll('a.nav-item[href^="changes-approval-v2.html"] .chip').forEach(function (c) { c.textContent = n; });
@@ -211,7 +207,7 @@
     pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Tài khoản'); pop.setAttribute('data-i18n-attr', 'aria-label:common.account');
     var curLang = I18N ? I18N.lang : 'vi';
     pop.innerHTML =
-      '<div class="up-row"><span id="role-lbl" data-i18n="common.role">Vai trò</span><span class="lang-seg role-seg" role="group" aria-labelledby="role-lbl" data-exclusive><button type="button" aria-pressed="false" data-role="admin">Admin</button><button type="button" aria-pressed="false" data-role="owner">Owner</button><button type="button" aria-pressed="false" data-role="steward">Steward</button><button type="button" aria-pressed="false" data-role="consumer">Consumer</button></span></div>' +
+      '<div class="up-row"><span id="role-lbl" data-i18n="common.role">Vai trò</span><span class="lang-seg role-seg" role="group" aria-labelledby="role-lbl" data-exclusive><button type="button" aria-pressed="false" data-role="admin">Admin</button><button type="button" aria-pressed="false" data-role="owner">Owner</button></span></div>' +
       '<a class="up-row up-item" href="user-detail.html?u=me" data-i18n-skip>Xem hồ sơ</a>' +
       '<a class="up-row up-item" href="settings.html" data-i18n="common.settings">Cài đặt</a>' +
       '<div class="up-row"><span id="dark-lbl" data-i18n="common.darkMode">Giao diện tối</span><span class="switch-wrap"><span class="muted" id="dark-state">Light</span><button class="switch" id="dark-switch" type="button" role="switch" aria-checked="false" aria-labelledby="dark-lbl" aria-describedby="dark-state"></button></span></div>' +
@@ -283,7 +279,7 @@
     var NOTIF = [['access', 1, 1], ['assign', 1, 1], ['sla', 1, 1], ['jobDone', 1, 0], ['jobFail', 1, 1], ['cr', 1, 1], ['eval', 1, 0], ['mention', 1, 1]];
     var TZ = [['Asia/Ho_Chi_Minh', 'UTC+7'], ['Asia/Singapore', 'UTC+8'], ['Asia/Tokyo', 'UTC+9'], ['UTC', 'UTC+0']];
     // capabilities of GET /me per role (Quyền truy cập)
-    var PERMS = { admin: ['all', 'read'], owner: ['read', 'editOwn', 'approveOwn', 'delegate'], steward: ['read', 'edit', 'review'], consumer: ['read'] };
+    var PERMS = { admin: ['all', 'read'], owner: ['read', 'editOwn', 'approveOwn'] };
     var pw = { err: {} };
     // ---- Users & permissions (admin): account requests, users, identity groups; status changes need a reason
     var AR = [
@@ -293,15 +289,15 @@
     var arPending = null;   // { id, decision, role, err }
     var USERS = [
       { id: 'nl', name: 'Nguyễn Lan', mail: 'lan.nguyen@msb.com.vn', dept: 'Khối Dữ liệu & Phân tích', role: null, on: true, last: '2026-10-27T09:02:00+07:00' },
-      { id: 'hv', name: 'Hoàng Vy', mail: 'vy.hoang@msb.com.vn', dept: 'Khối Ngân hàng số', role: 'steward', on: true, last: '2026-10-27T08:12:00+07:00' },
+      { id: 'hv', name: 'Hoàng Vy', mail: 'vy.hoang@msb.com.vn', dept: 'Khối Ngân hàng số', role: 'owner', on: true, last: '2026-10-27T08:12:00+07:00' },
       { id: 'tm', name: 'Trần Minh', mail: 'minh.tran@msb.com.vn', dept: 'Khối Khách hàng cá nhân', role: 'owner', on: true, last: '2026-10-26T17:40:00+07:00' },
       { id: 'ph', name: 'Phạm Hà', mail: 'ha.pham@msb.com.vn', dept: 'Khối Pháp chế & Tuân thủ', role: 'owner', on: true, last: '2026-10-26T15:05:00+07:00' },
-      { id: 'tma', name: 'Tạ Mai', mail: 'mai.ta@msb.com.vn', dept: 'Khối Vận hành', role: 'steward', on: true, last: '2026-10-25T10:20:00+07:00' },
-      { id: 'nq', name: 'Ngô Quân', mail: 'quan.ngo@msb.com.vn', dept: 'Khối Nhân sự', role: 'steward', on: true, last: '2026-10-24T14:31:00+07:00' },
-      { id: 'th', name: 'Trần Hải', mail: 'hai.tran@msb.com.vn', dept: 'Khối Khách hàng doanh nghiệp', role: 'consumer', on: true, last: '2026-10-22T09:47:00+07:00' },
-      { id: 'lt', name: 'Lê Thu', mail: 'thu.le@msb.com.vn', dept: 'Khối Công nghệ', role: 'consumer', on: false, last: null }
+      { id: 'tma', name: 'Tạ Mai', mail: 'mai.ta@msb.com.vn', dept: 'Khối Vận hành', role: 'owner', on: true, last: '2026-10-25T10:20:00+07:00' },
+      { id: 'nq', name: 'Ngô Quân', mail: 'quan.ngo@msb.com.vn', dept: 'Khối Nhân sự', role: 'owner', on: true, last: '2026-10-24T14:31:00+07:00' },
+      { id: 'th', name: 'Trần Hải', mail: 'hai.tran@msb.com.vn', dept: 'Khối Khách hàng doanh nghiệp', role: 'owner', on: true, last: '2026-10-22T09:47:00+07:00' },
+      { id: 'lt', name: 'Lê Thu', mail: 'thu.le@msb.com.vn', dept: 'Khối Công nghệ', role: 'owner', on: false, last: null }
     ];
-    var GROUPS = [['ECP-Admins', 'admin', 2], ['ECP-KB-Owners', 'owner', 14], ['ECP-KB-Stewards', 'steward', 37], ['ECP-All-Staff', 'consumer', 1820]];
+    var GROUPS = [['ECP-Admins', 'admin', 2], ['ECP-All-Staff', 'owner', 1820]];
     var lastSync = '2026-10-27T06:00:00+07:00', uRole = 'all', pending = null, auType = 'all';
     // ---- Stewards & delegated permissions (owner): per owned knowledge base, the stewards and their approval permissions
     var PERM_KEY = { EVOLUTION: 'kbc.approveEvolution', CHANGES: 'kbc.approveChanges', AGENT: 'kbc.approveChangesFromAgent' }, PERM_IDS = ['EVOLUTION', 'CHANGES', 'AGENT'];
@@ -315,10 +311,10 @@
     // access audit, newest first
     var AUDIT = [
       { at: '2026-10-27T06:00:00+07:00', actor: null, target: null, type: 'sync', ref: null },
-      { at: '2026-10-26T16:40:00+07:00', actor: 'Nguyễn Lan', target: 'Tạ Mai', type: 'role', a: 'consumer', b: 'steward', ref: 'CR-041' },
+      { at: '2026-10-26T16:40:00+07:00', actor: 'Nguyễn Lan', target: 'Tạ Mai', type: 'role', a: 'owner', b: 'admin', ref: 'CR-041' },
       { at: '2026-10-25T09:05:00+07:00', actor: null, target: 'Lê Thu', type: 'off', ref: 'HR-2291' },
       { at: '2026-10-24T11:15:00+07:00', actor: 'Trần Minh', target: 'Hoàng Vy', type: 'deleg', d: null, ref: 'Quy trình tín dụng doanh nghiệp' },
-      { at: '2026-10-21T14:02:00+07:00', actor: 'Nguyễn Lan', target: 'Trần Hải', type: 'role', a: 'steward', b: 'consumer', ref: 'Rà soát quyền Q3' }
+      { at: '2026-10-21T14:02:00+07:00', actor: 'Nguyễn Lan', target: 'Trần Hải', type: 'role', a: 'admin', b: 'owner', ref: 'Rà soát quyền Q3' }
     ];
     var AU_FILTER = { role: ['role'], status: ['off', 'on'], deleg: ['deleg', 'delegRevoke'], sync: ['sync'] };
 
@@ -572,7 +568,7 @@
           if (p) {
             var ap = p.decision === 'APPROVE';
             tr += '<tr class="set-upend"><td colspan="4"><div class="set-pend">' +
-              (ap ? '<select class="select input-sm" data-set-arrole="1" aria-label="' + W('ar.role') + '">' + ['admin', 'owner', 'steward', 'consumer'].map(function (x) { return '<option value="' + x + '"' + (x === p.role ? ' selected' : '') + '>' + ROLE_LABEL[x] + '</option>'; }).join('') + '</select>' : '') +
+              (ap ? '<select class="select input-sm" data-set-arrole="1" aria-label="' + W('ar.role') + '">' + ['admin', 'owner'].map(function (x) { return '<option value="' + x + '"' + (x === p.role ? ' selected' : '') + '>' + ROLE_LABEL[x] + '</option>'; }).join('') + '</select>' : '') +
               '<label for="set-ar-reason">' + W(ap ? 'ar.reasonApprove' : 'ar.reasonReject', { e: esc(r.email) }) + '</label><input class="input" id="set-ar-reason" maxlength="500"' + (p.err ? ' aria-invalid="true" aria-describedby="set-ar-reason-err"' : '') + '>' +
               btn((ap ? 'btn-primary' : 'btn-danger') + ' btn-sm', 'data-set-arok="1"', W(ap ? 'ar.approve' : 'ar.reject')) + btn('btn-ghost btn-sm', 'data-set-arcancel="1"', S('set.cancel')) +
               (p.err ? '<span class="field-err" id="set-ar-reason-err" role="alert">' + S('set.u.needReason') + '</span>' : '') + '</div></td></tr>';
@@ -587,7 +583,7 @@
         '<h2 class="set-lbl set-sec">' + S('set.nav.users') + '</h2>' +
         row(S('set.u.sync'), S('set.u.syncHint'), '<span class="set-hint">' + S('set.u.lastSync', { t: fmtTime(lastSync) }) + '</span>' + btn('btn-secondary btn-sm', 'data-set-sync="1"', S('set.u.syncNow'))) +
         '<div class="set-toolbar"><label class="sr-only" for="set-u-q">' + S('set.u.search') + '</label><input class="input" type="search" id="set-u-q" data-set-usearch="1" placeholder="' + S('set.u.search') + '">' +
-        '<select class="select" data-set-urolef="1" aria-label="' + S('set.u.role') + '"><option value="all">' + S('set.u.allRoles') + '</option>' + ['admin', 'owner', 'steward', 'consumer'].map(function (r) {
+        '<select class="select" data-set-urolef="1" aria-label="' + S('set.u.role') + '"><option value="all">' + S('set.u.allRoles') + '</option>' + ['admin', 'owner'].map(function (r) {
           return '<option value="' + r + '"' + (uRole === r ? ' selected' : '') + '>' + ROLE_LABEL[r] + '</option>';
         }).join('') + '</select></div>' +
         (list.length ? '<div class="table-wrap"><table class="table table-dense" id="set-u-table"><thead><tr><th scope="col">' + S('set.u.user') + '</th><th scope="col">' + S('set.u.dept') + '</th><th scope="col">' + S('set.u.role') + '</th><th scope="col">' + S('set.u.status') + '</th><th scope="col">' + S('set.u.lastIn') + '</th><th scope="col"><span class="sr-only">' + S('set.x.actions') + '</span></th></tr></thead><tbody>' +
@@ -632,9 +628,14 @@
         }).join('') + '</tbody></table></div>' : '<p class="set-hint">' + S('set.d.none') + '</p>';
       return h + '<p class="set-hint mt-16">' + S('set.d.kbNote') + '</p>';
     }
+    function ownedKbs() {
+      // KBs Nguyễn Lan owns (kb-data.js is not loaded on this page)
+      var mine = [{ id: 'credit-corp', name: 'Quy trình tín dụng doanh nghiệp' }, { id: 'unsecured-digital', name: 'Tín dụng không TSBĐ kênh số' }, { id: 'kyc-aml', name: 'Chính sách KYC/AML' }];
+      return '<ul class="set-kblist">' + mine.map(function (k) { var u = 'kb-workspace.html?kb=' + encodeURIComponent(k.id); return '<li><a class="link" href="' + u + '&amp;tab=overview&amp;share=1">' + esc(k.name) + '</a><span class="muted"> · </span><a class="link" href="' + u + '&amp;tab=settings&amp;s=agents">Agent Access</a></li>'; }).join('') + '</ul>';
+    }
     function usersPane() {
       return (isAdmin() ? usersAdmin() : '') +
-        (isOwner() ? '<section class="set-kind set-kind-card mt-16" aria-labelledby="set-perm-h"><h2 class="set-kind-h" id="set-perm-h">' + W('perm.title') + '</h2>' + delegation() + '</section>' : '');
+        (isOwner() ? '<section class="set-kind set-kind-card mt-16" aria-labelledby="set-perm-h" data-i18n-skip><h2 class="set-kind-h" id="set-perm-h">Quyền truy cập Knowledge Base của bạn</h2><p class="set-hint">Mỗi Knowledge Base thuộc một Workspace trong CI và mặc định mở cho mọi thành viên Workspace. Đổi quyền truy cập chung hoặc chia sẻ cho từng người bằng nút <b>Share</b> ở trang KB; cấp quyền cho AI Agent ở <b>Settings › Agent Access</b> của KB.</p>' + ownedKbs() + '</section>' : '');
     }
     function auChange(e) {
       if (e.type === 'deleg' && !e.d) return W('au.delegNoEnd');
@@ -1129,7 +1130,7 @@
         var nx = choicesOf(kind).filter(function (z) { return !sameRef(z.ref, y.model) && (kind !== 'EMBED' || z.fam === famOf(y.model)) && !y.fb.some(function (f) { return sameRef(f, z.ref); }); })[0];
         if (nx) { y.fb.push(nx.ref); mTested = null; rerender('[data-set-rfb="' + x + ':' + (y.fb.length - 1) + '"]'); }
       } else if (g('data-set-rfbdel')) { x = g('data-set-rfbdel').split(':'); mDraft[x[0]].fb.splice(+x[1], 1); mTested = null; rerender('[data-set-rfbadd="' + x[0] + '"]'); }
-      else if (g('data-set-ar')) { x = g('data-set-ar').split(':'); arPending = { id: x[0], decision: x[1], role: 'consumer', err: false }; rerender('#set-ar-reason'); }
+      else if (g('data-set-ar')) { x = g('data-set-ar').split(':'); arPending = { id: x[0], decision: x[1], role: 'owner', err: false }; rerender('#set-ar-reason'); }
       else if (g('data-set-arcancel')) { arPending = null; rerender(); }
       else if (g('data-set-arok')) {
         var why = pane.querySelector('#set-ar-reason').value.trim(), r0 = AR.filter(function (r) { return r.id === arPending.id; })[0];
@@ -1691,15 +1692,14 @@
         tag: TAXO ? TAXO.values().map(function (x) { return [x.name, x.typeName, x.type]; }) : [],
         own: KBM ? Object.keys(KBM.PEOPLE).map(function (id) { return [KBM.PEOPLE[id][0], KBM.PEOPLE[id][1]]; }) : []
       };
-      DATA.stw = DATA.own;
       function tagItem(t) {
         if (typeof t === 'string') return [t, '', null];
         var m = TAXO && TAXO.find(t[1], t[0]);
         return [t[1], m ? m.type.name : '', t[0]];
       }
       function personItem(id) { var p = KBM.person(id); return [p.name, p.email]; }
-      var SEL = EDIT ? { tag: EDIT.tags.map(tagItem), own: EDIT.owners.map(personItem), stw: EDIT.stewards.map(personItem) }
-        : { tag: [['Khối Khách hàng doanh nghiệp', 'Khối', 'BIZ_BLOCK'], ['Vay vốn lưu động', 'Loại khoản vay', 'LOAN_TYPE'], ['Thẩm định tín dụng', 'Quy trình', 'PROCESS']], own: [['Nguyễn Lan', 'lan.nguyen@msb.com.vn']], stw: [['Trần Hải', 'hai.tran@msb.com.vn']] };
+      var SEL = EDIT ? { tag: EDIT.tags.map(tagItem), own: EDIT.owners.map(personItem) }
+        : { tag: [['Khối Khách hàng doanh nghiệp', 'Khối', 'BIZ_BLOCK'], ['Vay vốn lưu động', 'Loại khoản vay', 'LOAN_TYPE'], ['Thẩm định tín dụng', 'Quy trình', 'PROCESS']], own: [['Nguyễn Lan', 'lan.nguyen@msb.com.vn']] };
       var LOCKED = !!EDIT;
       function norm(t) { return String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase(); }
       function has(kind, n) { return SEL[kind].some(function (x) { return x[0] === n; }); }
@@ -1761,7 +1761,6 @@
       });
       // chosen chips and suggestions show sample taxonomy / people data (kept in its source language)
       wz.querySelectorAll('[data-chosen], [data-cbx] [role="listbox"]').forEach(function (x) { x.setAttribute('data-i18n-skip', ''); });
-      var permAgent = $('perm-agent');
       // ---------- step 3 "Governance" (ADR-007): one ontology + one taxonomy preset, Global by default; presets without a
       // published version are left out; each shows its counts. Edit: read-only, the KB's current preset (changed on the detail)
       var PRESET = {};
@@ -1786,7 +1785,6 @@
       if (EDIT) {
         $('kb-name').value = EDIT.name; $('kb-desc').value = EDIT.desc; srcIn.value = EDIT.srcs[0] || '';
         ['kb-name', 'kb-desc', 'kb-src', 'src-check'].forEach(function (id) { $(id).disabled = true; });
-        permAgent.checked = !!EDIT.stewardAgent; permAgent.disabled = true;
         wz.querySelector('[data-manual-field]').hidden = true;
         wz.querySelectorAll('[data-edit-locked]').forEach(function (n) { n.hidden = false; });
         wz.querySelector('[data-edit-pkg]').hidden = !EDIT.active;
@@ -1797,8 +1795,8 @@
         document.querySelectorAll('[data-modal-close]').forEach(function (a) { a.setAttribute('href', backHref); });
       }
       syncPkgs(); syncPii(); syncSrc();
-      ['tag', 'own', 'stw'].forEach(render);
-      // ---------- required fields: name + (Source Path or manual upload) on step 1, an Owner on step 4 (Steward optional) ----------
+      ['tag', 'own'].forEach(render);
+      // ---------- required fields: name + (Source Path or manual upload) on step 1, an Owner on step 4 ----------
       // stepper error mark follows the Name (step 1) and Owner (step 4) errors only, as the app
       function syncStepErr() {
         stepsBtn[0].classList.toggle('is-error', $('kb-name').closest('.field').classList.contains('has-error'));
@@ -1830,12 +1828,12 @@
         var none = '<span class="muted">' + T('kbc.sumNone', 'Chưa chọn') + '</span>';
         var tags = esc(SEL.tag.map(function (x) { return x[1] ? x[0] + ' (' + x[1] + ')' : x[0]; }).join(', ')) || none;
         var ppl = function (k) { return SEL[k].map(function (x) { return esc(x[0]); }).join(', ') || '–'; };
-        var perms = T('kbc.permsSum', 'Cập nhật nội dung: Owner, Steward<br>Duyệt evolution: Owner<br>Duyệt thay đổi: Owner<br>Duyệt thay đổi từ Agent: Owner') + (permAgent.checked ? ', Steward' : '') +
-          '<br><span class="muted">' + T('kbc.permsDelegLater', 'Ủy quyền duyệt cho từng Steward: Owner thiết lập ở menu ⋯ › Ủy quyền duyệt') + '</span>';
+        var perms = T('kbc.permsSum', 'Cập nhật nội dung: Owner<br>Duyệt evolution: Owner<br>Duyệt thay đổi: Owner<br>Duyệt thay đổi từ Agent: Owner') +
+          '<br><span class="muted">' + T('kbc.permsAccess', 'Quyền truy cập chung: Workspace (mặc định). Owner đổi sang Restricted bằng nút Share.') + '</span>';
         var d1 = [[T('kbc.sumName', 'Tên'), esc($('kb-name').value)], [T('kbc.sumDesc', 'Mô tả'), esc($('kb-desc').value)], ['Tag', tags], ['Source Path', '<span class="mono">' + esc(srcIn.value.trim() || '–') + '</span>']];
         if (!LOCKED) d1.push([T('kbe.manualUpload', 'Cho phép tải lên thủ công'), swOn(upSw) ? T('kbc.on', 'Bật') : T('kbc.off', 'Tắt')]);
         d1.push(['PII restrictions', esc(KBM.piiLabel(swOn(piiSw) ? piiTypes() : false))]);
-        var d3 = [['Owner', ppl('own')], ['Steward', SEL.stw.length ? ppl('stw') : T('kbe.notAssigned', 'Chưa chỉ định')]];
+        var d3 = [['Owner', ppl('own')]];
         if (!LOCKED) d3.push([T('kbc.sumPerms', 'Quyền'), perms]);
         $('wz-summary').innerHTML =
           g(0, d1) +
@@ -1860,7 +1858,7 @@
       nextLabel();
       onLang(function () {
         nextLabel(); syncPkgs(); syncSrc(); syncPresets();
-        ['tag', 'own', 'stw'].forEach(render);
+        ['tag', 'own'].forEach(render);
         wz.querySelectorAll('.field-err').forEach(function (e) { if (e.__kcMsg) e.textContent = T(e.__kcMsg[0], e.__kcMsg[1]); });
         if (cur === last) summary();
       });
@@ -2473,7 +2471,7 @@
       rep.setAttribute('data-i18n-attr', 'aria-label:esa.reported;title:esa.reported');
       rep.title = T('esa.reported', 'Đã báo vấn đề'); rep.setAttribute('aria-label', rep.title);
       rep.focus();
-      window.ECP_toast(T('esa.reportSent', 'Đã gửi báo cáo. Steward sẽ xem xét câu trả lời này.'));
+      window.ECP_toast(T('esa.reportSent', 'Đã gửi báo cáo. Owner của tri thức sẽ xem xét câu trả lời này.'));
     });
     var stSecs = document.querySelectorAll('[data-state-key]');
     if (stSecs.length) {
@@ -3234,7 +3232,7 @@
         ]
       };
       var MISS = { kyc: 'Tổ chức phi lợi nhuận có cần xác minh nguồn tài trợ không?', tindung: 'Khoản vay hợp vốn do chi nhánh nào làm đầu mối?', the: 'Thẻ phụ có được hoàn tiền riêng không?', core: 'T24 có hỗ trợ hạch toán ngày nghỉ lễ không?', digital: 'App có hỗ trợ đăng nhập bằng khuôn mặt trên máy tính bảng không?', nhansu: 'Nhân viên thử việc có được nghỉ phép không?' };
-      var BY = { owner: 'Nguyễn Lan', steward: 'Trần Hải', admin: 'System Admin' };
+      var BY = { owner: 'Nguyễn Lan', admin: 'System Admin' };
       var caseSeq = 600, rvSeq = 1042, dsSeq = 6, curDs = null;
       var PENCIL = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3M13.5 6.5l3 3"/></svg>';
       function nextCase() { caseSeq++; return 'C-0' + caseSeq; }
@@ -3410,7 +3408,7 @@
         var r = curDs && dsRow(curDs); if (!r) return;
         var ok = r.hasAttribute('data-stw');
         dsDet.querySelectorAll('[data-ds-add]').forEach(function (b) {
-          b.setAttribute('data-roles-disable', ok ? '' : 'steward');
+          b.setAttribute('data-roles-disable', ok ? '' : '');
           b.setAttribute('data-reason', 'Cần được phân quyền quản lý bộ câu hỏi');
         });
         var ro = !isDraft(curDs, curVer);
@@ -4254,7 +4252,7 @@
         }
         var b = el('button', 'btn btn-ghost q-del-btn'); b.type = 'button'; b.innerHTML = TRASH; b.appendChild(document.createTextNode(T('q.del.btn', 'Xóa')));
         b.setAttribute('data-ds-del', ''); b.setAttribute('data-q-confirm', ''); b.setAttribute('data-toast', '');
-        b.setAttribute('data-roles-disable', dsRow(curDs).hasAttribute('data-stw') ? '' : 'steward');
+        b.setAttribute('data-roles-disable', dsRow(curDs).hasAttribute('data-stw') ? '' : '');
         b.setAttribute('data-reason', 'Cần được phân quyền quản lý bộ câu hỏi');
         delCfg(b, r);
         foot.insertBefore(b, foot.firstChild);
@@ -4851,13 +4849,13 @@
     // Header breadcrumb tail (#crumb-add): "{name} [vN] › + Hành động"; the menu offers Sửa (not while editing, not for the
     // pending template) and Tạo. The editor head holds only Publish, Discard (drafts) or, in edit mode, ToC, Cancel, AI Skill Refine, Save.
     var crumb = document.getElementById('crumb-add');
-    var NOPERM = 'Chỉ Admin (Knowledge Architect) được tạo và sửa template. Owner và Steward chỉ xem.';
+    var NOPERM = 'Chỉ Admin (Knowledge Architect) được tạo và sửa template. Owner chỉ xem.';
     function resetEdit(panel) { if (panel && panel.classList.contains('is-editing')) setEditing(panel, false); }
     function renderCrumb() {
       if (!crumb || !cur) return;
       var p = document.querySelector('[data-tpl-panel="' + cur.panel + '"]');
       var it = cur.panel !== 'create' && cur.tpl ? document.querySelector('.tpl-item[data-tpl="' + cur.tpl + '"]') : null;
-      var gate = ' data-roles-disable="owner steward" data-reason="' + NOPERM + '"';
+      var gate = ' data-roles-disable="owner" data-reason="' + NOPERM + '"';
       var canEdit = it && cur.panel !== 'pending' && !(p && p.classList.contains('is-editing'));
       crumb.innerHTML = (it
         ? '<span class="crumb-name" data-i18n-skip>' + escH(it.querySelector('.tpl-name').textContent) + '</span>' +

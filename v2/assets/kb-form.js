@@ -1,5 +1,5 @@
 /* Knowledge Base form, shared by the "Tạo Knowledge Base" modal (kb-create-modal.js) and "Chỉnh sửa Knowledge Base" (kb-ws.js).
-   One screen, no steps: Tên KB*, Knowledge Domain, Mô tả, Tags (typed in, free text), Owner (read-only), Steward (people CI ACL lets into KC),
+   One screen, no steps: Tên KB*, Knowledge Domain, Mô tả, Tags (typed in, free text), Owner (read-only), General access (Workspace by default),
    Metadata của KB (editable Trường / Giá trị rows). Data and saving: ECP_KB (kb-data.js); taxonomy: ECP_TAXONOMY.
    KBF.html(kb, mode) → markup; KBF.mount(root, kb, mode) → { values(), check(), error(msg, field) }. mode: 'create' | 'edit'. */
 (function () {
@@ -14,41 +14,6 @@
   };
   function av(id) { var p = KB.person(id); return p ? '<span class="av" aria-hidden="true">' + esc(p.ini) + '</span><span class="kf-pname">' + esc(p.name) + '</span>' : esc(id); }
 
-  /* ---------- multi-select with search (Tags, Steward) ---------- */
-  function msel(host, o) {
-    var sel = o.sel.slice(), open = false, q = '', list = host.querySelector('.cbx-list'), chips = host.querySelector('[data-msel-chips]'), inp = host.querySelector('.kf-msel-q');
-    function byId(id) { return o.items.filter(function (x) { return x.id === id; })[0]; }
-    function draw() {
-      chips.innerHTML = sel.map(function (id) { var it = byId(id); return it ? '<span class="kf-chip" data-msel-chip="' + esc(id) + '">' + o.chip(it) + '</span>' : ''; }).join('');
-      inp.placeholder = sel.length ? '' : o.placeholder;
-      list.hidden = !open;
-      host.querySelector('.kf-msel-box').setAttribute('aria-expanded', String(open));
-      if (!open) return;
-      var nq = q.trim().toLowerCase(), items = o.items.filter(function (x) { return !nq || (x.label + ' ' + (x.find || '')).toLowerCase().indexOf(nq) !== -1; }), grp = null, h = '';
-      items.forEach(function (x) {
-        if (x.group && x.group !== grp) { grp = x.group; h += '<li class="cbx-group" role="presentation">' + esc(grp) + '</li>'; }
-        var on = sel.indexOf(x.id) !== -1;
-        h += '<li role="option" aria-selected="' + on + '" data-msel-opt="' + esc(x.id) + '"><span>' + x.html + '</span>' + (on ? '<span class="kf-tick" aria-hidden="true">✓</span>' : '') + '</li>';
-      });
-      list.innerHTML = h || '<li class="cbx-empty muted text-sm">' + esc(o.empty) + '</li>';
-    }
-    host.addEventListener('mousedown', function (e) { if (e.target.closest('[data-msel-opt]')) e.preventDefault(); });
-    host.addEventListener('click', function (e) {
-      var x = e.target.closest('.chip-x'), opt = e.target.closest('[data-msel-opt]');
-      if (x) { var id = x.closest('[data-msel-chip]').getAttribute('data-msel-chip'); sel = sel.filter(function (i) { return i !== id; }); draw(); return; }
-      if (opt) { var oid = opt.getAttribute('data-msel-opt'), k = sel.indexOf(oid); if (k === -1) sel.push(oid); else sel.splice(k, 1); draw(); inp.focus(); return; }
-      if (e.target.closest('.kf-msel-box')) { open = true; draw(); inp.focus(); }
-    });
-    inp.addEventListener('input', function () { q = inp.value; open = true; draw(); });
-    inp.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && open) { e.stopPropagation(); e.preventDefault(); open = false; draw(); }
-      if (e.key === 'ArrowDown') { open = true; draw(); }
-      if (e.key === 'Backspace' && !inp.value && sel.length) { sel.pop(); draw(); }
-    });
-    document.addEventListener('mousedown', function (e) { if (open && !host.contains(e.target)) { open = false; q = inp.value = ''; draw(); } });
-    draw();
-    return { get: function () { return sel.slice(); } };
-  }
   /* ---------- free-text tags: type, Enter or "," adds a chip; × or Backspace removes; no duplicates ---------- */
   function tagInput(box, init) {
     var list = init.slice(), inp = box.querySelector('input'), chips = box.querySelector('[data-tag-chips]');
@@ -75,12 +40,7 @@
     draw();
     return { get: function () { add(); return list.slice(); } };
   }
-  function mselHtml(id, label, hint) {
-    return '<div class="field"><label for="' + id + '">' + label + '</label><div class="cbx kf-msel" data-msel="' + id + '">' +
-      '<div class="input kf-msel-box" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="' + id + '-list"><span class="kf-chips" data-msel-chips></span>' +
-      '<input id="' + id + '" class="kf-msel-q" type="search" autocomplete="off">' + ICO.caret + '</div>' +
-      '<ul class="cbx-list" id="' + id + '-list" role="listbox" aria-multiselectable="true" hidden></ul></div>' + (hint ? '<span class="field-hint">' + hint + '</span>' : '') + '</div>';
-  }
+
 
   /* ---------- metadata rows ---------- */
   var SUGGEST = null;
@@ -126,7 +86,7 @@
       '<section class="kf-sec"><h3>' + ICO.people + 'Người phụ trách</h3><div class="kf-grid">' +
         '<div class="field"><span class="kf-lbl">Owner</span><div class="kf-owner" aria-readonly="true">' + av(owner) + '<span class="chip chip-success">' + (create ? 'Người tạo KB' : 'Owner') + '</span></div>' +
           (create ? '' : '<span class="field-hint">Chuyển quyền sở hữu ở Overview › Owner.</span>') + '</div>' +
-        mselHtml('kf-stw', 'Steward <span class="muted">(tùy chọn)</span>', 'Chỉ hiện người được CI ACL cấp quyền truy cập Knowledge Center.') + '</div></section>' +
+        '<div class="field"><span class="kf-lbl">Quyền truy cập chung</span><div class="kf-owner" aria-readonly="true"><b>' + (create ? 'Workspace' : (window.ECP_Share && ECP_Share.kbAccess(kb.id).general === 'restricted' ? 'Restricted' : 'Workspace')) + '</b></div><span class="field-hint">' + (create ? 'Mặc định: mọi thành viên Workspace có toàn quyền. Sau khi tạo, Owner đổi sang Restricted bằng nút Share.' : 'Đổi bằng nút Share ở trang Knowledge Base.') + '</span></div></div></section>' +
       '<section class="kf-sec"><div class="kf-sechead"><div><h3>' + ICO.meta + 'Metadata của KB</h3><p class="muted text-sm">Tài liệu kế thừa giá trị metadata từ KB. Key lấy từ <a class="link" href="config-metadata.html">Metadata Management</a>.</p></div><button class="btn btn-secondary btn-sm" type="button" data-madd>+ Thêm metadata</button></div>' +
         '<table class="table kf-meta"><caption class="sr-only">Metadata của KB</caption><thead><tr><th scope="col">Trường</th><th scope="col">Giá trị</th><th scope="col"><span class="sr-only">Xóa</span></th></tr></thead><tbody data-mrows></tbody></table>' +
         '<p class="muted text-sm kf-mempty" data-mempty>Chưa có metadata. Bấm "+ Thêm metadata" để thêm trường.</p><span class="field-err" data-kf-err="meta" hidden></span>' +
@@ -137,9 +97,6 @@
   function mount(root, kb, mode) {
     var create = mode === 'create', owner = create ? KB.me() || 'nl' : (kb.owners || [])[0], n = 0;
     var tags = tagInput(root.querySelector('[data-tagbox]'), ((kb && kb.tags) || []).map(function (t) { return typeof t === 'string' ? t : t[1]; }));
-    var people = KB.KC_ACL.filter(function (id) { return id !== owner; }).map(function (id) { var p = KB.person(id); return { id: id, label: p.name, find: p.email, html: '<span class="kf-person">' + av(id) + '<span class="muted text-xs">' + esc(p.email) + '</span></span>' }; });
-    var stw = msel(root.querySelector('[data-msel="kf-stw"]'), { items: people, sel: ((kb && kb.stewards) || []).filter(function (id) { return KB.KC_ACL.indexOf(id) !== -1; }),
-      placeholder: 'Tìm theo tên hoặc email…', empty: 'Không có người phù hợp trong danh sách được CI ACL cấp quyền', chip: function (it) { return '<span class="chip chip-pick">' + esc(it.label) + '<button type="button" class="chip-x" aria-label="Bỏ ' + esc(it.label) + '">×</button></span>'; } });
     var body = root.querySelector('[data-mrows]');
     function syncEmpty() { var none = !body.children.length; root.querySelector('[data-mempty]').hidden = !none; root.querySelector('.kf-meta').hidden = none; }
     ((kb && kb.meta) || []).forEach(function (r) { body.insertAdjacentHTML('beforeend', metaRow(r, n++)); });
@@ -199,7 +156,7 @@
       check: check, error: error,
       values: function () {
         return { name: root.querySelector('#kf-name').value.trim(), desc: root.querySelector('#kf-desc').value.trim(), domain: dom, ontology: ont.value,
-          tags: tags.get(), stewards: stw.get(), meta: meta() };
+          tags: tags.get(), meta: meta() };
       }
     };
   }

@@ -298,7 +298,7 @@
   var ACT = { cancel: ['common.cancel', 'Hủy', 'M6 6l12 12M18 6L6 18'], rerun: ['tj.rerun', 'Chạy lại', 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7'] };
   function actBtn(kind, attr, id, label) {
     var a = ACT[kind], t = T(a[0], a[1]);
-    return '<button class="btn btn-sm btn-secondary job-actbtn" type="button" ' + attr + '="' + kind + '" data-id="' + esc(id) + '" data-roles-disable="steward" data-reason="Cần vai trò Owner hoặc Admin" aria-label="' + esc(t + ' ' + (label || id)) + '">' +
+    return '<button class="btn btn-sm btn-secondary job-actbtn" type="button" ' + attr + '="' + kind + '" data-id="' + esc(id) + '" data-roles-disable="" data-reason="Cần vai trò Owner hoặc Admin" aria-label="' + esc(t + ' ' + (label || id)) + '">' +
       '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="' + a[2] + '"/></svg><span class="kbj-act-label">' + esc(t) + '</span></button>';
   }
   function jobAct(job) { return job.preset ? null : job.status === 'queued' || job.status === 'running' ? 'cancel' : job.status === 'failed' || job.status === 'partial' ? 'rerun' : null; }

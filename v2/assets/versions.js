@@ -236,7 +236,7 @@
   var SCHEMA_V3 = SCHEMA_V4.filter(function (l) { return l.indexOf('áp dụng:') < 0; });
   V['ontology-global'] = {
     name: 'Ontology Global',
-    restore: { rolesDisable: 'owner consumer', reason: 'Chỉ Steward hoặc Admin được rollback ontology' },
+    restore: { rolesDisable: 'owner', reason: 'Chỉ Admin được rollback ontology' },
     sections: [
       { id: 'relations', label: 'Loại quan hệ', kind: 'list',
         cols: [['name', 'Quan hệ'], ['from', 'Từ'], ['to', 'Đến'], ['card', 'Bản số'], ['inv', 'Quan hệ ngược'], ['layer', 'Lớp'], ['status', 'Trạng thái']] },
@@ -433,7 +433,7 @@
     { v: 'v1', at: '05/01/2022 · 08:30', eff: '05/01/2022' }, { v: 'v2', at: '18/03/2022 · 15:00', eff: '18/03/2022' }]);
 
   /* --- Knowledge packages --- */
-  var PKG_RESTORE = { rolesDisable: 'consumer', reason: 'Chỉ Owner, Steward hoặc Admin được khôi phục package' };
+  var PKG_RESTORE = { rolesDisable: '', reason: 'Chỉ Owner hoặc Admin được khôi phục package' };
   function pkg(name, sections, versions) { return { name: name, restore: PKG_RESTORE, sections: sections, versions: versions }; }
   // Wiki: outline list + body text, both built from a section table W and an order per version
   var WIKI_SECS = [{ id: 'outline', label: 'Mục lục', kind: 'list', cols: [['title', 'Mục'], ['cite', 'Nguồn']] }, { id: 'body', label: 'Nội dung', kind: 'text' }];

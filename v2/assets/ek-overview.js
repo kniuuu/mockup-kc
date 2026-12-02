@@ -42,7 +42,7 @@
     var isList = !!table;
     var tbody = isList ? table.tBodies[0] : null;
     var items = $$(isList ? 'table.ek-table tbody tr[data-kb]' : '.kb-card[data-kb]');
-    var DIMS = ['owner', 'steward', 'tag', 'status'];
+    var DIMS = ['owner', 'tag', 'status'];
     var OWNED = DIMS.concat(['sort', 'dir', 'size', 'page']);
     var params = new URLSearchParams(location.search);
     var stateKey = params.get('state') || 'list';
@@ -308,10 +308,10 @@
       menu.querySelector('[data-ek-mi="open"]').setAttribute('href', KB.detailHref(kb));
       var ed = menu.querySelector('[data-ek-mi="edit"]');
       ed.setAttribute('href', 'kb-create.html?edit=' + encodeURIComponent(kb.id) + '&from=' + (isList ? 'list' : 'grid'));
-      gate(ed, KB.can.edit(kb), T('kbm.noEdit', 'Chỉ Owner, Steward của tri thức hoặc System Admin được chỉnh sửa'));
+      gate(ed, KB.can.edit(kb), T('kbm.noEdit', 'Chỉ Owner của tri thức hoặc System Admin được chỉnh sửa'));
       var dg = menu.querySelector('[data-ek-mi="delegation"]');
       dg.setAttribute('href', 'settings.html?s=users&kb=' + encodeURIComponent(kb.id));
-      dg.parentNode.hidden = !KB.can.manageDelegation(kb);
+      if (dg) dg.parentNode.hidden = true;
       var de = menu.querySelector('[data-ek-mi="deactivate"]'), ac = menu.querySelector('[data-ek-mi="activate"]');
       de.parentNode.hidden = !kb.active; ac.parentNode.hidden = kb.active;
       [de, ac].forEach(function (b) { gate(b, KB.can.deactivate(kb), T('kbm.noDeactivate', 'Chỉ Owner của tri thức hoặc System Admin')); });

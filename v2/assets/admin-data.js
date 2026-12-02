@@ -1,5 +1,5 @@
-/* System administration · demo users (fixtures). Names and e-mails come from ECP_KB.PEOPLE; KB roles Owner / Steward come
-   from each KB's owners / stewards in kb-data.js, Consumer access from CONSUMERS below. A user directory (SSO / HR) and the
+/* System administration · demo users (fixtures). Names and e-mails come from ECP_KB.PEOPLE; KB Owner comes
+   from each KB's owners in kb-data.js, direct KB sharing (full access) from SHARED below. A user directory (SSO / HR) and the
    access API replace all of this. Kept in this browser as ecp-users-v1 (reset with ?mock=reset). */
 (function () {
   var P = window.ECP_KB;
@@ -20,7 +20,7 @@
     tt: ['Khối Ngân hàng số', 'Product Owner MSB mBank', 'MSB-05211', 'vd', 'disabled', '2026-08-12T09:00', '2025-03-30']
   };
   var ADMINS = ['vd', 'pl'];
-  var CONSUMERS = { nl: ['card', 'kyc-aml'], dh: ['unsecured-digital', 'kyc-aml'], hv: ['deposit-khcn'], la: ['card', 'faq-digital'], tm: ['credit-corp', 'unsecured-digital'], bt: ['faq-digital'], nq: ['hr'], tt: ['faq-digital'] };
+  var SHARED = { nl: ['card', 'kyc-aml'], dh: ['unsecured-digital', 'kyc-aml'], hv: ['deposit-khcn'], la: ['card', 'faq-digital'], tm: ['credit-corp', 'unsecured-digital'], bt: ['faq-digital'], nq: ['hr'], tt: ['faq-digital'] };
   var PHONE = { nl: '0904 112 821', vd: '0913 220 177', th: '0988 645 981' };
 
   function build() {
@@ -29,8 +29,7 @@
       var i = INFO[id] || ['', '', '', null, 'active', null, '2025-01-01'], kr = [];
       kbs.forEach(function (k) {
         if ((k.owners || []).indexOf(id) !== -1) kr.push({ kb: k.id, role: 'owner', by: 'Vũ Đức', at: '2025-06-01' });
-        else if ((k.stewards || []).indexOf(id) !== -1) kr.push({ kb: k.id, role: 'steward', by: 'Nguyễn Lan', at: '2025-07-12' });
-        else if ((CONSUMERS[id] || []).indexOf(k.id) !== -1) kr.push({ kb: k.id, role: 'consumer', by: 'Vũ Đức', at: '2025-09-05' });
+        else if ((SHARED[id] || []).indexOf(k.id) !== -1) kr.push({ kb: k.id, role: 'access', by: P.PEOPLE[k.owners[0]][0], at: '2025-09-05' });
       });
       out.push({ id: id, name: P.PEOPLE[id][0], email: P.PEOPLE[id][1], dept: i[0], title: i[1], emp: i[2], mgr: i[3], status: i[4], last: i[5], created: i[6],
         sys: ADMINS.indexOf(id) !== -1 ? 'admin' : 'user', pii: ['vd', 'nl', 'tm', 'dk'].indexOf(id) !== -1, phone: PHONE[id] || '', kbRoles: kr });

@@ -234,7 +234,7 @@
       var aria = pct != null && !s[3] ? label + ' ' + pct + '%' : label;
       return '<li class="jd-comp-item"><div class="job-st job-prog tone-' + s[2] + '">' + TJ.ringHtml(s[2], pct, s[3], aria) + '</div>' +
         '<div class="jd-comp-text"><div class="bold job-ell">' + esc(pkg(c.type)) + '</div>' + TJ.statusHtml(s[2], '', s[0], s[1], note) + '</div>' +
-        (c.st !== 'running' ? '<button class="btn btn-sm btn-secondary" type="button" data-jd-comp="' + esc(c.type) + '" data-roles-disable="steward" data-reason="Cần vai trò Owner hoặc Admin">' + esc(T('tj.rerun', 'Chạy lại')) + '</button>' : '') + '</li>';
+        (c.st !== 'running' ? '<button class="btn btn-sm btn-secondary" type="button" data-jd-comp="' + esc(c.type) + '" data-roles-disable="" data-reason="Cần vai trò Owner hoặc Admin">' + esc(T('tj.rerun', 'Chạy lại')) + '</button>' : '') + '</li>';
     }
     function renderComps() {
       return; // web: no per-package section on Job Detail; Compilation is a pipeline step of each document

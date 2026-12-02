@@ -7,7 +7,7 @@
   var kb = (KBAPI && KBAPI.get(qs.get('kb') || 'credit-corp')) || KBAPI.get('credit-corp');
   var TABS = [
     ['overview', 'Overview'], ['sources', 'Document'], ['ontology', 'Graph'],
-    ['construction', 'Construction'], ['quality', 'Quality']
+    ['construction', 'Construction'], ['quality', 'Quality'], ['settings', 'Settings']
   ];
   /* Ontology Studio scope per KB (mock: only these KBs have their own ontology; the rest use Global).
      The Knowledge Graph fixture is one shared sample graph (ecp-graph-data.js), not split per KB yet. */
@@ -217,14 +217,11 @@
     v.meta.forEach(function (r) { if (!(r[0] in bm)) md.push([r[0], '', r[1], 'Thêm']); else if (bm[r[0]] !== r[1]) md.push([r[0], bm[r[0]], r[1], 'Sửa']); });
     before.meta.forEach(function (r) { if (!(r[0] in vm)) md.push([r[0], r[1], '', 'Xóa']); });
     if (md.length) L.push({ k: 'meta', t: 'Cập nhật metadata KB', d: md.map(function (x) { return x[3] + ' ' + x[0]; }).join(', '), diff: md.map(function (x) { return x.slice(0, 3); }) });
-    var add = v.stewards.filter(function (i) { return before.stewards.indexOf(i) === -1; }), rm = before.stewards.filter(function (i) { return v.stewards.indexOf(i) === -1; });
-    if (add.length || rm.length) L.push({ k: 'people', t: add.length && rm.length ? 'Thay đổi Steward' : add.length ? 'Thêm Steward' : 'Gỡ Steward',
-      d: (add.length ? 'Thêm ' + names(add) : '') + (add.length && rm.length ? ' · ' : '') + (rm.length ? 'Gỡ ' + names(rm) : ''), diff: [['Steward', names(before.stewards), names(v.stewards)]] });
     return L;
   }
   function apply(saved) {
     var ontChanged = kb.ontology !== saved.ontology;
-    ['name', 'desc', 'tags', 'stewards', 'owners', 'meta', 'ontology'].forEach(function (f) { kb[f] = saved[f]; }); header();
+    ['name', 'desc', 'tags', 'owners', 'meta', 'ontology'].forEach(function (f) { kb[f] = saved[f]; }); header();
     /* new preset: the KB graph is rebuilt (mock: drop the graph kept in this browser and reload the Graph frame) */
     if (ontChanged) { try { localStorage.removeItem('ecp-kb-graph-' + kb.id); } catch (e) {} var f = $('[data-pane="ontology"] [data-ws-frame]'); if (f && f.src) f.src = FRAME.ontology(); } if (window.KBWS.onKbSaved) window.KBWS.onKbSaved(); }
   function initEdit() {
@@ -239,9 +236,9 @@
       $$('[data-kf-close]', d).forEach(function (b) { b.addEventListener('click', function () { d.close(); }); });
       $('[data-kf-ok]', d).addEventListener('click', function () {
         if (!F.check()) return;
-        var v = F.values(), before = { name: kb.name, desc: kb.desc || '', ontology: kb.ontology, tags: kb.tags || [], meta: kb.meta || [], stewards: kb.stewards || [] };
+        var v = F.values(), before = { name: kb.name, desc: kb.desc || '', ontology: kb.ontology, tags: kb.tags || [], meta: kb.meta || [] };
         if (KBAPI.all().some(function (k) { return k.id !== kb.id && k.name.trim().toLowerCase() === v.name.toLowerCase(); })) return F.error('Đã có Knowledge Base tên "' + v.name + '". Hãy đặt tên khác.', 'name');
-        var saved = KBAPI.save(kb.id, { name: v.name, desc: v.desc, ontology: v.ontology, tags: v.tags, stewards: v.stewards, meta: v.meta });
+        var saved = KBAPI.save(kb.id, { name: v.name, desc: v.desc, ontology: v.ontology, tags: v.tags, meta: v.meta });
         if (!saved) return F.error('Không lưu được thay đổi. Dữ liệu bạn nhập vẫn được giữ, hãy thử lại.');
         changeLog(before, v).forEach(function (e) { KBAPI.addLog(kb.id, e); });
         var ontMsg = before.ontology !== v.ontology ? ' Đã tạo job chạy lại enrichment theo preset ' + KBAPI.ontName(v.ontology) + '.' : '';
@@ -264,7 +261,7 @@
     $('[data-to-ok]', d).addEventListener('click', function () {
       var to = $('#to-p', d).value, e = $('[data-to-err]', d);
       if (!to) { e.textContent = 'Chọn Owner mới.'; e.hidden = false; return; }
-      var saved = KBAPI.save(kb.id, { owners: [to], stewards: (kb.stewards || []).filter(function (i) { return i !== to; }) });
+      var saved = KBAPI.save(kb.id, { owners: [to] });
       if (!saved) { e.textContent = 'Không chuyển được quyền sở hữu. Hãy thử lại.'; e.hidden = false; return; }
       KBAPI.addLog(kb.id, { k: 'people', t: 'Chuyển Owner', d: 'Chuyển quyền sở hữu cho ' + names([to]), diff: [['Owner', names([cur]), names([to])]] });
       d.close(); apply(saved); toast('Đã chuyển quyền sở hữu cho ' + names([to]) + '.');

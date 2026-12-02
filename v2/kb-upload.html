@@ -36,7 +36,7 @@
   var kbSel = document.getElementById('up-kb'), inp = document.getElementById('up-files'), list = document.getElementById('up-list');
   var errBox = document.getElementById('up-error'), btn = document.querySelector('#up-form [type="submit"]');
   var touched = false, files = [], failKey = null;
-  var VI = { errKb: 'Chọn một Knowledge Base.', errNoFiles: 'Chọn ít nhất một tệp.', errTooMany: 'Tối đa {n} tệp mỗi lần.', errTooLarge: 'Tổng dung lượng vượt 50 MB.', errType: 'Có tệp không được hỗ trợ.', errNoAccess: 'Bạn không có quyền tải lên Knowledge Base này (cần Owner, Steward hoặc Admin).', errFailed: 'Chưa tải lên được. Thử lại sau.' };
+  var VI = { errKb: 'Chọn một Knowledge Base.', errNoFiles: 'Chọn ít nhất một tệp.', errTooMany: 'Tối đa {n} tệp mỗi lần.', errTooLarge: 'Tổng dung lượng vượt 50 MB.', errType: 'Có tệp không được hỗ trợ.', errNoAccess: 'Bạn không có quyền tải lên Knowledge Base này (cần Full access, Owner hoặc Admin).', errFailed: 'Chưa tải lên được. Thử lại sau.' };
   function tr(k, a) { return T('mk.web.up.' + k, VI[k], a); }
   function size(b) { var mb = b >= 1048576; return new Intl.NumberFormat(I.lang, { style: 'unit', unit: mb ? 'megabyte' : 'kilobyte', maximumFractionDigits: 1 }).format(b / (mb ? 1048576 : 1024)); }
   KB.all().forEach(function (k) { var o = document.createElement('option'); o.value = k.id; o.textContent = k.name; o.setAttribute('data-i18n-skip', ''); kbSel.appendChild(o); });

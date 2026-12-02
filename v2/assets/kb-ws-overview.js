@@ -63,7 +63,8 @@
       ['Package', n ? '<b class="tnum">' + n + '</b><span class="ov-pk">' + Object.keys(s.pkgs).map(function (k) { return k + ' ' + s.pkgs[k]; }).join(' · ') + '</span>' : '<span class="muted">Chưa có package</span>'],
       ['Metadata', meta.length ? '<span class="ov-meta">' + meta.map(function (r) { return '<span class="ov-mk">' + W.esc(r[0]) + '</span><span>' + ECP_MI.fmtLabel(r[0], r[1]) + '</span>'; }).join('') + '</span><span class="muted text-xs">Tài liệu kế thừa các giá trị này.</span>' : '<span class="muted">—</span>'],
       ['Owner', '<span class="ov-owner">' + people(K.owners || []) + (P.can.deactivate(K) ? '<button class="btn btn-ghost btn-sm" type="button" data-ov-owner>Chuyển quyền sở hữu</button>' : '') + '</span>'],
-      ['Steward', people(K.stewards || [])]
+      ['Workspace', window.ECP_Share ? W.esc(ECP_Share.workspaceOf(K.id).name) + ' <span class="muted">· CI</span>' : '—'],
+      ['Quyền truy cập', window.ECP_Share ? (ECP_Share.kbAccess(K.id).general === 'workspace' ? 'Workspace <span class="muted">· mọi thành viên Workspace</span>' : 'Restricted <span class="muted">· Owner và người được chia sẻ</span>') : '—']
     ];
     return '<section class="card ov-panel"><div class="ov-phead"><h2>Thông tin Knowledge Base</h2><span class="grow"></span><button class="btn btn-ghost btn-sm" type="button" data-ov-edit>Chỉnh sửa</button></div>' +
       '<dl class="ov-kv">' + rows.map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>'; }).join('') + '</dl></section>';

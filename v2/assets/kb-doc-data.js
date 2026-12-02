@@ -126,7 +126,6 @@ window.KD_DATA = (function () {
       { k: 'effective', l: 'Ngày hiệu lực', type: 'date' },
       { k: 'expiry', l: 'Ngày hết hiệu lực', type: 'date' },
       { k: 'owner', l: 'Owner' },
-      { k: 'steward', l: 'Steward' },
       { k: 'approval', l: 'Phê duyệt', type: 'select', opts: ['Đã phê duyệt', 'Chờ phê duyệt', 'Từ chối'] }
     ] },
     { id: 'access', title: 'Kiểm soát truy cập', fields: [
@@ -143,7 +142,7 @@ window.KD_DATA = (function () {
     source: doc.source,
     domain: 'Tín dụng', unit: 'Khối Khách hàng doanh nghiệp', product: ['Cho vay vốn lưu động', 'Bảo lãnh'], process: 'Thẩm định tín dụng',
     keywords: ['hạn mức', 'SME', 'vốn tự có'], tags: ['Quy định', 'Khối KHDN', 'Thẩm định tín dụng'],
-    version: doc.ver, effective: '2026-07-01', expiry: '', docStatus: 'Có hiệu lực', owner: 'Nguyễn Lan', steward: 'Trần Hải', approval: 'Đã phê duyệt',
+    version: doc.ver, effective: '2026-07-01', expiry: '', docStatus: 'Có hiệu lực', owner: 'Nguyễn Lan', approval: 'Đã phê duyệt',
     scope: 'Theo phòng ban', roles: ['Chuyên viên tín dụng', 'Thẩm định viên', 'Quản lý rủi ro'], depts: ['Khối KHDN', 'Khối Quản trị rủi ro'], security: 'Internal',
     custom: { ma_sp_noi_bo: '00125', ngay_ra_soat: '2026-12-15', ty_le_tai_tro: '85.5', muc_uu_tien: 'Cao', kenh: 'App; Web', thoi_diem_ap_dung: '2026-12-01T09:00', so_ngay_xu_ly: '5' }
   };

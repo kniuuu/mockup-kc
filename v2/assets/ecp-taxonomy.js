@@ -24,7 +24,7 @@
       v('Vay đầu tư tài sản cố định', 'Cho vay trung, dài hạn đầu tư máy móc, nhà xưởng, dự án.', 33, { on: false, syn: ['Capex loan'] })
     ] },
     { code: 'LOAN_PURPOSE', parent: 'LOAN_PRODUCT', name: 'Mục đích vay', multi: false, owner: 'Phạm Minh', kbs: 3, docs: 268, desc: 'Mục đích sử dụng vốn vay ghi trong hồ sơ, hợp đồng tín dụng. Mỗi tài liệu gắn một mục đích chính.', values: [
-      v('Tiêu dùng cá nhân', 'Chi tiêu sinh hoạt, mua sắm, chữa bệnh, cưới hỏi.', 74, { syn: ['Consumer'] }),
+      v('Tiêu dùng cá nhân', 'Chi tiêu sinh hoạt, mua sắm, chữa bệnh, cưới hỏi.', 74, { syn: ['Tiêu dùng'] }),
       v('Mua, xây sửa nhà ở', 'Mua nhà, mua đất, xây mới hoặc sửa chữa nhà ở.', 88, { syn: ['Housing'] }),
       v('Bổ sung vốn kinh doanh', 'Thanh toán tiền hàng, chi phí sản xuất kinh doanh thường xuyên.', 71, { syn: ['Working capital'] }),
       v('Du học', 'Chi trả học phí, sinh hoạt phí và chứng minh tài chính du học.', 35, { syn: ['Study abroad'] })
@@ -256,7 +256,7 @@
   }
   var pv = null; // the preset whose version popup is open (its footer buttons act on it)
   function closeVersions() { if (window.ECPVH) window.ECPVH.close(); }
-  var SUMS = ['Phát hành lần đầu', 'Bổ sung nhóm và tag theo góp ý của Steward', 'Chuẩn hoá mã, ngừng dùng mục trùng lặp', 'Thêm mục cho sản phẩm mới quý IV'];
+  var SUMS = ['Phát hành lần đầu', 'Bổ sung nhóm và tag theo góp ý của Owner', 'Chuẩn hoá mã, ngừng dùng mục trùng lặp', 'Thêm mục cho sản phẩm mới quý IV'];
   function openVersions(o, p, opener, bar) {
     var snap = o.snapshot(p.id) || {}, secs = sections(o.kind), n = p.version, vers = [], on = T('web.preset.vh.on', 'Đang dùng'), off = T('web.preset.vh.off', 'Ngừng dùng');
     var fmt = window.Intl ? new Intl.DateTimeFormat(document.documentElement.lang || 'vi', { dateStyle: 'short', timeStyle: 'short' }) : null;
@@ -382,8 +382,7 @@
     }
     var d = dialog(T('web.preset.membersTitle', 'Thành viên của {x}', { x: p.name }),
       (glob ? '<p class="muted text-sm">' + esc(T('web.preset.globalOwners', 'Owner của preset Global là các Admin hệ thống.')) + '</p>' : picker('own', 'Owner', T('web.preset.addOwner', 'Thêm Owner'), true)) +
-      picker('stw', 'Steward', T('web.preset.addSteward', 'Thêm Steward'), false) +
-      (canEdit ? '' : '<p class="muted text-sm" role="note">' + esc(T('web.preset.membersReadOnly', 'Chỉ Owner của preset hoặc Admin được sửa thành viên.')) + '</p>') + '<p class="field-err" data-perr role="alert" hidden></p>',
+            (canEdit ? '' : '<p class="muted text-sm" role="note">' + esc(T('web.preset.membersReadOnly', 'Chỉ Owner của preset hoặc Admin được sửa thành viên.')) + '</p>') + '<p class="field-err" data-perr role="alert" hidden></p>',
       T('common.save', 'Lưu'));
     d.classList.remove('is-md'); // FE size="lg" = the default width
     function draw() {

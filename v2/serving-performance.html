@@ -17,7 +17,7 @@
 <h1 class="sr-only">Serving Performance</h1>
 <div class="page-toolbar">
   <div data-i18n-attr="aria-label:q.timeRange" class="segmented" role="group" aria-label="Khoảng thời gian" data-exclusive><button data-i18n="an.s.n24Hours" type="button" aria-pressed="false">24 giờ</button><button data-i18n="q.n7Days" type="button" aria-pressed="true">7 ngày</button><button data-i18n="q.n30Days" type="button" aria-pressed="false">30 ngày</button></div>
-  <label class="sr-only" for="sp-consumer">Consumer</label><select id="sp-consumer" class="input job-sel"><option data-i18n="an.s.allConsumers" value="">Tất cả consumer</option><option data-i18n-skip value="es">Enterprise Search (web)</option><option data-i18n-skip value="los">LOS – Trợ lý thẩm định</option><option data-i18n-skip value="cc">Contact Center Copilot</option><option data-i18n-skip value="mbank">mBank Virtual Assistant (API)</option><option data-i18n-skip value="crm">CRM KHDN (API)</option></select>
+  <label class="sr-only" for="sp-consumer">Client</label><select id="sp-consumer" class="input job-sel"><option data-i18n="an.s.allConsumers" value="">Tất cả client</option><option data-i18n-skip value="es">Enterprise Search (web)</option><option data-i18n-skip value="los">LOS – Trợ lý thẩm định</option><option data-i18n-skip value="cc">Contact Center Copilot</option><option data-i18n-skip value="mbank">mBank Virtual Assistant (API)</option><option data-i18n-skip value="crm">CRM KHDN (API)</option></select>
   <label class="sr-only" for="sp-endpoint">Endpoint</label><select id="sp-endpoint" class="input job-sel"><option data-i18n="an.s.allEndpoints" value="">Tất cả endpoint</option><option value="answer">POST /v1/answer</option><option value="search">GET /v1/search</option><option value="retrieve">POST /v1/retrieve</option><option value="graph">POST /v1/graph/query</option><option value="artifact">GET /v1/artifacts/{id}</option></select>
   <div data-i18n-attr="aria-label:an.s.compareGroup" class="segmented" role="group" aria-label="So sánh version pipeline" data-exclusive data-reveal="sp-compare"><button data-i18n="an.s.noCompare" type="button" aria-pressed="true">Không so sánh</button><button data-i18n="an.s.compareVersion" type="button" aria-pressed="false" aria-controls="sp-compare" data-reveal-on>So sánh version</button></div>
   <div class="an-tb-end"><span data-i18n="an.fresh1" class="text-xs muted an-fresh">Cập nhật 10:45 · 14/06/2026 (ICT) · trễ 1 phút</span><button data-i18n="an.exportCsv" class="btn btn-secondary btn-sm" type="button" data-an-csv="serving-performance-2026-06-14.csv" data-an-csv-table="#sp-ep-table">Xuất CSV</button></div>
@@ -129,9 +129,9 @@
     <p data-i18n="an.s.endpointNote" class="text-xs muted mt-8">Lỗi = 5xx, timeout và lỗi tool; trong ngoặc là số request lỗi.</p>
   </section>
   <section class="card" aria-labelledby="sp-cs-h">
-    <div class="q-whead"><h2 data-i18n="an.s.byConsumer" class="card-title" id="sp-cs-h">Theo consumer</h2></div>
-    <table class="table doc-table q-table" id="sp-cs-table"><caption data-i18n="an.s.byConsumerCaption" class="sr-only">Request, latency, lỗi và token theo consumer, 7 ngày</caption><colgroup><col><col style="width:76px"><col style="width:60px"><col style="width:68px"><col style="width:108px"><col style="width:84px"></colgroup>
-      <thead><tr><th scope="col">Consumer</th><th scope="col" class="q-num">Request</th><th scope="col" class="q-num">p95</th><th data-i18n="common.errors" scope="col" class="q-num">Lỗi</th><th scope="col" class="q-num">Token</th><th scope="col" class="q-num">Rate-limit</th></tr></thead>
+    <div class="q-whead"><h2 data-i18n="an.s.byConsumer" class="card-title" id="sp-cs-h">Theo client</h2></div>
+    <table class="table doc-table q-table" id="sp-cs-table"><caption data-i18n="an.s.byConsumerCaption" class="sr-only">Request, latency, lỗi và token theo client, 7 ngày</caption><colgroup><col><col style="width:76px"><col style="width:60px"><col style="width:68px"><col style="width:108px"><col style="width:84px"></colgroup>
+      <thead><tr><th scope="col">Client</th><th scope="col" class="q-num">Request</th><th scope="col" class="q-num">p95</th><th data-i18n="common.errors" scope="col" class="q-num">Lỗi</th><th scope="col" class="q-num">Token</th><th scope="col" class="q-num">Rate-limit</th></tr></thead>
       <tbody>
         <tr><th scope="row"><div data-i18n-skip class="job-ell" title="Enterprise Search (web)">Enterprise Search (web)</div></th><td class="q-num">30.900</td><td class="q-num">3,9 s</td><td class="q-num">0,28%</td><td class="q-num">6,9 triệu</td><td class="q-num">0</td></tr>
         <tr><th scope="row"><div data-i18n-skip class="job-ell" title="LOS – Trợ lý thẩm định">LOS – Trợ lý thẩm định</div></th><td class="q-num">16.400</td><td class="q-num">5,1 s</td><td class="q-num">0,31%</td><td class="q-num">4,1 triệu</td><td class="q-num">0</td></tr>
@@ -141,7 +141,7 @@
         <tr><th data-i18n="q.total" scope="row">Tổng</th><td class="q-num bold">80.650</td><td class="q-num muted">—</td><td class="q-num bold">0,33%</td><td class="q-num bold">17,8 triệu</td><td class="q-num bold">50</td></tr>
       </tbody>
     </table>
-    <p data-i18n="an.s.consumerNote" class="text-xs muted mt-8">p95 của consumer = p95 trên mọi lệnh gọi của consumer đó (Ask, Search, Retrieval). Rate-limit = số request bị từ chối do vượt hạn mức.</p>
+    <p data-i18n="an.s.consumerNote" class="text-xs muted mt-8">p95 của client = p95 trên mọi lệnh gọi của client đó (Ask, Search, Retrieval). Rate-limit = số request bị từ chối do vượt hạn mức.</p>
   </section>
   <section class="card" aria-labelledby="sp-an-h">
     <div class="q-whead"><h2 data-i18n="an.s.anomalies" class="card-title" id="sp-an-h">Bất thường</h2></div>

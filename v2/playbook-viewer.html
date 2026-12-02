@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="vi" data-theme="light">
 <head>
-<!-- Implemented as a dialog over the KB detail (package-viewer-modal.tsx), not a full page: no deep link ?vh=, role gating (Steward-only edit, PII Reveal disabled) is not shown in the modal. This page is the full-page design. -->
+<!-- Implemented as a dialog over the KB detail (package-viewer-modal.tsx), not a full page: no deep link ?vh=, role gating (Owner-only edit, PII Reveal disabled) is not shown in the modal. This page is the full-page design. -->
 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -40,7 +40,7 @@
 <button role="tab" type="button" id="vt-graph" aria-controls="vp-graph" aria-selected="false">Graph</button>
 </div></div>
 <div role="tabpanel" class="viewer-panel fill-body" id="vp-detail" aria-labelledby="vt-detail">
-<dl class="kv kv-detail"><dt data-i18n="common.type">Loại</dt><dd>Knowledge Package · Playbook</dd><dt>Template</dt><dd data-i18n="view.standardPlaybookV1">Playbook chuẩn v1</dd><dt>Version</dt><dd>v2 <span data-i18n="common.published" class="chip chip-success">Đã xuất bản</span> <button class="link kvh-link" type="button" data-vh="pkg-pb-npl2" data-i18n="vh.viewHistory">Lịch sử phiên bản</button></dd><dt>Owner</dt><dd data-i18n-skip>Nguyễn Lan</dd><dt>Steward</dt><dd data-i18n-skip>Trần Hải</dd><dt>Tags</dt><dd><span data-i18n-skip class="chip chip-neutral">Xử lý nợ</span> <span class="chip chip-neutral">KHDN</span></dd><dt data-i18n="common.updated">Cập nhật</dt><dd data-i18n="common.n3DaysAgo">3 ngày trước</dd></dl>
+<dl class="kv kv-detail"><dt data-i18n="common.type">Loại</dt><dd>Knowledge Package · Playbook</dd><dt>Template</dt><dd data-i18n="view.standardPlaybookV1">Playbook chuẩn v1</dd><dt>Version</dt><dd>v2 <span data-i18n="common.published" class="chip chip-success">Đã xuất bản</span> <button class="link kvh-link" type="button" data-vh="pkg-pb-npl2" data-i18n="vh.viewHistory">Lịch sử phiên bản</button></dd><dt>Owner</dt><dd data-i18n-skip>Nguyễn Lan</dd><dt>Tags</dt><dd><span data-i18n-skip class="chip chip-neutral">Xử lý nợ</span> <span class="chip chip-neutral">KHDN</span></dd><dt data-i18n="common.updated">Cập nhật</dt><dd data-i18n="common.n3DaysAgo">3 ngày trước</dd></dl>
 <div class="detail-sub"><h3 data-i18n="view.contentOverview" class="sub-h">Tổng quan nội dung</h3>
 <dl class="kv"><dt data-i18n="view.steps">Số bước</dt><dd>5</dd><dt data-i18n="view.conditionalBranches">Nhánh điều kiện</dt><dd>1</dd><dt data-i18n="view.participatingRoles">Vai trò tham gia</dt><dd>4</dd><dt data-i18n="view.evidenceCoverage">Độ phủ evidence</dt><dd>100%</dd></dl></div>
 </div>

@@ -48,20 +48,20 @@
   var KBS = [
     // retail demo KBs (documents in demo-msb-data.js), with 'card' right after them
     { id: 'deposit-khcn', name: 'Sản phẩm tiền gửi KHCN', desc: 'Biểu lãi suất, cẩm nang sản phẩm tiết kiệm, biểu phí và quy định mở tài khoản thanh toán cho khách hàng cá nhân.',
-      srcs: ['s3://ecp-landing/nhbl/tien-gui/'], ver: 'v1.2', owners: ['pm'], stewards: ['la'],
+      srcs: ['s3://ecp-landing/nhbl/tien-gui/'], ver: 'v1.2', owners: ['pm'], stewards: [],
       tags: [['DEPOSIT_PRODUCT', 'Tiết kiệm có kỳ hạn'], ['DEPOSIT_PRODUCT', 'Tiền gửi thanh toán'], ['CUST_SEG', 'KH Cá nhân']],
       counts: {}, updated: '2026-10-15T12:10', approval: ['changes', 'agent'], stewardAgent: true, delegations: [] },
     { id: 'unsecured-digital', name: 'Tín dụng không TSBĐ kênh số', desc: 'Quy định Gói giải pháp tín dụng không tài sản bảo đảm trên kênh số cho KHCN và các quyết định sửa đổi, bổ sung.',
-      srcs: ['s3://ecp-landing/kcds/tin-chap/'], ver: 'v1.1', owners: ['nl'], stewards: ['th'],
+      srcs: ['s3://ecp-landing/kcds/tin-chap/'], ver: 'v1.1', owners: ['nl'], stewards: [],
       tags: [['LOAN_TYPE', 'Vay tiêu dùng tín chấp'], ['CUST_SEG', 'KH Cá nhân'], ['DOC_TYPE', 'Quy định']],
       meta: [['Phòng ban', 'Khối Khách hàng cá nhân'], ['Nghiệp vụ', 'Cấp tín dụng'], ['Sản phẩm', 'Vay tiêu dùng tín chấp']],
       counts: { suggest: 1 }, updated: '2026-10-15T13:50', approval: ['changes', 'agent'], stewardAgent: false, delegations: [] },
     { id: 'card', name: 'Sản phẩm thẻ tín dụng', desc: 'Thông tin sản phẩm, biểu phí, ưu đãi và quy trình phát hành thẻ tín dụng cá nhân.',
-      srcs: ['s3://ecp-landing/the/tin-dung/'], ver: 'v3.0', owners: ['pm'], stewards: ['la'],
+      srcs: ['s3://ecp-landing/the/tin-dung/'], ver: 'v3.0', owners: ['pm'], stewards: [],
       tags: [['CARD_PRODUCT', 'Thẻ tín dụng cá nhân'], ['BIZ_BLOCK', 'Khối Khách hàng cá nhân'], ['DOC_TYPE', 'Biểu phí']],
       counts: { pending: 2, unverified: 6 }, updated: '2026-10-15T11:05', approval: ['changes', 'agent'], stewardAgent: true, delegations: [], verifyTracked: true },
     { id: 'credit-corp', name: 'Quy trình tín dụng doanh nghiệp', desc: 'Bộ quy trình, quy định và hướng dẫn thẩm định cấp tín dụng cho khách hàng doanh nghiệp lớn và SME.',
-      srcs: ['s3://ecp-landing/tin-dung/khdn/', 's3://ecp-landing/tuan-thu/chung/'], ver: 'v2.3', owners: ['nl'], stewards: ['th', 'tt', 'nh'],
+      srcs: ['s3://ecp-landing/tin-dung/khdn/', 's3://ecp-landing/tuan-thu/chung/'], ver: 'v2.3', owners: ['nl'], stewards: [],
       tags: [['BIZ_BLOCK', 'Khối Khách hàng doanh nghiệp'], ['PROCESS', 'Thẩm định tín dụng'], ['RISK', 'Rủi ro tín dụng']],
       meta: [['Phòng ban', 'Khối Tín dụng'], ['Lĩnh vực', 'Tín dụng doanh nghiệp'], ['Yêu cầu tài sản bảo đảm', 'Có']],
       counts: { suggest: 1, pending: 3 }, updated: '2026-10-15T12:30', approval: ['changes', 'agent'], stewardAgent: true, pii: ['national_id', 'account_no', 'phone'],
@@ -70,20 +70,20 @@
         { id: 'dl-2', steward: 'tt', perms: ['changes', 'agent'], active: true, by: 'nl', at: '2026-09-18T15:40', revoked: true, revokedAt: '2026-10-10T11:00', revokedBy: 'nl' }
       ] },
     { id: 'core-banking', name: 'Hướng dẫn Core Banking', desc: 'Tài liệu vận hành hệ thống Core Banking T24: giao dịch, tham số sản phẩm và xử lý sự cố.',
-      srcs: ['s3://ecp-landing/van-hanh/core-banking/'], ver: 'v4.2', owners: ['vd'], stewards: ['pl', 'tm'],
+      srcs: ['s3://ecp-landing/van-hanh/core-banking/'], ver: 'v4.2', owners: ['vd'], stewards: [],
       tags: [['DOC_TYPE', 'Hướng dẫn'], ['DEPOSIT_PRODUCT', 'Tiền gửi thanh toán']],
       counts: { pending: 5, error: 2 }, updated: '2026-10-15T09:30', approval: ['evolution', 'changes', 'agent'], stewardAgent: false,
       delegations: [{ id: 'dl-3', steward: 'pl', perms: ['agent'], active: true, by: 'vd', at: '2026-09-30T10:00' }] },
     { id: 'faq-digital', name: 'FAQ Ngân hàng số', desc: 'Câu hỏi thường gặp về MSB mBank, eKYC, chuyển tiền và bảo mật tài khoản trực tuyến.',
-      srcs: ['s3://ecp-landing/digital/faq/'], ver: 'v2.0', owners: ['dh'], stewards: ['tm'],
+      srcs: ['s3://ecp-landing/digital/faq/'], ver: 'v2.0', owners: ['dh'], stewards: [],
       tags: [['DEPOSIT_PRODUCT', 'Tiết kiệm online'], ['CUST_SEG', 'KH Cá nhân']],
       counts: { suggest: 1 }, updated: '2026-10-15T08:15', approval: ['changes'], stewardAgent: false, delegations: [] },
     { id: 'kyc-aml', name: 'Chính sách KYC/AML', desc: 'Quy định nhận biết khách hàng, phòng chống rửa tiền và tài trợ khủng bố áp dụng toàn hệ thống.',
-      srcs: ['s3://ecp-landing/tuan-thu/kyc-aml/', 's3://ecp-landing/tuan-thu/chung/'], ver: 'v5.1', owners: ['hv', 'nl', 'pm'], stewards: ['dk', 'th', 'la', 'nq'],
+      srcs: ['s3://ecp-landing/tuan-thu/kyc-aml/', 's3://ecp-landing/tuan-thu/chung/'], ver: 'v5.1', owners: ['hv', 'nl', 'pm'], stewards: [],
       tags: [['RISK', 'Rủi ro tuân thủ'], ['DEPARTMENT', 'Phòng Pháp chế']],
       counts: { error: 1, processing: 5 }, updated: '2026-10-12T10:05', approval: ['evolution', 'changes'], stewardAgent: false, delegations: [] },
     { id: 'hr', name: 'Quy định nhân sự', desc: 'Nội quy lao động, chính sách lương thưởng, nghỉ phép và đào tạo dành cho cán bộ nhân viên.',
-      srcs: ['s3://ecp-landing/nhan-su/'], ver: 'v1.4', owners: ['bt'], stewards: ['nq'],
+      srcs: ['s3://ecp-landing/nhan-su/'], ver: 'v1.4', owners: ['bt'], stewards: [],
       tags: [['DOC_TYPE', 'Quy định'], 'Nhân sự'],
       counts: {}, updated: '2026-10-08T09:00', approval: ['changes'], stewardAgent: false, pii: false, delegations: [], active: false }
   ];
@@ -152,13 +152,13 @@
     if (all().some(function (k) { return k.name.trim().toLowerCase() === name.toLowerCase(); })) return { err: 'Đã có Knowledge Base tên "' + name + '". Hãy đặt tên khác.', field: 'name' };
     var owner = me() || 'nl', at = nowIso();
     var kb = { id: slug(name), code: nextCode(at), name: name, desc: (o.desc || '').trim(), domain: o.domain || 'ekg', ontology: o.ontology || 'global', srcs: [], ver: 'v0.1', owners: [owner],
-      stewards: (o.stewards || []).filter(function (i) { return i !== owner; }), tags: o.tags || [], meta: o.meta || [],
+      stewards: [], tags: o.tags || [], meta: o.meta || [],
       counts: {}, updated: at, approval: ['changes', 'agent'], stewardAgent: false, delegations: [], created: { by: owner, at: at } };
     STATE.__new = (STATE.__new || []).concat([kb]);
     if (!persist()) { STATE.__new.pop(); return { err: 'Không lưu được Knowledge Base (bộ nhớ trình duyệt đầy). Hãy thử lại.' }; }
     KBS.push(JSON.parse(JSON.stringify(kb)));
     addLog(kb.id, { k: 'kb', t: 'Tạo Knowledge Base', d: 'KB ID: ' + kb.code + ' · Knowledge Domain: ' + DOMAINS[0].name, at: at, by: owner,
-      diff: [['Ontology preset', '', ontName(kb.ontology)], ['Owner', '', names(kb.owners)], ['Steward', '', names(kb.stewards)], ['Metadata', '', metaText(kb.meta)]] });
+      diff: [['Ontology preset', '', ontName(kb.ontology)], ['Owner', '', names(kb.owners)], ['Metadata', '', metaText(kb.meta)]] });
     return { kb: get(kb.id) };
   }
   function base(id) { for (var i = 0; i < KBS.length; i++) if (KBS[i].id === id) return KBS[i]; return null; }
@@ -200,11 +200,11 @@
   function sharedWith(path, except) { return all().filter(function (kb) { return kb.id !== except && kb.srcs.indexOf(path) !== -1; }); }
 
   // ---------- current user + access ----------
-  var ROLE_USER = { owner: 'nl', steward: 'th' };
+  var ROLE_USER = { owner: 'nl' };
   function role() { return document.documentElement.getAttribute('data-role') || 'owner'; }
   function me() { return ROLE_USER[role()] || null; }
   var can = {
-    edit: function (kb) { var r = role(); return r === 'admin' || (r === 'owner' && kb.owners.indexOf(me()) !== -1) || (r === 'steward' && kb.stewards.indexOf(me()) !== -1); },
+    edit: function (kb) { var r = role(); return r === 'admin' || (r === 'owner' && kb.owners.indexOf(me()) !== -1); },
     // Edit KB screen (kb-create.html?edit=): System Admin or an Owner of the KB; the ⋯ menu still offers Edit per can.edit
     editKb: function (kb) { var r = role(); return r === 'admin' || (r === 'owner' && kb.owners.indexOf(me()) !== -1); },
     deactivate: function (kb) { var r = role(); return r === 'admin' || (r === 'owner' && kb.owners.indexOf(me()) !== -1); },
@@ -213,7 +213,7 @@
     editApproval: function () { return role() === 'admin'; },
     // ⋯ › Ủy quyền duyệt (MANAGE_APPROVAL_DELEGATION): System Admin or an Owner of the KB
     manageDelegation: function (kb) { var r = role(); return r === 'admin' || (r === 'owner' && kb.owners.indexOf(me()) !== -1); },
-    // document.create: System Admin, Owner and Steward of the KB, Active KBs only
+    // document.create: System Admin and Owner of the KB, Active KBs only
     upload: function (kb) { return kb.active && can.edit(kb); }
   };
 
@@ -274,7 +274,7 @@
     el.innerHTML = '<div class="kb-head"><h2 class="kb-name" data-i18n-skip><a class="kb-link" id="kbn-' + kb.id + '" href="' + detailHref(kb) + '" title="' + esc(kb.name) + '">' + esc(kb.name) + '</a></h2>' + actBtn(kb) + '</div>' +
       '<p class="kb-desc clamp-2" data-i18n-skip>' + esc(kb.desc) + '</p>' +
       ((kb.tags || []).length ? '<div class="row-wrap kb-tags">' + tagsHtml(kb) + '</div>' : '') + // left out when there are no tags
-      '<div class="people">' + people(kb.owners, 'Owner') + people(kb.stewards, 'Steward', true) + '</div>' +
+      '<div class="people">' + people(kb.owners, 'Owner') + '</div>' +
       (kb.active ? '' : '<div class="badges kb-status">' + inactiveChip() + '</div>') + // KB list shows no workflow status chips (Đề xuất, Chờ duyệt, Unverified…); only "Ngừng hoạt động"
       '<div class="kb-foot"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg><span class="grow"><time datetime="' + kb.updated + '" data-kb-rel="' + kb.updated + '" data-kb-rel-pre></time></span>' +
         // web: the version chip is green on an active KB, neutral on an inactive one
@@ -295,7 +295,6 @@
       '<td class="c-tags"><div class="ek-tags">' + (shown[0] ? TAXO.tagHtml(shown[0]) : '<span class="muted">—</span>') + (shown[1] ? '<span class="ek-tag-line">' + TAXO.tagHtml(shown[1]) + more + '</span>' : '') + '</div></td>' +
       '<td class="c-ver"><div class="ek-ver">' + verChip(kb) + '</div></td>' +
       '<td class="c-owner"><div class="ek-people">' + people(kb.owners, 'Owner', false, true) + '</div></td>' +
-      '<td class="c-steward"><div class="ek-people">' + people(kb.stewards, 'Steward', true, true) + '</div></td>' +
       '<td class="nowrap muted c-upd"><time datetime="' + kb.updated + '" data-kb-rel="' + kb.updated + '"></time></td>' +
       '<td class="ek-act">' + actBtn(kb) + '</td>';
     fmtRel(tr);

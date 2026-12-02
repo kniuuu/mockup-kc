@@ -30,9 +30,9 @@
   function isAdmin() { return role() === 'admin'; }
   function kbName(id) { var k = P.get(id); return k ? k.name : id; }
 
-  var SYS = { admin: ['System Admin', 'chip-info'], user: ['Người dùng', 'chip-neutral'] };
+  var SYS = { admin: ['System Admin', 'chip-info'], user: ['Owner', 'chip-neutral'] };
   var ST = { active: ['Đang hoạt động', 'chip-success'], locked: ['Đã khóa', 'chip-error'], invited: ['Đã mời', 'chip-warning'], disabled: ['Ngừng sử dụng', 'chip-neutral'] };
-  var KBR = { owner: 'Owner', steward: 'Steward', consumer: 'Consumer' };
+  var KBR = { owner: 'Owner', access: 'Full access' };
   var chip = function (m, k) { return '<span class="chip ' + m[k][1] + '">' + m[k][0] + '</span>'; };
   var av = function (u, big) { return '<span class="avatar' + (big ? ' ad-av-lg' : '') + '" aria-hidden="true">' + initials(u.name) + '</span>'; };
   var ICO = {
@@ -99,7 +99,7 @@
     var depts = []; U.forEach(function (u) { if (u.dept && depts.indexOf(u.dept) === -1) depts.push(u.dept); }); depts.sort();
     var sel = function (k, label, opts) { return '<label class="sr-only" for="f-' + k + '">' + label + '</label><select class="input ad-sel" id="f-' + k + '" data-f="' + k + '"><option value="">' + label + ': Tất cả</option>' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (F[k] === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>'; };
     box.innerHTML = '<div class="page-toolbar ad-tool"><label class="sr-only" for="f-q">Tìm người dùng</label><input class="input ad-search" id="f-q" type="search" placeholder="Tìm theo tên, email hoặc mã nhân viên…" value="' + esc(F.q) + '" data-f="q">' +
-        sel('sys', 'Vai trò hệ thống', [['admin', 'System Admin'], ['user', 'Người dùng']]) + sel('st', 'Trạng thái', Object.keys(ST).map(function (k) { return [k, ST[k][0]]; })) + sel('dept', 'Phòng ban', depts.map(function (d) { return [d, d]; })) +
+        sel('sys', 'Vai trò hệ thống', [['admin', 'System Admin'], ['user', 'Owner']]) + sel('st', 'Trạng thái', Object.keys(ST).map(function (k) { return [k, ST[k][0]]; })) + sel('dept', 'Phòng ban', depts.map(function (d) { return [d, d]; })) +
         '<button class="btn btn-ghost" type="button" data-clear hidden>Xóa lọc</button></div>' +
       '<div class="ad-bulk" data-bulk hidden><span class="grow" data-bulk-n></span><button class="btn btn-sm btn-secondary" type="button" data-b="role">Đổi vai trò hệ thống</button><button class="btn btn-sm btn-secondary" type="button" data-b="unlock">Mở khóa</button><button class="btn btn-sm btn-danger-outline" type="button" data-b="lock">Khóa tài khoản</button><button class="btn btn-sm btn-ghost" type="button" data-b="clear">Bỏ chọn</button></div>' +
       '<div class="card ad-card"><div class="ad-scroll"><table class="table ad-table"><caption class="sr-only">Người dùng</caption><thead><tr><th class="ad-ck" scope="col"><input type="checkbox" data-all aria-label="Chọn tất cả người dùng đang hiển thị"></th><th scope="col">Người dùng</th><th scope="col">Phòng ban</th><th scope="col">Vai trò hệ thống</th><th scope="col">Quyền Knowledge Base</th><th scope="col">Trạng thái</th><th scope="col">Đăng nhập gần nhất</th><th class="ad-act" scope="col"><span class="sr-only">Thao tác</span></th></tr></thead><tbody data-rows></tbody></table></div><div class="ad-foot muted text-sm" data-count></div></div>';
@@ -110,8 +110,8 @@
     function draw() {
       var list = rows();
       $('[data-rows]', box).innerHTML = list.length ? list.map(function (u) {
-        var n = { owner: 0, steward: 0, consumer: 0 }; u.kbRoles.forEach(function (r) { n[r.role]++; });
-        var kb = ['owner', 'steward', 'consumer'].filter(function (k) { return n[k]; }).map(function (k) { return KBR[k] + ' ' + n[k]; }).join(' · ');
+        var n = { owner: 0, access: 0 }; u.kbRoles.forEach(function (r) { n[r.role]++; });
+        var kb = ['owner', 'access'].filter(function (k) { return n[k]; }).map(function (k) { return KBR[k] + ' ' + n[k]; }).join(' · ');
         return '<tr data-href="user-detail.html?u=' + u.id + '"><td class="ad-ck"><input type="checkbox" data-ck="' + u.id + '"' + (SEL[u.id] ? ' checked' : '') + ' aria-label="Chọn ' + esc(u.name) + '"></td>' +
           '<td><div class="ad-who">' + av(u) + '<span><a class="ad-name" href="user-detail.html?u=' + u.id + '">' + esc(u.name) + '</a>' + (u.id === me() ? ' <span class="muted text-sm">(bạn)</span>' : '') + '<span class="muted text-sm">' + esc(u.email) + '</span></span></div></td>' +
           '<td><span class="ad-dept">' + esc(u.dept) + '</span></td><td>' + chip(SYS, u.sys) + '</td><td>' + (kb ? '<span class="text-sm">' + kb + '</span>' : '<span class="muted text-sm">Chưa có quyền KB</span>') + '</td>' +
@@ -180,9 +180,9 @@
   function sysRoleDlg(ids, root, after) {
     var cur = ids.length === 1 ? user(ids[0]).sys : '';
     dlg({ title: 'Đổi vai trò hệ thống', html: '<p class="text-sm">' + esc(names(ids).join(', ')) + '</p><fieldset class="ad-fs"><legend class="field-label">Vai trò hệ thống</legend>' +
-        '<label class="ad-opt"><input type="radio" name="sr" value="user"' + (cur === 'user' ? ' checked' : '') + '><span><b>Người dùng</b><span class="muted text-sm">Dùng Enterprise Search, Knowledge Graph và các KB được cấp quyền.</span></span></label>' +
+        '<label class="ad-opt"><input type="radio" name="sr" value="user"' + (cur === 'user' ? ' checked' : '') + '><span><b>Owner</b><span class="muted text-sm">Tạo Knowledge Base và làm Owner của KB mình tạo; dùng các KB trong Workspace hoặc được chia sẻ.</span></span></label>' +
         '<label class="ad-opt"><input type="radio" name="sr" value="admin"' + (cur === 'admin' ? ' checked' : '') + '><span><b>System Admin</b><span class="muted text-sm">Toàn quyền: người dùng & phân quyền, cấu hình chung, mô hình, lưu trữ, nhật ký truy cập.</span></span></label></fieldset>' +
-        '<p class="field-err" data-e hidden></p><p class="muted text-sm">Quyền Owner / Steward / Consumer của từng KB không đổi.</p>',
+        '<p class="field-err" data-e hidden></p><p class="muted text-sm">Quyền truy cập ở từng KB (Owner, Workspace, chia sẻ) không đổi.</p>',
       actions: [{ l: 'Hủy' }, { l: 'Lưu', cls: 'btn-primary', fn: function (d) {
         var v = ($('input[name="sr"]:checked', d) || {}).value, e = $('[data-e]', d);
         if (!v) { e.textContent = 'Chọn một vai trò.'; e.hidden = false; return false; }
@@ -196,7 +196,7 @@
   function invite(root) {
     dlg({ title: 'Thêm người dùng', html: '<div class="field"><label for="iv-p">Người dùng trong danh bạ MSB <span class="req">*</span></label><select class="input" id="iv-p"><option value="">Chọn người…</option>' +
         DIRECTORY.filter(function (p) { return !U.some(function (u) { return u.email === p[1]; }); }).map(function (p, i) { return '<option value="' + i + '">' + esc(p[0]) + ' · ' + esc(p[1]) + ' · ' + esc(p[2]) + '</option>'; }).join('') + '</select><span class="field-hint">Tài khoản đăng nhập qua SSO MSB; thông tin cá nhân đồng bộ từ danh bạ.</span><span class="field-err" data-e hidden>Chọn người dùng.</span></div>' +
-        '<div class="field"><label for="iv-s">Vai trò hệ thống</label><select class="input" id="iv-s"><option value="user">Người dùng</option><option value="admin">System Admin</option></select><span class="field-hint">Quyền theo từng Knowledge Base gán sau, ở tab Quyền truy cập của người dùng.</span></div>',
+        '<div class="field"><label for="iv-s">Vai trò hệ thống</label><select class="input" id="iv-s"><option value="user">Owner</option><option value="admin">System Admin</option></select><span class="field-hint">Quyền ở từng Knowledge Base theo Workspace trong CI; Owner của KB chia sẻ thêm bằng nút Share.</span></div>',
       actions: [{ l: 'Hủy' }, { l: 'Gửi lời mời', cls: 'btn-primary', fn: function (d) {
         var v = $('#iv-p', d).value, e = $('[data-e]', d); e.hidden = v !== ''; if (v === '') return false;
         var p = DIRECTORY[+v], id = 'u' + Date.now().toString(36);
@@ -206,15 +206,15 @@
   }
   /* role × permission reference (the platform's built-in roles; KB roles are assigned per user) */
   function rolesPane(box) {
-    var R = ['System Admin', 'Owner', 'Steward', 'Consumer'];
+    var R = ['System Admin', 'Owner của KB', 'Full access<br><span class="muted">Workspace / chia sẻ KB</span>', 'Read only<br><span class="muted">chia sẻ tài liệu</span>'];
     var G = [
-      ['Khai thác', [['Enterprise Search, Ask và Knowledge Graph (trong KB được cấp)', [1, 1, 1, 1]], ['Xem Knowledge Base và chi tiết KB', [1, 1, 1, 1]]]],
-      ['Knowledge Base', [['Tạo Knowledge Base', [1, 1, 0, 0]], ['Tải lên, sửa, xóa tài liệu', [1, 1, 1, 0]], ['Sửa Graph tài liệu, Publish Version', [1, 1, 1, 0]], ['Duyệt thay đổi và evolution', [1, 1, 2, 0]], ['Ủy quyền duyệt cho Steward', [1, 1, 0, 0]]]],
+      ['Khai thác', [['Enterprise Search, Ask và Knowledge Graph', [1, 1, 1, 2]], ['Xem Knowledge Base và chi tiết KB', [1, 1, 1, 0]]]],
+      ['Knowledge Base', [['Tạo Knowledge Base (người tạo thành Owner)', [1, 1, 0, 0]], ['Tải lên, sửa, xóa tài liệu', [1, 1, 1, 0]], ['Sửa Graph tài liệu, Publish Version', [1, 1, 1, 0]], ['Duyệt thay đổi và evolution', [1, 1, 0, 0]], ['Share: quyền truy cập chung, chia sẻ KB và tài liệu', [0, 1, 0, 0]], ['Agent Access: cấp quyền Retrieve cho AI Agent', [0, 1, 0, 0]]]],
       ['Chất lượng', [['Evaluation Lab: tạo bộ câu hỏi, chạy kiểm thử, chấm', [1, 1, 1, 0]], ['Xử lý vấn đề Quality của KB', [1, 1, 1, 0]]]],
       ['Quản trị', [['Ontology Studio, Taxonomy, Metadata Management', [1, 1, 0, 0]], ['Người dùng & phân quyền', [1, 0, 0, 0]], ['Cấu hình chung, mô hình, lưu trữ', [1, 0, 0, 0]], ['Quyền truy cập PII, nhật ký truy cập', [1, 0, 0, 0]]]]
     ];
-    var mark = function (v) { return v === 1 ? '<span class="ad-yes">' + ICO.ok + '<span class="sr-only">Có</span></span>' : v === 2 ? '<span class="ad-part">Khi được ủy quyền</span>' : '<span class="ad-no">' + ICO.no + '<span class="sr-only">Không</span></span>'; };
-    box.innerHTML = '<div class="card ad-card"><p class="muted text-sm ad-rnote">System Admin là vai trò hệ thống. Owner, Steward và Consumer là vai trò theo từng Knowledge Base, gán ở chi tiết người dùng (tab Quyền truy cập).</p><div class="ad-scroll"><table class="table ad-table ad-matrix"><caption class="sr-only">Quyền theo vai trò</caption><thead><tr><th scope="col">Quyền</th>' + R.map(function (r) { return '<th scope="col" class="ad-c">' + r + '</th>'; }).join('') + '</tr></thead><tbody>' +
+    var mark = function (v) { return v === 1 ? '<span class="ad-yes">' + ICO.ok + '<span class="sr-only">Có</span></span>' : v === 2 ? '<span class="ad-part">Chỉ tài liệu được chia sẻ</span>' : '<span class="ad-no">' + ICO.no + '<span class="sr-only">Không</span></span>'; };
+    box.innerHTML = '<div class="card ad-card"><p class="muted text-sm ad-rnote">ECP có hai vai trò: System Admin (quản trị toàn nền tảng) và Owner (người tạo Knowledge Base). Mỗi KB thuộc một Workspace trong CI; mặc định mọi thành viên Workspace có Full access. Owner đổi sang Restricted hoặc chia sẻ trực tiếp bằng nút Share. AI Agent được cấp riêng ở KB › Settings › Agent Access, chỉ có quyền Retrieve.</p><div class="ad-scroll"><table class="table ad-table ad-matrix"><caption class="sr-only">Quyền theo vai trò</caption><thead><tr><th scope="col">Quyền</th>' + R.map(function (r) { return '<th scope="col" class="ad-c">' + r + '</th>'; }).join('') + '</tr></thead><tbody>' +
       G.map(function (g) { return '<tr class="ad-grp"><th scope="rowgroup" colspan="5">' + g[0] + '</th></tr>' + g[1].map(function (p) { return '<tr><th scope="row">' + esc(p[0]) + '</th>' + p[1].map(function (v) { return '<td class="ad-c">' + mark(v) + '</td>'; }).join('') + '</tr>'; }).join(''); }).join('') + '</tbody></table></div></div>';
   }
 
@@ -244,27 +244,18 @@
         (admin ? '<p class="muted text-sm">Nhật ký đầy đủ ở <a class="link" href="settings.html?s=audit">Cài đặt › Nhật ký truy cập</a>.</p>' : '') + '</section>';
     }
     function access() {
-      var kbs = P.all();
       pane.innerHTML = '<section class="card ad-card"><div class="ad-chead"><h2 class="card-title">Vai trò hệ thống</h2>' + (admin && !self ? '<button class="btn btn-secondary btn-sm" type="button" data-sys>Đổi</button>' : '') + '</div><p>' + chip(SYS, u.sys) + ' <span class="muted text-sm">' + (u.sys === 'admin' ? 'Toàn quyền quản trị hệ thống.' : 'Dùng nền tảng theo quyền của từng Knowledge Base.') + '</span></p></section>' +
-        '<section class="card ad-card"><div class="ad-chead"><h2 class="card-title">Quyền theo Knowledge Base (' + u.kbRoles.length + ')</h2>' + (admin ? '<button class="btn btn-secondary btn-sm" type="button" data-addkb>' + ICO.plus + 'Thêm quyền KB</button>' : '') + '</div>' +
-          (u.kbRoles.length ? '<div class="ad-scroll"><table class="table ad-table"><caption class="sr-only">Quyền theo Knowledge Base</caption><thead><tr><th scope="col">Knowledge Base</th><th scope="col">Vai trò</th><th scope="col">Cấp bởi</th><th scope="col">Từ ngày</th>' + (admin ? '<th class="ad-act" scope="col"><span class="sr-only">Gỡ</span></th>' : '') + '</tr></thead><tbody>' +
-            u.kbRoles.map(function (r, i) { return '<tr><td><a class="link" href="kb-workspace.html?kb=' + encodeURIComponent(r.kb) + '">' + esc(kbName(r.kb)) + '</a></td><td>' + (admin ? '<label class="sr-only" for="kr-' + i + '">Vai trò</label><select class="input input-sm ad-rsel" id="kr-' + i + '" data-kr="' + i + '">' + Object.keys(KBR).map(function (k) { return '<option value="' + k + '"' + (k === r.role ? ' selected' : '') + '>' + KBR[k] + '</option>'; }).join('') + '</select>' : KBR[r.role]) + '</td><td>' + esc(r.by) + '</td><td class="nowrap">' + fmtD(r.at) + '</td>' +
-              (admin ? '<td class="ad-act"><button class="icon-btn" type="button" data-rm="' + i + '" aria-label="Gỡ quyền ở ' + esc(kbName(r.kb)) + '" title="Gỡ quyền">' + ICO.trash + '</button></td>' : '') + '</tr>'; }).join('') + '</tbody></table></div>'
-            : '<p class="muted">Chưa có quyền ở Knowledge Base nào. Người dùng chỉ thấy tri thức công khai.</p>') + '</section>' +
+        '<section class="card ad-card"><div class="ad-chead"><h2 class="card-title">Quyền theo Knowledge Base (' + u.kbRoles.length + ')</h2></div>' +
+          '<p class="muted text-sm ad-rnote">Thành viên Workspace có toàn quyền ở các KB đặt quyền truy cập chung là Workspace. Danh sách dưới đây là KB người dùng làm Owner hoặc được chia sẻ trực tiếp. Chỉ Owner của KB thay đổi quyền này, bằng nút Share ở trang KB.</p>' +
+          (u.kbRoles.length ? '<div class="ad-scroll"><table class="table ad-table"><caption class="sr-only">Quyền theo Knowledge Base</caption><thead><tr><th scope="col">Knowledge Base</th><th scope="col">Quyền</th><th scope="col">Cấp bởi</th><th scope="col">Từ ngày</th></tr></thead><tbody>' +
+            u.kbRoles.map(function (r) { return '<tr><td><a class="link" href="kb-workspace.html?kb=' + encodeURIComponent(r.kb) + '">' + esc(kbName(r.kb)) + '</a></td><td>' + (r.role === 'owner' ? '<span class="chip chip-info">Owner</span>' : '<span class="chip chip-success">Full access</span> <span class="muted text-sm">chia sẻ trực tiếp</span>') + '</td><td>' + esc(r.by) + '</td><td class="nowrap">' + fmtD(r.at) + '</td></tr>'; }).join('') + '</tbody></table></div>'
+            : '<p class="muted">Không làm Owner và chưa được chia sẻ trực tiếp KB nào.</p>') + '</section>' +
         '<section class="card ad-card"><div class="ad-chead"><h2 class="card-title">Dữ liệu nhạy cảm (PII)</h2>' + (admin ? '<span class="switch-wrap"><span class="muted text-sm" id="pii-l">' + (u.pii ? 'Được xem' : 'Ẩn') + '</span><button class="switch" type="button" role="switch" aria-checked="' + u.pii + '" aria-labelledby="pii-t" aria-describedby="pii-l" data-pii></button></span>' : '') + '</div>' +
           '<p id="pii-t" class="text-sm">' + (u.pii ? 'Người dùng xem được giá trị PII chưa che (CCCD, số tài khoản, số điện thoại) trong KB được cấp quyền.' : 'Giá trị PII hiển thị dạng đã che.') + '</p>' + (admin ? '<p class="muted text-sm">Chính sách PII chi tiết ở <a class="link" href="settings.html?s=pii">Cài đặt › Quyền truy cập PII</a>.</p>' : '') + '</section>';
-      pane.onchange = function (e) { var s = e.target.closest('[data-kr]'); if (!s) return; var r = u.kbRoles[+s.getAttribute('data-kr')]; r.role = s.value; r.by = user(me()).name; r.at = today(); save(); toast('Đã đổi vai trò ở ' + kbName(r.kb) + ' thành ' + KBR[r.role] + '.'); access(); };
       pane.onclick = function (e) {
         var b = e.target.closest('button'); if (!b) return;
         if (b.matches('[data-sys]')) return sysRoleDlg([u.id], root, render);
         if (b.matches('[data-pii]')) { u.pii = !u.pii; save(); toast(u.pii ? 'Đã cho phép xem PII.' : 'Đã tắt quyền xem PII.'); return access(); }
-        if (b.matches('[data-rm]')) { var r = u.kbRoles[+b.getAttribute('data-rm')]; return dlg({ title: 'Gỡ quyền ở ' + kbName(r.kb) + '?', html: '<p>' + esc(u.name) + ' sẽ không còn vai trò ' + KBR[r.role] + ' ở Knowledge Base này.' + (r.role === 'owner' ? ' Hãy chắc KB còn ít nhất một Owner khác.' : '') + '</p>', actions: [{ l: 'Hủy' }, { l: 'Gỡ quyền', cls: 'btn-danger', fn: function () { u.kbRoles.splice(u.kbRoles.indexOf(r), 1); save(); access(); } }] }); }
-        if (b.matches('[data-addkb]')) {
-          var free = kbs.filter(function (k) { return !u.kbRoles.some(function (r) { return r.kb === k.id; }); });
-          if (!free.length) return toast('Người dùng đã có quyền ở mọi Knowledge Base.');
-          return dlg({ title: 'Thêm quyền Knowledge Base', html: '<div class="field"><label for="ak-k">Knowledge Base</label><select class="input" id="ak-k">' + free.map(function (k) { return '<option value="' + k.id + '">' + esc(k.name) + '</option>'; }).join('') + '</select></div><div class="field"><label for="ak-r">Vai trò</label><select class="input" id="ak-r"><option value="consumer">Consumer · xem và hỏi đáp</option><option value="steward">Steward · biên tập tài liệu và Graph</option><option value="owner">Owner · quản lý KB và duyệt</option></select></div>',
-            actions: [{ l: 'Hủy' }, { l: 'Thêm quyền', cls: 'btn-primary', fn: function (d) { u.kbRoles.push({ kb: $('#ak-k', d).value, role: $('#ak-r', d).value, by: user(me()).name, at: today() }); save(); toast('Đã thêm quyền.'); access(); } }] });
-        }
       };
     }
     $$('[data-t]', root).forEach(function (b) { b.addEventListener('click', function () { show(b.getAttribute('data-t')); }); });

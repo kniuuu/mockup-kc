@@ -24,7 +24,7 @@
       ['tz', 'Múi giờ mặc định', 'select', 'Dùng cho giờ hiển thị, lịch đồng bộ và báo cáo.', [['Asia/Ho_Chi_Minh', 'Asia/Ho_Chi_Minh · UTC+7'], ['Asia/Singapore', 'Asia/Singapore · UTC+8'], ['UTC', 'UTC · UTC+0']]]] },
     { id: 'auth', t: 'Đăng nhập & phiên làm việc', d: 'Đăng nhập qua SSO MSB (Azure AD) · đã kết nối.', f: [
       ['autoProv', 'Tự tạo tài khoản khi đăng nhập SSO lần đầu', 'switch', 'Tắt: chỉ người được System Admin mời mới vào được.'],
-      ['defRole', 'Quyền mặc định của người dùng mới', 'select', 'Áp dụng cho tài khoản tự tạo.', [['none', 'Không có quyền KB'], ['public', 'Consumer ở các KB công khai']]],
+      ['defRole', 'Vai trò mặc định của người dùng mới', 'select', 'Áp dụng cho tài khoản tự tạo. Quyền ở từng KB theo Workspace trong CI.', [['owner', 'Owner (tạo được Knowledge Base)'], ['none', 'Chờ System Admin cấp vai trò']]],
       ['session', 'Tự đăng xuất khi không hoạt động', 'num', 'Từ 15 đến 480 phút.', null, 15, 480, 'phút'],
       ['mfaAdmin', 'Bắt buộc xác thực 2 lớp cho System Admin', 'switch', 'Theo chính sách bảo mật thông tin của MSB.']] },
     { id: 'docs', t: 'Tài liệu & xử lý', d: 'Giới hạn tải lên và cách xử lý tài liệu mặc định cho KB mới.', f: [
@@ -44,11 +44,11 @@
       ['versions', 'Số phiên bản tài liệu giữ lại', 'num', 'Phiên bản cũ hơn chỉ còn trong nhật ký thay đổi (1 đến 50).', null, 1, 50, 'phiên bản']] },
     { id: 'notif', t: 'Thông báo', d: 'Email gửi từ hệ thống. Người dùng tắt được từng loại trong Cài đặt › Thông báo.', f: [
       ['sender', 'Email người gửi', 'email', 'Phải thuộc tên miền msb.com.vn.'],
-      ['notifyApproval', 'Gửi email khi có thay đổi chờ duyệt', 'switch', 'Gửi cho Owner và Steward được ủy quyền.'],
+      ['notifyApproval', 'Gửi email khi có thay đổi chờ duyệt', 'switch', 'Gửi cho Owner của Knowledge Base.'],
       ['digest', 'Tóm tắt hằng ngày', 'switch', 'Việc chờ xử lý, tài liệu lỗi và lượt chạy Evaluation Lab không đạt.'],
       ['digestAt', 'Giờ gửi tóm tắt', 'time', 'Theo múi giờ mặc định.']] }
   ];
-  var DEF = { name: 'MSB Context Platform', support: 'ecp-support@msb.com.vn', lang: 'vi', tz: 'Asia/Ho_Chi_Minh', autoProv: true, defRole: 'public', session: 60, mfaAdmin: true,
+  var DEF = { name: 'MSB Context Platform', support: 'ecp-support@msb.com.vn', lang: 'vi', tz: 'Asia/Ho_Chi_Minh', autoProv: true, defRole: 'owner', session: 60, mfaAdmin: true,
     maxMb: 100, types: ['pdf', 'docx', 'pptx', 'xlsx', 'img'], ocr: true, sync: 'daily', reprocess: true, topK: 5, cite: true, minConf: 60, turns: 6,
     logDays: 730, chatDays: 180, versions: 20, sender: 'no-reply-ecp@msb.com.vn', notifyApproval: true, digest: true, digestAt: '08:00' };
   var KEY = 'ecp-sysconfig-v1', S = null;
