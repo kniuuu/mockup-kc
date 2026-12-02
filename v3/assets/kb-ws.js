@@ -56,8 +56,10 @@
   if (SU && window.KBMD) SU = KBMD.read(kb.id);
   function fromSetup(list) { return list.map(function (x, i) { var d = JSON.parse(JSON.stringify(DOCS[i % DOCS.length])); d.sid = x.id; d.name = x.name.replace(/\.[^.]+$/, ''); d.kind = x.kind; d.src = 'up'; d.ver = 'v1.0'; d.eff = 'on'; d.by = 'Nguyễn Lan'; d.at = x.at; d.meta = x.meta;
     d.miss = KBMD.missing(SU.meta, x).length; d.sugg = KBMD.suggestions(SU.meta, x).length;
-    if (!x.built) d.proc = true;
+    if (!x.built) { if (WAIT.indexOf(x.id) !== -1) d.wait = true; else d.proc = true; }
     return d; }); }
+  /* documents of a job waiting for a valid ontology (kb-ws-upload.js) */
+  var WAIT = []; try { JSON.parse(localStorage.getItem('ecp-v3-runs-' + kb.id) || '[]').forEach(function (r) { if (r.wait && r.ids) WAIT = WAIT.concat(r.ids); }); } catch (e) {}
   var SUBD = SU && SU.docs ? SU.docs.filter(function (x) { return x.sub; }) : [];
   var SDOCS = kb.created && SUBD.length ? fromSetup(SUBD) : null;
   if (SDOCS) DOCS = SDOCS;
@@ -107,7 +109,7 @@
       '<td class="ws-ck"><input type="checkbox" data-ck="' + d.id + '"' + (sel[d.id] ? ' checked' : '') + ' aria-label="Chọn ' + esc(d.name) + '"></td>' +
       '<td class="c-type"><span class="file-ico sm ft-' + d.kind + '">' + KIND[d.kind] + '</span></td>' +
       '<td><a class="link bold ws-doc-link" href="' + docHref(d) + '">' + esc(d.name) + '</a><div class="ws-src"><span class="mono">' + d.code + '</span> · ' + esc(SRC[d.src]) + ' · ' +
-        (d.proc ? '<span class="chip chip-info">Đang xử lý ở Construction</span>' : d.wait ? '<span class="chip chip-neutral">Chờ chạy Construction</span>' : '<span class="chip chip-success">Đã xử lý</span>') +
+        (d.proc ? '<span class="chip chip-info">Đang xử lý ở Construction</span>' : d.wait ? '<a class="chip chip-warning" href="kb-workspace.html?kb=' + encodeURIComponent(kb.id) + '&amp;tab=quality&amp;qv=ontology" title="Job Construction tự chạy khi ontology hợp lệ">Chờ ontology hợp lệ</a>' : '<span class="chip chip-success">Đã xử lý</span>') +
         (d.miss ? ' <a class="chip chip-error ws-miss" href="' + docHref(d, 'metadata') + '" title="Gán metadata ở Document Detail">Thiếu ' + d.miss + ' metadata bắt buộc</a>' : '') +
         (d.sugg ? ' <a class="chip chip-info ws-miss" href="' + docHref(d, 'metadata') + '" title="Duyệt gợi ý metadata của AI ở Document Detail">' + d.sugg + ' gợi ý metadata từ AI</a>' : '') + '</div></td>' +
       '<td>' + verChip(d) + qdState(d) + '</td>' +

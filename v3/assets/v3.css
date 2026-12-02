@@ -428,3 +428,20 @@ main[data-ek-state="empty"] .ek-toolbar { display: none; }
 .dm3-warn { color: var(--chip-error-fg); }
 .dm3-rule { margin: var(--sp-3) 0 0; }
 a.chip.ws-miss { text-decoration: none; }
+
+/* inline Metadata editor (Tạo / Chỉnh sửa Knowledge Base) */
+.md-ie td { vertical-align: top; padding-top: var(--sp-2); padding-bottom: var(--sp-2); }
+.md-ie th:nth-child(1) { width: 17%; } .md-ie th:nth-child(2) { width: 15%; } .md-ie th:nth-child(4) { width: 15%; } .md-ie th:nth-child(5) { width: 64px; } .md-ie th:nth-child(6) { width: 21%; } .md-ie th:nth-child(7) { width: 40px; }
+.md-ie .input { width: 100%; min-width: 0; }
+.md-ie .mono { font-family: var(--font-mono); font-size: var(--fs-xs); }
+.md-ie .md-ievals { margin-top: 6px; font-size: var(--fs-xs); }
+.md-ie .md-iereq { text-align: center; }
+.md-ie .md-iereq input { margin-top: 8px; }
+.md-ie .mi, .md-ie .mi-pick, .md-ie .mi-multi { width: 100%; }
+.md-ie [aria-invalid="true"] { border-color: var(--chip-error-fg); }
+.md-iecat { width: auto; max-width: 300px; }
+[data-ie-err] { margin-top: var(--sp-2); }
+.md-hint { display: block; max-width: 280px; }
+/* upload: error under the file name, missing required fields */
+.sw-derr { display: block; margin-top: 2px; color: var(--chip-error-fg); font-size: var(--fs-xs); }
+.sw-dmiss { display: block; margin-top: 2px; max-width: 220px; }

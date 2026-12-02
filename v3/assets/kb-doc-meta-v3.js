@@ -68,7 +68,8 @@
       var nm = doc.name.replace(/\.[^.]+$/, '');
       ['[data-kd-name]', '[data-kd-crumb]'].forEach(function (s) { var el = document.querySelector(s); if (el) el.textContent = nm; });
       document.title = nm + ' · MSB Context Platform';
-      if (!doc.built) { var st = document.querySelector('.kdv3-status .chip'); if (st) { st.className = 'chip chip-info'; st.textContent = 'Đang xử lý ở Construction'; } }
+      if (!doc.built) { var wt = false; try { wt = JSON.parse(localStorage.getItem('ecp-v3-runs-' + kbId) || '[]').some(function (r) { return r.wait && r.ids && r.ids.indexOf(doc.id) !== -1; }); } catch (e) {}
+        var st = document.querySelector('.kdv3-status .chip'); if (st) { st.className = 'chip ' + (wt ? 'chip-warning' : 'chip-info'); st.textContent = wt ? 'Chờ ontology hợp lệ' : 'Đang xử lý ở Construction'; } }
       var t = document.querySelector('[data-kd-tabs] [data-tab="metadata"]'), n = MD.suggestions(S.meta, doc).length;
       if (t && n) t.insertAdjacentHTML('beforeend', ' <span class="chip chip-info">' + n + ' gợi ý</span>');
     }, 0);

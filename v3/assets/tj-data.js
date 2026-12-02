@@ -245,7 +245,7 @@
     var glyph = job.status === 'done' ? 'check' : job.status === 'skipped' ? 'dash' : null;
     var aria = glyph ? label : label + ' ' + pct + '%';
     // note as the app: not started / deduplicated / n failed files (failed or partial runs only)
-    var note = job.status === 'queued' ? T('tj.notStarted', 'Chưa bắt đầu')
+    var note = job.status === 'queued' ? (job.note ? T(job.note[0], job.note[1]) : T('tj.notStarted', 'Chưa bắt đầu'))
       : job.status === 'skipped' ? T('tj.deduplicatedChecksumUnchanged', 'Deduplicated: checksum không đổi')
       : (job.status === 'failed' || job.status === 'partial') && job.err ? T('tj.nFailed', '{n} file lỗi', { n: fmtInt(job.err) }) : '';
     return statusHtml(s[2], '', s[0], s[1], note);

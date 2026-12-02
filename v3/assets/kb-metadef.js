@@ -104,15 +104,15 @@
     o = o || {};
     var rows = meta.map(function (f, i) {
       var vals = f.t === 'enum' ? '<span class="muted text-xs md-vals" title="' + esc(f.vals.join(', ')) + '">' + (f.multi ? 'Chọn nhiều · ' : '') + f.vals.slice(0, 3).map(esc).join(', ') + (f.vals.length > 3 ? ' +' + (f.vals.length - 3) : '') + '</span>' : f.unit ? '<span class="muted text-xs">Đơn vị: ' + esc(f.unit) + '</span>' : '';
-      return '<tr><td><b>' + esc(f.n) + '</b>' + (f.hint ? '<span class="muted text-xs md-hint">' + esc(f.hint) + '</span>' : '') + '</td><td><code class="mono md-key">' + esc(f.key) + '</code></td>' +
+      return '<tr><td><b>' + esc(f.n) + '</b></td><td><code class="mono md-key">' + esc(f.key) + '</code></td><td>' + (f.hint ? '<span class="text-sm md-hint">' + esc(f.hint) + '</span>' : '<span class="muted text-sm">—</span>') + '</td>' +
         '<td><span class="md-type">' + esc(TYPES[f.t]) + '</span>' + vals + '</td>' +
         '<td><label class="sw-req"><input type="checkbox" data-md-req="' + i + '"' + (f.req ? ' checked' : '') + '> ' + (f.req ? 'Bắt buộc' : 'Tùy chọn') + '</label></td>' +
         '<td>' + (blankV(f.kbv) ? '<span class="muted text-sm">Không có</span>' : MI.fmt(cat(f), f.kbv)) + '</td>' +
         '<td class="nowrap"><button type="button" class="btn btn-ghost btn-sm" data-md-edit="' + i + '">Sửa</button><button type="button" class="btn btn-ghost btn-sm" data-md-del="' + i + '">Xóa</button></td></tr>';
     }).join('');
-    return '<div class="table-scroll"><table class="table md-table"><caption class="sr-only">Metadata Definition</caption><thead><tr><th scope="col">Tên trường</th><th scope="col">Key</th><th scope="col">Kiểu dữ liệu</th><th scope="col">Bắt buộc</th>' +
+    return '<div class="table-scroll"><table class="table md-table"><caption class="sr-only">Metadata Definition</caption><thead><tr><th scope="col">Tên trường</th><th scope="col">Key</th><th scope="col">Mô tả</th><th scope="col">Kiểu dữ liệu</th><th scope="col">Bắt buộc</th>' +
       '<th scope="col">Giá trị của KB <span class="kf-info" data-ecp-tip tabindex="0" title="Giá trị metadata của chính Knowledge Base. Tài liệu chưa có giá trị riêng cho trường này tự kế thừa giá trị của KB.">ⓘ</span></th><th scope="col"><span class="sr-only">Hành động</span></th></tr></thead><tbody>' +
-      (rows || '<tr><td colspan="6" class="sw-none"><b>Chưa có trường metadata.</b> <span class="muted">Thêm từng trường, chọn từ danh mục Metadata Management, hoặc bắt đầu từ bộ trường gợi ý (Loại văn bản, Đơn vị ban hành, Ngày hiệu lực, Mức độ bảo mật) rồi chỉnh lại.</span></td></tr>') +
+      (rows || '<tr><td colspan="7" class="sw-none"><b>Chưa có trường metadata.</b> <span class="muted">Thêm từng trường, chọn từ danh mục Metadata Management, hoặc bắt đầu từ bộ trường gợi ý (Loại văn bản, Đơn vị ban hành, Ngày hiệu lực, Mức độ bảo mật) rồi chỉnh lại.</span></td></tr>') +
       '</tbody></table></div><div class="sw-tbar"><button type="button" class="btn btn-secondary btn-sm" data-md-add>+ Thêm trường</button>' + (meta.length ? '' : '<button type="button" class="btn btn-ghost btn-sm" data-md-suggest>Dùng bộ trường gợi ý</button>') +
       '<span class="grow"></span><span class="muted text-sm">' + meta.length + ' trường · ' + meta.filter(function (f) { return f.req; }).length + ' bắt buộc · ' + meta.filter(function (f) { return !blankV(f.kbv); }).length + ' có giá trị KB</span></div>';
   }
@@ -178,7 +178,91 @@
     });
   }
 
-  window.KBMD = { TYPES: TYPES, SUGGESTED: SUGGESTED, slug: slug, norm: norm, key: key, read: read, state: state, blank: blank, write: write, pairs: pairs,
+  /* ---------- inline editor (Tạo / Chỉnh sửa Knowledge Base popup): "+ Thêm trường" adds a row under the last one, no dialog.
+     Columns: Tên trường, Key (follows the name until edited), Mô tả, Kiểu dữ liệu (+ the choices of a Danh sách chọn),
+     Bắt buộc, Giá trị của KB (typed or chosen in place, by type). The DOM is read back into meta on each input. ---------- */
+  function ieRow(f, i) {
+    var opts = Object.keys(TYPES).map(function (t) { return '<option value="' + t + '"' + (t === f.t ? ' selected' : '') + '>' + esc(TYPES[t]) + '</option>'; }).join('');
+    return '<tr data-ie="' + i + '"><td><input class="input input-sm" data-ie-n value="' + esc(f.n) + '" placeholder="VD: Sản phẩm áp dụng" aria-label="Tên trường dòng ' + (i + 1) + '" maxlength="60"></td>' +
+      '<td><input class="input input-sm mono" data-ie-k value="' + esc(f.key) + '" placeholder="san_pham_ap_dung" aria-label="Key dòng ' + (i + 1) + '" maxlength="40"></td>' +
+      '<td><input class="input input-sm" data-ie-h value="' + esc(f.hint) + '" placeholder="Mô tả ngắn cho người dùng và agent" aria-label="Mô tả dòng ' + (i + 1) + '" maxlength="200"></td>' +
+      '<td><select class="input input-sm" data-ie-t aria-label="Kiểu dữ liệu dòng ' + (i + 1) + '">' + opts + '</select>' +
+        (f.t === 'enum' ? '<input class="input input-sm md-ievals" data-ie-v value="' + esc(f.vals.join(', ')) + '" placeholder="Các lựa chọn, cách nhau bởi dấu phẩy" aria-label="Các lựa chọn dòng ' + (i + 1) + '">' : '') + '</td>' +
+      '<td class="md-iereq"><input type="checkbox" data-ie-r' + (f.req ? ' checked' : '') + ' aria-label="Bắt buộc dòng ' + (i + 1) + '"></td>' +
+      '<td data-ie-kbv>' + control(f, f.kbv, 'md-ie' + i) + '</td>' +
+      '<td><button type="button" class="icon-btn is-sm" data-ie-del="' + i + '" aria-label="Xóa dòng ' + (i + 1) + '" title="Xóa trường">✕</button></td></tr>';
+  }
+  function editor(box, meta) {
+    var catOpts = function () { return M.forKb().filter(function (c) { return !meta.some(function (x) { return x.key === c.key; }); }); };
+    function draw(focus) {
+      box.innerHTML = '<div class="table-scroll"><table class="table md-table md-ie"><caption class="sr-only">Metadata của Knowledge Base</caption><thead><tr><th scope="col">Tên trường</th><th scope="col">Key <span class="kf-info" data-ecp-tip tabindex="0" title="Hệ thống tự gợi ý khi nhập tên trường. Chữ thường không dấu, số, dấu gạch dưới.">ⓘ</span></th><th scope="col">Mô tả</th><th scope="col">Kiểu dữ liệu</th><th scope="col">Bắt buộc</th>' +
+        '<th scope="col">Giá trị của KB <span class="kf-info" data-ecp-tip tabindex="0" title="Giá trị metadata của chính Knowledge Base. Tài liệu chưa có giá trị riêng cho trường này tự kế thừa giá trị của KB.">ⓘ</span></th><th scope="col"><span class="sr-only">Xóa</span></th></tr></thead><tbody>' +
+        (meta.map(ieRow).join('') || '<tr><td colspan="7" class="sw-none muted text-sm">Chưa có trường metadata. Bấm "+ Thêm trường", chọn từ danh mục, hoặc dùng bộ trường gợi ý.</td></tr>') + '</tbody></table></div>' +
+        '<div class="sw-tbar"><button type="button" class="btn btn-secondary btn-sm" data-ie-add>+ Thêm trường</button>' +
+        '<select class="input input-sm md-iecat" data-ie-cat aria-label="Thêm trường từ danh mục Metadata Management"><option value="">+ Thêm từ danh mục Metadata Management</option>' + catOpts().map(function (c) { return '<option value="' + esc(c.key) + '">' + esc(c.label) + ' · ' + esc(TYPES[c.type]) + '</option>'; }).join('') + '</select>' +
+        (meta.length ? '' : '<button type="button" class="btn btn-ghost btn-sm" data-ie-suggest>Dùng bộ trường gợi ý</button>') +
+        '<span class="grow"></span><span class="muted text-sm" data-ie-count></span></div><p class="field-err" data-ie-err role="alert" hidden></p>';
+      count();
+      if (focus != null) { var n = box.querySelector('[data-ie="' + focus + '"] [data-ie-n]'); if (n) n.focus(); }
+    }
+    function count() { var c = box.querySelector('[data-ie-count]'); if (c) c.textContent = meta.length + ' trường · ' + meta.filter(function (f) { return f.req; }).length + ' bắt buộc'; }
+    function vals(s) { return s.split(',').map(function (x) { return x.trim(); }).filter(Boolean).filter(function (x, i, a) { return a.indexOf(x) === i; }); }
+    /* DOM → meta, one row */
+    function readRow(tr) {
+      var f = meta[+tr.getAttribute('data-ie')], w = tr.querySelector('[data-ie-kbv] [data-mi]'), v = tr.querySelector('[data-ie-v]');
+      f.n = tr.querySelector('[data-ie-n]').value.trim(); f.key = tr.querySelector('[data-ie-k]').value.trim(); f.hint = tr.querySelector('[data-ie-h]').value.trim();
+      f.req = tr.querySelector('[data-ie-r]').checked; if (v) f.vals = vals(v.value); if (w) f.kbv = MI.read(w);
+      return f;
+    }
+    function sync() { Array.prototype.forEach.call(box.querySelectorAll('[data-ie]'), readRow); }
+    function redrawKbv(tr, f) { tr.querySelector('[data-ie-kbv]').innerHTML = control(f, f.kbv, 'md-ie' + tr.getAttribute('data-ie')); }
+    box.addEventListener('input', function (e) {
+      var tr = e.target.closest('[data-ie]'); if (!tr) return;
+      var f = meta[+tr.getAttribute('data-ie')], old = f.n;
+      if (e.target.hasAttribute('data-ie-n')) { var k = tr.querySelector('[data-ie-k]'); if (!k.value || k.value === slug(old)) k.value = slug(e.target.value); }
+      readRow(tr); clearErr(tr);
+    });
+    box.addEventListener('change', function (e) {
+      var t = e.target;
+      if (t.hasAttribute('data-ie-cat')) {
+        var c = M.get(t.value); if (!c) return; sync();
+        meta.push(norm({ n: c.label, key: c.key, t: c.type, vals: (c.opts || []).slice(), multi: !!c.multi, unit: c.unit || '', hint: c.hint || '', req: false, kbv: '' }));
+        return draw(meta.length - 1);
+      }
+      var tr = t.closest('[data-ie]'); if (!tr) return;
+      var f = readRow(tr);
+      if (t.hasAttribute('data-ie-t')) { f.t = t.value; f.kbv = ''; f.multi = false; f.unit = ''; if (f.t !== 'enum') f.vals = []; var i = +tr.getAttribute('data-ie'); tr.outerHTML = ieRow(f, i); var ntr = box.querySelector('[data-ie="' + i + '"]'), vv = ntr.querySelector('[data-ie-v]'); (vv || ntr.querySelector('[data-ie-t]')).focus(); return; }
+      if (t.hasAttribute('data-ie-v')) { if (f.kbv && f.vals.indexOf(f.kbv) === -1) f.kbv = ''; redrawKbv(tr, f); }
+      if (t.hasAttribute('data-ie-r')) count();
+    });
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b || !box.contains(b)) return;
+      if (b.hasAttribute('data-ie-add')) { sync(); meta.push(F('', 'string', false)); return draw(meta.length - 1); }
+      if (b.hasAttribute('data-ie-suggest')) { sync(); clone(SUGGESTED).forEach(function (f) { meta.push(f); }); return draw(); }
+      if (b.hasAttribute('data-ie-del')) { sync(); meta.splice(+b.getAttribute('data-ie-del'), 1); return draw(); }
+      /* boolean / multi-choice controls change without an input event */
+      var tr = b.closest('[data-ie]'); if (tr) setTimeout(function () { readRow(tr); }, 0);
+    });
+    function clearErr(tr) { Array.prototype.forEach.call(tr.querySelectorAll('[aria-invalid]'), function (x) { x.removeAttribute('aria-invalid'); }); var e = box.querySelector('[data-ie-err]'); if (e) e.hidden = true; }
+    /* drops rows left completely empty, then checks the rest; marks the first bad cell */
+    function check() {
+      sync();
+      for (var j = meta.length - 1; j >= 0; j--) { var x = meta[j]; if (!x.n && !x.key && !x.hint && blankV(x.kbv) && !x.vals.length) meta.splice(j, 1); }
+      draw();
+      for (var i = 0; i < meta.length; i++) {
+        var r = fieldErr(meta, meta[i], meta[i]); if (!r) continue;
+        var tr = box.querySelector('[data-ie="' + i + '"]'), sel = { label: '[data-ie-n]', key: '[data-ie-k]', opts: '[data-ie-v]', kbv: '[data-ie-kbv] [data-mi-v]' }[r.field], el = tr && sel && tr.querySelector(sel);
+        if (el) { el.setAttribute('aria-invalid', 'true'); el.focus(); }
+        var m = 'Dòng ' + (i + 1) + (meta[i].n ? ' "' + meta[i].n + '"' : '') + ': ' + r.err, e = box.querySelector('[data-ie-err]'); e.textContent = m; e.hidden = false;
+        return m;
+      }
+      return '';
+    }
+    draw();
+    return { check: check, sync: sync };
+  }
+
+  window.KBMD = { editor: editor, TYPES: TYPES, SUGGESTED: SUGGESTED, slug: slug, norm: norm, key: key, read: read, state: state, blank: blank, write: write, pairs: pairs,
     cat: cat, blank_: blankV, value: value, source: source, missing: missing, suggestions: suggestions, suggest: suggest, fmt: fmt, control: control,
     metaErr: metaErr, table: table, dialog: dialog, bind: bind, esc: esc };
 })();
