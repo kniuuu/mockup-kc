@@ -23,6 +23,9 @@
         var r = KB.create(F.values());
         busy = false; ok.disabled = false; ok.textContent = 'Tạo KB';
         if (r.err) { F.error(r.err, r.field === 'name' ? 'name' : 'form'); if (r.field === 'name') d.querySelector('#kf-name').focus(); return; }
+        /* v3: the metadata fields of the popup become the KB's Metadata Definition; General access as chosen */
+        var v = F.values(), st = KBMD.blank(r.kb); st.meta = v.defs; KBMD.write(r.kb.id, st);
+        if (window.ECP_Share && ECP_Share.setGeneral) ECP_Share.setGeneral(r.kb.id, v.general);
         location.href = 'kb-workspace.html?kb=' + encodeURIComponent(r.kb.id) + '&tab=overview&created=1';   /* v3: KB Overview with its Setup Checklist; the wizard stays optional */
       }, 400);
     });

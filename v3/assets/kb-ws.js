@@ -7,17 +7,18 @@
   var kb = (KBAPI && KBAPI.get(qs.get('kb') || 'credit-corp')) || KBAPI.get('credit-corp');
   /* v3 (Knowledge Base-centric): the primary tabs of every KB; sharing is the Share button. */
   var TABS = [
-    ['overview', 'Overview'], ['sources', 'Sources'], ['ontology', 'Ontology'], ['construction', 'Construction'],
+    ['overview', 'Overview'], ['sources', 'Sources'], ['construction', 'Construction'],
     ['quality', 'Quality'], ['explorer', 'Explorer'], ['evaluation', 'Evaluation'], ['settings', 'Settings']
   ];
   /* Ontology Studio scope per KB (mock: only these KBs have their own ontology; the rest use Global).
      The Knowledge Graph fixture is one shared sample graph (ecp-graph-data.js), not split per KB yet. */
   var FRAME = {};
-  /* old links: Document → Sources, Quality › Ontology → Ontology */
+  /* old links: Document → Sources; Ontology and Metadata Definition live in Quality */
   var OLD = { document: 'sources' };
   var tab = qs.get('tab') || 'overview';
   if (OLD[tab]) tab = OLD[tab];
-  if (tab === 'quality' && qs.get('qv') === 'ontology') tab = 'ontology';
+  if (tab === 'ontology') { tab = 'quality'; qs.set('qv', 'ontology'); }
+  if (tab === 'settings' && qs.get('s') === 'meta') { tab = 'quality'; qs.set('qv', 'meta'); }
   if (!TABS.some(function (t) { return t[0] === tab; })) tab = 'overview';
 
   /* Document tab lists only successfully processed documents; the version chip shows effectivity */
@@ -50,13 +51,15 @@
   /* v3: documents of a KB created here are the ones uploaded in Setup › Upload Documents (names, type, metadata);
      the rest of each row reuses a sample document so its detail pages still open */
   var SU = null; try { SU = JSON.parse(localStorage.getItem('ecp-v3-setup-' + kb.id) || 'null'); } catch (e) {}
-  /* a document not built yet waits for Construction (or is in the run that is going on now) */
-  var RUN = null; try { RUN = JSON.parse(localStorage.getItem('ecp-v3-up-' + kb.id) || 'null'); } catch (e) {}
+  /* only documents uploaded (sub); one not built yet is in the Construction job that the upload started.
+     d.miss: required fields without a value; d.sugg: AI suggestions waiting for review in Document Detail › Metadata */
+  if (SU && window.KBMD) SU = KBMD.read(kb.id);
   function fromSetup(list) { return list.map(function (x, i) { var d = JSON.parse(JSON.stringify(DOCS[i % DOCS.length])); d.sid = x.id; d.name = x.name.replace(/\.[^.]+$/, ''); d.kind = x.kind; d.src = 'up'; d.ver = 'v1.0'; d.eff = 'on'; d.by = 'Nguyễn Lan'; d.at = x.at; d.meta = x.meta;
-    d.miss = (SU.meta || []).filter(function (m) { return m.req && !String(x.meta[m.n] == null ? '' : x.meta[m.n]).trim(); }).length;
-    if (!x.built) { if (RUN && !RUN.pending && !RUN.done && RUN.files.indexOf(x.name) !== -1) d.proc = true; else d.wait = true; }
+    d.miss = KBMD.missing(SU.meta, x).length; d.sugg = KBMD.suggestions(SU.meta, x).length;
+    if (!x.built) d.proc = true;
     return d; }); }
-  var SDOCS = kb.created && SU && SU.docs && SU.docs.length ? fromSetup(SU.docs) : null;
+  var SUBD = SU && SU.docs ? SU.docs.filter(function (x) { return x.sub; }) : [];
+  var SDOCS = kb.created && SUBD.length ? fromSetup(SUBD) : null;
   if (SDOCS) DOCS = SDOCS;
   else if (KBAPI.isEmpty(kb)) DOCS = kb.proc ? DOCS.slice(0, kb.proc.n).map(function (d) { d = JSON.parse(JSON.stringify(d)); d.proc = true; d.by = 'Nguyễn Lan'; d.src = 'up'; d.ver = 'v1.0'; d.at = kb.proc.at; return d; }) : [];
   else if (kb.created && kb.docsN) DOCS = DOCS.slice(0, kb.docsN).map(function (d) { d.by = 'Nguyễn Lan'; d.src = 'up'; d.ver = 'v1.0'; return d; });
@@ -98,13 +101,15 @@
   }
   /* Quality › Trùng lặp và thay thế tài liệu: A stays effective until B is published, then becomes "Đã thay thế" */
   function qdState(d) { var q = window.KBQ_DOC && KBQ_DOC.docState(d.id); return q ? ' <span class="chip chip-warning qd-dstate" title="Đã xác nhận ở ' + q.issue + '; A chuyển Đã thay thế khi ' + q.by + ' có hiệu lực">Chờ thay thế bởi ' + q.by + '</span>' : ''; }
+  function docHref(d, t) { return 'kb-document.html?kb=' + kb.id + '&doc=' + d.id + '&view=source' + (d.sid ? '&sid=' + d.sid : '') + (t ? '&tab=' + t : ''); }
   function row(d) {
     return '<tr data-doc="' + d.id + '"' + (sel[d.id] ? ' class="selected"' : '') + (d.eff === 'off' ? ' data-off' : '') + '>' +
       '<td class="ws-ck"><input type="checkbox" data-ck="' + d.id + '"' + (sel[d.id] ? ' checked' : '') + ' aria-label="Chọn ' + esc(d.name) + '"></td>' +
       '<td class="c-type"><span class="file-ico sm ft-' + d.kind + '">' + KIND[d.kind] + '</span></td>' +
-      '<td><a class="link bold ws-doc-link" href="kb-document.html?kb=' + kb.id + '&amp;doc=' + d.id + '&amp;view=source">' + esc(d.name) + '</a><div class="ws-src"><span class="mono">' + d.code + '</span> · ' + esc(SRC[d.src]) + ' · ' +
+      '<td><a class="link bold ws-doc-link" href="' + docHref(d) + '">' + esc(d.name) + '</a><div class="ws-src"><span class="mono">' + d.code + '</span> · ' + esc(SRC[d.src]) + ' · ' +
         (d.proc ? '<span class="chip chip-info">Đang xử lý ở Construction</span>' : d.wait ? '<span class="chip chip-neutral">Chờ chạy Construction</span>' : '<span class="chip chip-success">Đã xử lý</span>') +
-        (d.miss ? ' <button type="button" class="chip chip-error ws-miss" data-miss="' + d.id + '" title="Gán metadata">Thiếu ' + d.miss + ' metadata bắt buộc</button>' : '') + '</div></td>' +
+        (d.miss ? ' <a class="chip chip-error ws-miss" href="' + docHref(d, 'metadata') + '" title="Gán metadata ở Document Detail">Thiếu ' + d.miss + ' metadata bắt buộc</a>' : '') +
+        (d.sugg ? ' <a class="chip chip-info ws-miss" href="' + docHref(d, 'metadata') + '" title="Duyệt gợi ý metadata của AI ở Document Detail">' + d.sugg + ' gợi ý metadata từ AI</a>' : '') + '</div></td>' +
       '<td>' + verChip(d) + qdState(d) + '</td>' +
       '<td class="nowrap">' + esc(d.by) + '</td>' +
       '<td class="nowrap tnum muted">' + date(d.at) + '</td>' +
@@ -138,7 +143,7 @@
   function openMenu(btn) {
     var m = $('[data-doc-menu]'), r = btn.getBoundingClientRect();
     menuDoc = DOCS.filter(function (d) { return d.id === btn.getAttribute('data-menu-for'); })[0];
-    m.querySelector('[data-m-open]').href = 'kb-document.html?kb=' + kb.id + '&doc=' + menuDoc.id + '&view=source';
+    m.querySelector('[data-m-open]').href = docHref(menuDoc);
     m.querySelector('[data-m-quality]').href = 'kb-workspace.html?kb=' + kb.id + '&tab=quality&qv=content&doc=' + menuDoc.id;
     m.hidden = false;
     m.style.top = (r.bottom + window.scrollY + 4) + 'px';
@@ -152,7 +157,8 @@
   var metaIds = [];
   function editMeta(ids) {
     /* documents of a KB created here: the metadata fields of its Metadata Definition */
-    var sids = DOCS.filter(function (x) { return ids.indexOf(x.id) !== -1 && x.sid; }).map(function (x) { return x.sid; });
+    var ds = DOCS.filter(function (x) { return ids.indexOf(x.id) !== -1 && x.sid; }), sids = ds.map(function (x) { return x.sid; });
+    if (sids.length === 1 && ids.length === 1) { location.href = docHref(ds[0], 'metadata'); return; }
     if (sids.length === ids.length && window.KBSetup) return KBSetup.upload(sids);
     metaIds = ids;
     var d = $('[data-doc-meta]'), one = ids.length === 1, doc = one ? DOCS.filter(function (x) { return x.id === ids[0]; })[0] : null;
@@ -187,7 +193,6 @@
     $('[data-doc-rows]').addEventListener('click', function (e) {
       var k = e.target.closest('.ws-kebab');
       if (k) { e.stopPropagation(); if (menuDoc && menuDoc.id === k.getAttribute('data-menu-for')) closeMenu(); else openMenu(k); return; }
-      var m = e.target.closest('[data-miss]'); if (m) return editMeta([m.getAttribute('data-miss')]);
     });
     $('[data-doc-rows]').addEventListener('click', function (e) {
       var b = e.target.closest('[data-eff-switch]'); if (!b) return;
@@ -265,6 +270,8 @@
         var saved = KBAPI.save(kb.id, { name: v.name, desc: v.desc, ontology: v.ontology, tags: v.tags, meta: v.meta });
         if (!saved) return F.error('Không lưu được thay đổi. Dữ liệu bạn nhập vẫn được giữ, hãy thử lại.');
         changeLog(before, v).forEach(function (e) { KBAPI.addLog(kb.id, e); });
+        /* v3: the popup edits the KB's Metadata Definition too */
+        var st = KBMD.state(kb); st.meta = v.defs; KBMD.write(kb.id, st); if (window.KBWS.onMetaSaved) window.KBWS.onMetaSaved();
         var ontMsg = before.ontology !== v.ontology ? ' Đã tạo job chạy lại enrichment theo preset ' + KBAPI.ontName(v.ontology) + '.' : '';
         d.close(); apply(saved); toast('Đã lưu thông tin Knowledge Base.' + ontMsg);
       });
@@ -300,7 +307,7 @@
   document.addEventListener('DOMContentLoaded', function () {
     header(); initEdit();
     if (qs.get('created')) {   /* just created from the Tạo Knowledge Base modal */
-      toast('Đã tạo Knowledge Base "' + kb.name + '". Thiết lập Ontology, Metadata Definition và tài liệu theo Setup Checklist bên dưới, theo thứ tự bất kỳ.');
+      toast('Đã tạo Knowledge Base "' + kb.name + '". Thiết lập Ontology, Metadata Definition và tài liệu theo phần Thiết lập ban đầu bên dưới, theo thứ tự bất kỳ.');
       try { history.replaceState(null, '', 'kb-workspace.html?kb=' + encodeURIComponent(kb.id) + '&tab=' + tab); } catch (e) {}
     }
     /* the upload button sits in the header, so it works on every tab */

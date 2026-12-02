@@ -231,7 +231,7 @@ main[data-ek-state="empty"] .ek-toolbar { display: none; }
 .ev-mh .chip { white-space: normal; max-width: 62%; text-align: left; line-height: 1.35; padding-top: 2px; padding-bottom: 2px; height: auto; }
 .up-plist { margin: 0 0 var(--sp-2); padding-left: var(--sp-5); font-size: var(--fs-sm); columns: 2; }
 .up-pend { border-left-color: var(--chip-warning-fg); }
-.qh-body.is-ontology:has([data-sw-qont]) { overflow: auto; }
+.qh-body.is-ontology:has([data-sw-qont]), .qh-body.is-meta { overflow: auto; }
 
 /* ---------- Initial Setup Wizard (kb-setup.js) ---------- */
 .q-dialog.sw-dlg { width: 1240px; max-width: calc(100vw - 32px); height: calc(100vh - 48px); max-height: none; padding: 0; display: flex; flex-direction: column; }
@@ -394,3 +394,37 @@ main[data-ek-state="empty"] .ek-toolbar { display: none; }
 .up-pre .is-ok .up-ck { background: var(--chip-success-bg); color: var(--chip-success-fg); }
 .up-pre .is-no .up-ck { background: var(--chip-error-bg); color: var(--chip-error-fg); }
 .up-pre .is-warn .up-ck { background: var(--chip-warning-bg); color: var(--chip-warning-fg); }
+
+/* v3 · Metadata Definition table (kb-metadef.js), Tạo KB general access, upload submit bar, Document Detail › Metadata (kb-doc-meta-v3.js) */
+.md-table td { vertical-align: top; }
+.md-table td > b, .md-table .md-type { display: block; }
+.md-hint, .md-vals { display: block; max-width: 280px; margin-top: 2px; }
+.md-key { font-size: var(--fs-xs); padding: 1px 6px; border-radius: var(--r-sm); background: var(--surface-2); white-space: nowrap; }
+.md-dlg .md-from { margin-bottom: var(--sp-3); }
+.md-extra { display: flex; flex-direction: column; gap: var(--sp-3); margin-top: var(--sp-2); padding-top: var(--sp-3); border-top: 1px solid var(--border); }
+.md-reqck { align-items: flex-start; }
+.kf-ga { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
+.kf-ga-opt .kf-info { margin-left: auto; }
+.sw-subbar { display: flex; align-items: center; gap: var(--sp-3); margin-top: var(--sp-3); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); }
+.sw-subbar > span { flex: 1; }
+.sw-inhc { border-style: dashed; }
+.dm3 .kd-mdhead { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; margin-bottom: var(--sp-2); }
+.dm3-sbar { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; margin: 0 0 var(--sp-2); padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); background: var(--chip-info-bg); color: var(--text); font-size: var(--fs-sm); }
+.dm3-sbar .grow, .dm3-sug .grow { flex: 1; }
+.dm3-note { margin: 0 0 var(--sp-2); }
+.dm3-list { display: flex; flex-direction: column; }
+.dm3-row { display: grid; grid-template-columns: 240px minmax(0, 1fr) auto; gap: var(--sp-3); align-items: start; padding: var(--sp-2) var(--sp-1); border-bottom: 1px solid var(--border); }
+.dm3-row.is-editing { background: var(--surface-2); border-radius: var(--r-sm); }
+.dm3-row.is-miss .dm3-val > .muted { color: var(--chip-error-fg); }
+.dm3-lbl { display: flex; flex-direction: column; gap: 2px; }
+.dm3-lbl .mono { font-size: var(--fs-xs); }
+.dm3-val { min-width: 0; padding-top: 2px; overflow-wrap: anywhere; }
+.dm3-acts { display: flex; gap: 2px; }
+.dm3-tag { display: inline-block; margin-left: var(--sp-1); padding: 0 6px; border-radius: var(--r-pill); font-size: var(--fs-2xs); white-space: nowrap; }
+.dm3-user { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+.dm3-ai { background: var(--chip-success-bg); color: var(--chip-success-fg); }
+.dm3-kb { background: var(--chip-info-bg); color: var(--chip-info-fg); }
+.dm3-sug { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; margin-top: var(--sp-2); padding: var(--sp-2); border: 1px dashed var(--chip-info-fg); border-radius: var(--r-md); background: var(--surface); }
+.dm3-warn { color: var(--chip-error-fg); }
+.dm3-rule { margin: var(--sp-3) 0 0; }
+a.chip.ws-miss { text-decoration: none; }

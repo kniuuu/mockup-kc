@@ -1,5 +1,5 @@
-/* KB workspace › Settings tab (kb-workspace.html?kb=<id>&tab=settings&s=meta|people|agents).
-   Metadata Definition: the KB's document metadata fields (kb-setup.js, also step 2 of the optional setup wizard).
+/* KB workspace › Settings tab (kb-workspace.html?kb=<id>&tab=settings&s=people|agents): access only.
+   (Metadata Definition and Ontology live in Quality.) Agent Access is the table of agents, without summary cards.
    People access: read-only summary of human access (changed with the Share button in the header, share.js).
    Agent Access: AI Agents the KB Owner authorizes to retrieve (read-only) from this KB. Two identity types:
    User-bound (Agent ID + its registered user, verified against the CI agent registry) and Anonymous (Agent ID only,
@@ -56,12 +56,10 @@
   var ICO = {
     bot: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M9 16.5h6"/></svg>',
     ok: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>',
-    no: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/></svg>',
     shield: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 3 8.5 7 10 4-1.5 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>',
     info: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg>',
     x: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
     ws: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></svg>',
-    tag: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg>',
     lock: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
     plus: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
     search: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'
@@ -71,15 +69,14 @@
 
   function settings(pane) {
     load(); root = pane; owner = true;   /* v3: every user of the KB may manage Agent Access */
-    sub = ['people', 'agents'].indexOf(qs.get('s')) !== -1 ? qs.get('s') : 'meta';
+    sub = qs.get('s') === 'agents' ? 'agents' : 'people';
     pane.classList.add('ks-settings');
     paint();
     document.addEventListener('ecp-share-changed', function () { if (sub === 'people') paint(); });
   }
   function paint() {
     var item = function (s) { return '<li><a href="kb-workspace.html?kb=' + encodeURIComponent(kb.id) + '&amp;tab=settings&amp;s=' + s[0] + '" data-sub="' + s[0] + '"' + (s[0] === sub ? ' aria-current="page"' : '') + '>' + s[2] + s[1] + '</a></li>'; };
-    root.innerHTML = '<div class="kset"><nav class="card kset-nav" aria-label="Knowledge Base settings"><p class="kset-nh">Knowledge Base</p><ul>' + item(['meta', 'Metadata Definition', ICO.tag]) + '</ul>' +
-      '<p class="kset-nh">Access</p><ul>' + [['people', 'People access', ICO.ws], ['agents', 'Agent Access', ICO.bot]].map(item).join('') + '</ul></nav><div class="kset-body" data-kset-body></div></div>';
+    root.innerHTML = '<div class="kset"><nav class="card kset-nav" aria-label="Knowledge Base settings"><p class="kset-nh">Access</p><ul>' + [['people', 'People access', ICO.ws], ['agents', 'Agent Access', ICO.bot]].map(item).join('') + '</ul></nav><div class="kset-body" data-kset-body></div></div>';
     $$('[data-sub]', root).forEach(function (a) {
       a.addEventListener('click', function (e) {
         e.preventDefault(); sub = a.getAttribute('data-sub');
@@ -87,7 +84,7 @@
         paint();
       });
     });
-    if (sub === 'meta') window.KBSetup.metadataPanel($('[data-kset-body]', root)); else if (sub === 'people') people(); else agents();
+    if (sub === 'people') people(); else agents();
   }
 
   /* ---------- People access (summary; changes go through Share) ---------- */
@@ -107,12 +104,9 @@
   /* ---------- Agent Access ---------- */
   function agents() {
     var body = $('[data-kset-body]', root), L = list();
-    var n = { all: L.length, on: L.filter(function (a) { return a.status === 'active'; }).length };
     body.innerHTML = '<div class="kset-head"><div><h2 class="kset-t">Agent Access</h2><p class="muted">Manage AI Agents that are allowed to retrieve knowledge from this Knowledge Base.</p></div>' +
       (owner ? '<button type="button" class="btn btn-primary" data-add-agent>' + ICO.plus + 'Add Agent</button>' : '') + '</div>' +
       (owner ? '' : '<div class="sh-note is-warn kset-ro" role="note">' + ICO.lock + '<span>Only the Owner of this Knowledge Base can add or revoke Agents.</span></div>') +
-      '<div class="kset-stats">' +
-        stat('Total Agents', n.all, ICO.bot, 'is-info') + stat('Active Agents', n.on, ICO.ok, 'is-ok') + stat('Revoked Agents', n.all - n.on, ICO.no, 'is-err') + '</div>' +
       '<div class="page-toolbar kset-tool"><span class="kset-search">' + ICO.search + '<label class="sr-only" for="ag-q">Search agents</label><input class="input" id="ag-q" type="search" placeholder="Search agent name, Agent ID or user…" value="' + esc(f.q) + '" autocomplete="off"></span>' +
         '<label class="sr-only" for="ag-t">Identity type</label><select class="input kset-sel" id="ag-t"><option value="">All identity types</option><option value="user">User-bound</option><option value="anon">Anonymous</option></select>' +
         '<label class="sr-only" for="ag-s">Status</label><select class="input kset-sel" id="ag-s"><option value="">All statuses</option><option value="active">Active</option><option value="revoked">Revoked</option></select></div>' +
@@ -132,7 +126,6 @@
     });
     rows();
   }
-  function stat(l, v, ico, cls) { return '<div class="card kset-stat"><span class="kset-sico ' + cls + '">' + ico + '</span><span><span class="muted">' + l + '</span><b>' + v + '</b></span></div>'; }
   function userCell(a) {
     if (a.type !== 'user') return '<span class="muted">—</span>';
     var p = SH.person(a.user); return '<span class="kset-u"><b>' + esc(p.name) + '</b><span class="mono muted">' + esc(uid(p)) + '</span></span>';

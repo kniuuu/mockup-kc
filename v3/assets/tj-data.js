@@ -322,7 +322,7 @@
 
   window.ECP_TJ = {
     jobAct: jobAct, docAct: docAct, jobActHtml: jobActHtml, docActHtml: docActHtml, rerunJob: rerunJob, rerunDoc: rerunDoc, cancelDoc: cancelDoc, requeueDoc: requeueDoc,
-    STAGES: STAGES, JOBS: JOBS, DOC_ST: DOC_ST, JOB_ST: JOB_ST,
+    STAGES: STAGES, JOBS: JOBS, NAMED: NAMED, DOC_ST: DOC_ST, JOB_ST: JOB_ST,
     job: jobById, docs: docsFor, comps: function (job) { return COMP[job.kb] || []; }, ringHtml: ringHtml, barHtml: barHtml, jobBarPct: jobBarPct, statusHtml: statusHtml, kbSummaries: kbSummaries, kbStatusHtml: kbStatusHtml, kbProgressHtml: kbProgressHtml, jobPct: jobPct, jobStatusHtml: jobStatusHtml, docStatusHtml: docStatusHtml, jobProgressHtml: jobProgressHtml, docProgressHtml: docProgressHtml, docErr: docErr, docErrCode: docErrCode, fmtAt: fmtAt,
     fmtTime: fmtTime, fmtStart: fmtStart, fmtClock: fmtClock, fmtDur: fmtDur, fmtSize: fmtSize, fmtInt: fmtInt, fileType: fileType, fileIco: fileIco, formatLabel: formatLabel,
     kbHref: function (job) { return 'ek-knowledge-detail.html?kb=' + encodeURIComponent(job.kb); },

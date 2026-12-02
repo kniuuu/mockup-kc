@@ -1,15 +1,17 @@
 /* Knowledge Base form, shared by the "Tạo Knowledge Base" modal (kb-create-modal.js) and "Chỉnh sửa Knowledge Base" (kb-ws.js).
    One screen, no steps: Tên KB*, Knowledge Domain, Mô tả, Tags (typed in, free text), Owner (read-only), General access (Workspace by default),
-   Metadata của KB (editable Trường / Giá trị rows). Data and saving: ECP_KB (kb-data.js); taxonomy: ECP_TAXONOMY.
+   Metadata: the KB's Metadata Definition (kb-metadef.js: Tên trường, Key, Kiểu dữ liệu, Bắt buộc, Giá trị của KB), the same table as
+   Quality › Metadata Definition, saved there when the KB is created. Data and saving: ECP_KB (kb-data.js); taxonomy: ECP_TAXONOMY.
    KBF.html(kb, mode) → markup; KBF.mount(root, kb, mode) → { values(), check(), error(msg, field) }. mode: 'create' | 'edit'. */
 (function () {
-  var KB = window.ECP_KB, TAXO = window.ECP_TAXONOMY, esc = KB.esc;
+  var KB = window.ECP_KB, esc = KB.esc;
   var ICO = {
     caret: '<svg class="ico kf-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
     layers: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg>',
     people: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M21 20a6 6 0 0 0-3.5-5.5"/></svg>',
     meta: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg>',
     trash: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+    lock: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
     info: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>'
   };
   function av(id) { var p = KB.person(id); return p ? '<span class="av" aria-hidden="true">' + esc(p.ini) + '</span><span class="kf-pname">' + esc(p.name) + '</span>' : esc(id); }
@@ -42,25 +44,6 @@
   }
 
 
-  /* ---------- metadata rows ---------- */
-  var SUGGEST = null;
-  function suggestions() { if (!SUGGEST) SUGGEST = TAXO.values().map(function (v) { return v.name; }).filter(function (v, i, a) { return a.indexOf(v) === i; }); return SUGGEST; }
-  /* KB metadata keys come from Metadata Management (ECP_META, active fields); the value input follows the key's type (ECP_MI, meta-input.js).
-     A key the KB already has but that is no longer offered (Ngừng dùng) stays selectable for this KB. */
-  function valueInput(label, v, i) {
-    var f = window.ECP_META.byLabel(label);
-    if (f) return window.ECP_MI.control(f, v, 'kf-mv' + i);
-    return '<input id="kf-mv' + i + '" class="input input-sm" data-mv value="' + esc(v) + '" list="kf-mvals" placeholder="Nhập giá trị" maxlength="120">';
-  }
-  function metaRow(r, i) {
-    var keys = window.ECP_META.forKb().map(function (f) { return f.label; });
-    if (r[0] && keys.indexOf(r[0]) < 0) keys.push(r[0]);
-    /* v3: pick a catalog key or type a new one directly in the popup (a new key is created as a text field of this KB) */
-    return '<tr data-mrow><td><label class="sr-only" for="kf-mk' + i + '">Trường</label><input id="kf-mk' + i + '" class="input input-sm" data-mk list="kf-mkeys" value="' + esc(r[0] || '') + '" placeholder="Chọn hoặc gõ tên trường" maxlength="60" autocomplete="off"></td>' +
-      '<td><label class="sr-only" for="kf-mv' + i + '">Giá trị</label>' + valueInput(r[0], r[1], i) + '</td>' +
-      '<td class="kf-mdel"><button class="icon-btn" type="button" data-mdel aria-label="Xóa dòng metadata' + (r[0] ? ' ' + esc(r[0]) : '') + '" title="Xóa">' + ICO.trash + '</button></td></tr>';
-  }
-
   function html(kb, mode) {
     var create = mode === 'create', owner = create ? KB.me() || 'nl' : (kb.owners || [])[0], d = KB.DOMAINS;
     var dom = create ? d[0] : d.filter(function (x) { return x.id === kb.domain; })[0] || d[0];
@@ -77,32 +60,28 @@
       '<section class="kf-sec"><h3>' + ICO.people + 'Người phụ trách</h3><div class="kf-grid">' +
         '<div class="field"><span class="kf-lbl">Owner</span><div class="kf-owner" aria-readonly="true">' + av(owner) + '<span class="chip chip-success">' + (create ? 'Người tạo KB' : 'Owner') + '</span></div>' +
           (create ? '' : '<span class="field-hint">Chuyển quyền sở hữu ở Overview › Owner.</span>') + '</div>' +
-        '<div class="field"><span class="kf-lbl">Quyền truy cập chung</span><div class="kf-owner" aria-readonly="true"><b>' + (create ? 'Workspace' : (window.ECP_Share && ECP_Share.kbAccess(kb.id).general === 'restricted' ? 'Restricted' : 'Workspace')) + '</b></div><span class="field-hint">' + (create ? 'Mặc định: mọi thành viên Workspace có toàn quyền. Sau khi tạo, Owner đổi sang Restricted bằng nút Share.' : 'Đổi bằng nút Share ở trang Knowledge Base.') + '</span></div></div></section>' +
-      '<section class="kf-sec"><div class="kf-sechead"><div><h3>' + ICO.meta + 'Metadata của KB</h3><p class="muted text-sm">Giá trị metadata của chính Knowledge Base (VD: Đơn vị sở hữu = Khối Ngân hàng bán lẻ). Chọn trường có sẵn hoặc gõ tên trường mới. Khác với Metadata Definition (cấu trúc trường dùng cho tài liệu) thiết lập ở bước 2 sau khi tạo KB.</p></div><button class="btn btn-secondary btn-sm" type="button" data-madd>+ Thêm metadata</button></div>' +
-        '<table class="table kf-meta"><caption class="sr-only">Metadata của KB</caption><thead><tr><th scope="col">Trường</th><th scope="col">Giá trị</th><th scope="col"><span class="sr-only">Xóa</span></th></tr></thead><tbody data-mrows></tbody></table>' +
-        '<p class="muted text-sm kf-mempty" data-mempty>Chưa có metadata. Bấm "+ Thêm metadata" để thêm trường.</p><span class="field-err" data-kf-err="meta" hidden></span>' +
-        '<datalist id="kf-mkeys">' + window.ECP_META.forKb().map(function (f) { return '<option value="' + esc(f.label) + '">'; }).join('') + '</datalist>' +
-        '<datalist id="kf-mvals">' + suggestions().map(function (v) { return '<option value="' + esc(v) + '">'; }).join('') + '</datalist></section>' +
+        '<div class="field"><span class="kf-lbl" id="kf-ga-l">Quyền truy cập chung</span>' + (create ? '<div class="kf-ga" role="radiogroup" aria-labelledby="kf-ga-l">' +
+          [['workspace', 'Workspace', 'Mọi thành viên Workspace có toàn quyền truy cập Knowledge Base này, gồm tất cả tài liệu.'], ['restricted', 'Restricted', 'Chỉ Owner và những người được thêm trực tiếp qua nút Share mới truy cập được.']].map(function (g, i) {
+            return '<button type="button" role="radio" class="kf-dom-opt kf-ga-opt" data-ga="' + g[0] + '" aria-checked="' + (i === 0) + '">' + (i ? ICO.lock : ICO.people) + '<span>' + g[1] + '</span><span class="kf-info" data-ecp-tip tabindex="0" title="' + g[2] + '" aria-label="' + g[2] + '">' + ICO.info + '</span></button>';
+          }).join('') + '</div><span class="field-hint">Có thể đổi sau bằng nút Share.</span>'
+          : '<div class="kf-owner" aria-readonly="true"><b>' + (window.ECP_Share && ECP_Share.kbAccess(kb.id).general === 'restricted' ? 'Restricted' : 'Workspace') + '</b></div><span class="field-hint">Đổi bằng nút Share ở trang Knowledge Base.</span>') + '</div></div></section>' +
+      '<section class="kf-sec"><div class="kf-sechead"><div><h3>' + ICO.meta + 'Metadata</h3><p class="muted text-sm">Các trường metadata của KB: kiểu dữ liệu, bắt buộc với tài liệu và giá trị của KB (tài liệu tự kế thừa). Lưu vào Quality › Metadata Definition khi ' + (create ? 'tạo' : 'lưu') + ' KB.</p></div></div>' +
+        '<div data-md-box></div></section>' +
       '<p class="kf-alert" role="alert" data-kf-err="form" hidden></p>';
   }
 
   function mount(root, kb, mode) {
     var create = mode === 'create', owner = create ? KB.me() || 'nl' : (kb.owners || [])[0], n = 0;
     var tags = tagInput(root.querySelector('[data-tagbox]'), ((kb && kb.tags) || []).map(function (t) { return typeof t === 'string' ? t : t[1]; }));
-    var body = root.querySelector('[data-mrows]');
-    function syncEmpty() { var none = !body.children.length; root.querySelector('[data-mempty]').hidden = !none; root.querySelector('.kf-meta').hidden = none; }
-    ((kb && kb.meta) || []).forEach(function (r) { body.insertAdjacentHTML('beforeend', metaRow(r, n++)); });
-    syncEmpty();
-    root.querySelector('[data-madd]').addEventListener('click', function () { body.insertAdjacentHTML('beforeend', metaRow(['', ''], n++)); syncEmpty(); body.lastElementChild.querySelector('[data-mk]').focus(); });
-    body.addEventListener('change', function (e) {
-      if (!e.target.matches('[data-mk]')) return;
-      var td = e.target.closest('tr').children[1], i = e.target.id.slice(5);
-      td.innerHTML = '<label class="sr-only" for="kf-mv' + i + '">Giá trị</label>' + valueInput(e.target.value, '', i);
-    });
-    body.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-mdel]'); if (!b) return;
-      var tr = b.closest('tr'), next = tr.nextElementSibling || tr.previousElementSibling; tr.remove(); syncEmpty();
-      (next ? next.querySelector('[data-mk]') : root.querySelector('[data-madd]')).focus();
+    /* Metadata Definition: a working copy, saved by the caller (create: new KB state; edit: the KB's state) */
+    var defs = kb ? JSON.parse(JSON.stringify(KBMD.state(kb).meta)) : [], box = root.querySelector('[data-md-box]');
+    function drawMeta(msg) { box.innerHTML = KBMD.table(defs); if (msg && KB.toast) KB.toast(msg); }
+    KBMD.bind(box, function () { return defs; }, drawMeta); drawMeta();
+    var ga = 'workspace';
+    root.addEventListener('click', function (e) {
+      var o = e.target.closest('[data-ga]'); if (!o) return;
+      ga = o.getAttribute('data-ga');
+      Array.prototype.forEach.call(root.querySelectorAll('[data-ga]'), function (x) { x.setAttribute('aria-checked', String(x === o)); });
     });
     /* Knowledge Domain: "Sắp có" options cannot be chosen */
     var dom = 'ekg';
@@ -115,30 +94,15 @@
     root.querySelector('#kf-name').addEventListener('input', function () { error('', 'name'); });
 
     function error(msg, field) {
-      var el = root.querySelector('[data-kf-err="' + (field || 'form') + '"]'); el.textContent = msg; el.hidden = !msg;
+      var el = root.querySelector('[data-kf-err="' + (field || 'form') + '"]'); if (!el) return; el.textContent = msg; el.hidden = !msg;
       if (field === 'name') root.querySelector('#kf-name').setAttribute('aria-invalid', String(!!msg));
     }
-    function meta() {
-      return Array.prototype.map.call(body.querySelectorAll('[data-mrow]'), function (tr) {
-        var w = tr.querySelector('[data-mi]'); return [tr.querySelector('[data-mk]').value.trim(), w ? window.ECP_MI.read(w) : tr.querySelector('[data-mv]').value.trim()];
-      }).filter(function (r) { return r[0] || r[1]; });
-    }
+    function meta() { return KBMD.pairs(defs); }
     function check() {
       ['name', 'meta', 'form'].forEach(function (f) { error('', f); });
-      var ok = true, bad = false, m = meta(), seen = {};
+      var ok = true;
       if (!root.querySelector('#kf-name').value.trim()) { error('Nhập tên Knowledge Base.', 'name'); ok = false; }
-      /* a value of the wrong type is flagged on its own row (VD: "Vui lòng nhập số nguyên") */
-      Array.prototype.forEach.call(body.querySelectorAll('[data-mi]'), function (w) {
-        var f = window.ECP_META.byLabel(w.closest('tr').querySelector('[data-mk]').value), e = f ? window.ECP_MI.check(f, window.ECP_MI.read(w)) : '';
-        window.ECP_MI.showErr(w, e); if (e) bad = true;
-      });
-      if (bad) { error('Sửa giá trị metadata không hợp lệ.', 'meta'); ok = false; }
-      /* Có / Không may stay empty: that row is saved as Chưa gán */
-      for (var i = 0; !bad && i < m.length; i++) {
-        var bf = window.ECP_META.byLabel(m[i][0]);
-        if (!m[i][0] || (!m[i][1] && !(bf && bf.type === 'boolean'))) { error('Mỗi dòng metadata cần đủ Trường và Giá trị (hoặc xóa dòng đó).', 'meta'); ok = false; break; }
-        var k = m[i][0].toLowerCase(); if (seen[k]) { error('Trường "' + m[i][0] + '" bị trùng.', 'meta'); ok = false; break; } seen[k] = 1;
-      }
+      var me = defs.length ? KBMD.metaErr(defs) : ''; if (me) { error(me, 'form'); ok = false; }
       if (!ok) { var f = root.querySelector('[aria-invalid="true"], [data-kf-err]:not([hidden])'); if (f && f.id === 'kf-name') f.focus(); }
       return ok;
     }
@@ -146,7 +110,7 @@
       check: check, error: error,
       values: function () {
         return { name: root.querySelector('#kf-name').value.trim(), desc: root.querySelector('#kf-desc').value.trim(), domain: dom, ontology: kb ? kb.ontology : 'kb',
-          tags: tags.get(), meta: meta() };
+          tags: tags.get(), meta: meta(), defs: defs, general: ga };
       }
     };
   }

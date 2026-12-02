@@ -59,6 +59,8 @@
   }
   function persist() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   function kbAccess(kbId) { var s = load(); return s.kb[kbId] || { general: 'workspace', people: [] }; }
+  /* v3: General access chosen in the Tạo Knowledge Base popup */
+  function setGeneral(kbId, g) { var s = load(); s.kb[kbId] = { general: g, people: (s.kb[kbId] || { people: [] }).people }; persist(); }
   function docAccess(kbId, docId) { return load().doc[kbId + '/' + docId] || []; }
   function docOnlyStats(kbId) {
     var s = load(), ppl = {}, docs = 0;
@@ -275,7 +277,7 @@
   }
   function KBnorm(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase(); }
 
-  window.ECP_Share = { open: open, context: context, workspaceOf: workspaceOf, kbAccess: kbAccess, person: person, isOwner: isOwner, confirm: confirmDlg, ME: ME, TODAY: TODAY };
+  window.ECP_Share = { open: open, setGeneral: setGeneral, context: context, workspaceOf: workspaceOf, kbAccess: kbAccess, person: person, isOwner: isOwner, confirm: confirmDlg, ME: ME, TODAY: TODAY };
   document.addEventListener('click', function (e) { var b = e.target.closest('[data-share]'); if (b) { e.preventDefault(); open(); } });
   document.addEventListener('DOMContentLoaded', function () {
     if (new URLSearchParams(location.search).get('share') === '1') setTimeout(open, 50);

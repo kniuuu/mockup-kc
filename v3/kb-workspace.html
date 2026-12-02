@@ -6,7 +6,7 @@
 <title>Knowledge Base · MSB Context Platform</title>
 <link rel="stylesheet" href="assets/shell.css">
 <link rel="stylesheet" href="assets/screens.css">
-<script src="assets/i18n.js"></script><script src="assets/ecp-taxonomy.js"></script><script src="assets/kb-data.js"></script><script src="assets/meta-catalog.js"></script><script src="assets/meta-input.js"></script><script src="assets/screens.js"></script><script src="assets/ecp-terms.js"></script>
+<script src="assets/i18n.js"></script><script src="assets/ecp-taxonomy.js"></script><script src="assets/kb-data.js"></script><script src="assets/meta-catalog.js"></script><script src="assets/meta-input.js"></script><script src="assets/meta-form.js"></script><script src="assets/kb-metadef.js"></script><script src="assets/screens.js"></script><script src="assets/ecp-terms.js"></script>
 <link rel="stylesheet" href="assets/command-center.css">
 <link rel="stylesheet" href="assets/date-range.css">
 <link rel="stylesheet" href="assets/kb-ws.css">
@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="assets/qa-doc.css">
 <link rel="stylesheet" href="assets/v3.css">
 <link rel="stylesheet" href="assets/meta-input.css">
+<link rel="stylesheet" href="assets/meta-mgmt.css">
 <script src="assets/date-range.js"></script>
 <script src="assets/kb-form.js"></script>
 <script src="assets/kb-ws.js"></script>
@@ -92,7 +93,6 @@
 
 <!-- Construction: the per-KB Transformation Job list (transformation-job-kb.html), filled by tj-kb.js -->
 <section class="tj-main ws-framepane" data-pane="construction" hidden>
-<div data-up-run data-i18n-skip></div>
 <section class="card fill-card job-card is-flush" aria-labelledby="kbj-h" data-kbj-root><h2 id="kbj-h" class="sr-only">Construction</h2>
 <div class="art-head"><div data-i18n-attr="aria-label:tj.runs" class="tabs" role="tablist" aria-label="Lượt chạy"><button data-i18n="common.running" role="tab" type="button" id="kbj-tab-running" aria-controls="kbj-panel" aria-selected="false">Đang chạy</button><button data-i18n="common.history" role="tab" type="button" id="kbj-tab-history" aria-controls="kbj-panel" aria-selected="false">Lịch sử</button></div></div>
 <div class="art-panel" role="tabpanel" id="kbj-panel"><div class="fill-body" data-kbj-body></div></div>

@@ -6,8 +6,9 @@
    The optional wizard walks the same 3 steps (skip, go back, exit and resume any time). No Construction step: Construction
    runs only when the Owner starts it from its tab. Everything is saved on every change (localStorage ecp-v3-setup-<kb>). */
 (function () {
-  var KB = window.ECP_KB, W, S, KEY, dlg = null, solo = false, dirty = false, H = null, RR = function () {}, RS = function () {}, step = 1, sub = 'triples', propSel = { ent: '', rel: '' }, editing = null, files = {}, sel = {}, panel = null, srcSel = '', srcQ = '', timer = null;
-  var TYPES = [['string', 'String'], ['number', 'Number'], ['date', 'Date'], ['boolean', 'Boolean'], ['enum', 'Enum']];
+  var KB = window.ECP_KB, W, S, KEY, dlg = null, solo = false, dirty = false, H = null, RR = function () {}, RS = function () {}, step = 1, sub = 'triples', propSel = { ent: '', rel: '' }, editing = null, files = {}, sel = {}, panel = null, srcSel = '', srcQ = '', timer = null, metaIds = [];
+  /* property types of the ontology (user-facing labels as in Metadata Management) */
+  var OTYPES = [['string', 'Văn bản'], ['number', 'Số'], ['date', 'Ngày'], ['boolean', 'Có / Không'], ['enum', 'Danh sách chọn']];
   var STEPS = [[1, 'Ontology', 'Entity Type, Relationship Type, Triple'], [2, 'Metadata Definition', 'Cấu trúc trường metadata dùng chung'], [3, 'Upload Documents', 'Tải tài liệu và gán metadata']];
   var STAT = { done: ['Hoàn tất', 'chip-success'], prog: ['Đang làm', 'chip-warning'], todo: ['Chưa bắt đầu', 'chip-neutral'] };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -40,22 +41,20 @@
   };
   var GENERIC = { ver: 'v1', at: '01/10/2026', triples: [['Văn bản', 'Có', 'Điều khoản'], ['Điều khoản', 'Áp dụng cho', 'Đối tượng'], ['Quy trình', 'Gồm', 'Bước thực hiện'], ['Quy trình', 'Căn cứ', 'Văn bản']],
     props: { 'Văn bản': [P('Số hiệu', 'string', 1), P('Ngày hiệu lực', 'date')], 'Quy trình': [P('Mã quy trình', 'string', 1)], 'Bước thực hiện': [P('Thứ tự', 'number', 1)] }, rprops: {} };
-  var META0 = [{ n: 'Loại văn bản', t: 'enum', req: true, vals: ['Quy định', 'Hướng dẫn', 'Quy trình', 'Biểu mẫu', 'Tài liệu đào tạo'] }, { n: 'Đơn vị ban hành', t: 'string', req: true, vals: [] },
-    { n: 'Ngày hiệu lực', t: 'date', req: false, vals: [] }, { n: 'Mức độ bảo mật', t: 'enum', req: true, vals: ['Công khai', 'Nội bộ', 'Mật'] }];
   var SAMPLE_FILES = [['QĐ-TD-08-2026 Quy định cho vay tiêu dùng có TSBĐ.pdf', 2.4], ['Hướng dẫn định giá tài sản bảo đảm là bất động sản.docx', 1.6], ['Biểu lãi suất cho vay KHCN tháng 12-2026.xlsx', 0.4],
     ['Quy trình giải ngân khoản vay mua nhà.pdf', 3.1], ['Mẫu hợp đồng thế chấp quyền sử dụng đất.docx', 0.9], ['Đào tạo - Sản phẩm vay mua nhà 2026.pptx', 5.8]];
-  /* metadata the sample files get when "Dùng bộ tệp mẫu" fills them (Đơn vị ban hành left to the user on two files) */
-  var SAMPLE_META = [{ 'Loại văn bản': 'Quy định', 'Đơn vị ban hành': 'Khối Ngân hàng bán lẻ', 'Ngày hiệu lực': '2026-08-01', 'Mức độ bảo mật': 'Nội bộ' },
-    { 'Loại văn bản': 'Hướng dẫn', 'Đơn vị ban hành': 'Trung tâm Định giá', 'Mức độ bảo mật': 'Nội bộ' }, { 'Loại văn bản': 'Biểu mẫu', 'Ngày hiệu lực': '2026-12-01', 'Mức độ bảo mật': 'Công khai' },
-    { 'Loại văn bản': 'Quy trình', 'Đơn vị ban hành': 'Khối Vận hành', 'Mức độ bảo mật': 'Nội bộ' }, { 'Loại văn bản': 'Biểu mẫu', 'Mức độ bảo mật': 'Nội bộ' }, { 'Loại văn bản': 'Tài liệu đào tạo', 'Đơn vị ban hành': 'Trung tâm Đào tạo', 'Mức độ bảo mật': 'Nội bộ' }];
+  /* values the sample files get when "Dùng bộ tệp mẫu" fills them, by field key (two files leave Đơn vị ban hành to the user) */
+  var SAMPLE_META = [{ loai_van_ban: 'Quy định', don_vi_ban_hanh: 'Khối Ngân hàng bán lẻ', ngay_hieu_luc: '2026-08-01', muc_do_bao_mat: 'Nội bộ' },
+    { loai_van_ban: 'Hướng dẫn', don_vi_ban_hanh: 'Trung tâm Định giá', muc_do_bao_mat: 'Nội bộ' }, { loai_van_ban: 'Biểu mẫu', muc_do_bao_mat: 'Công khai' },
+    { loai_van_ban: 'Quy trình', don_vi_ban_hanh: 'Khối Vận hành', muc_do_bao_mat: 'Nội bộ' }, { loai_van_ban: 'Biểu mẫu', muc_do_bao_mat: 'Nội bộ' }, { loai_van_ban: 'Tài liệu đào tạo', don_vi_ban_hanh: 'Trung tâm Đào tạo', muc_do_bao_mat: 'Nội bộ' }];
 
-  /* ---------- state ---------- */
-  function key(id) { return 'ecp-v3-setup-' + id; }
-  function read(id) { try { return JSON.parse(localStorage.getItem(key(id)) || 'null'); } catch (e) { return null; } }
-  /* a new KB starts with nothing; the sample KBs (not created here) already have the suggested metadata fields */
-  function blank(kb) { return { ont: { mode: '', triples: [['', '', '']], ents: [], rels: [], from: null }, meta: kb && !kb.created ? clone(META0) : [], docs: [], visited: {}, finished: false }; }
+  /* ---------- state (kb-metadef.js keeps the store; documents: sub = uploaded, built = processed by Construction) ---------- */
+  var MD = window.KBMD, MI = window.ECP_MI;
+  function key(id) { return MD.key(id); }
+  function read(id) { return MD.read(id); }
+  function blank(kb) { return MD.blank(kb); }
   function load() { KEY = key(W.kb.id); S = read(W.kb.id) || blank(W.kb); S.docs.forEach(function (d) { if (d.st === 'up') d.st = 'done'; }); }
-  function save() { dirty = true; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  function save() { dirty = true; MD.write(W.kb.id, S); }
 
   /* ---------- status of each activity, derived from the configuration itself ---------- */
   function full(t) { return t[0] && t[1] && t[2]; }
@@ -67,24 +66,15 @@
     if (bp.length) return 'Thuộc tính chưa có tên ở: ' + bp.map(function (x) { return x.n; }).join(', ') + '.';
     return '';
   }
-  function metaErr(meta) {
-    if (!meta.length) return 'Chưa có trường metadata nào.';
-    var seen = {};
-    for (var i = 0; i < meta.length; i++) {
-      var m = meta[i], n = m.n.trim().toLowerCase();
-      if (!n) return 'Dòng ' + (i + 1) + ' chưa có tên trường.';
-      if (seen[n]) return 'Trường "' + m.n + '" bị trùng.'; seen[n] = 1;
-      if (m.t === 'enum' && !m.vals.length) return 'Trường Enum "' + m.n + '" cần ít nhất một giá trị cho phép.';
-    }
-    return '';
-  }
-  function missingIn(meta, d) { return meta.filter(function (m) { return m.req && !String(d.meta[m.n] == null ? '' : d.meta[m.n]).trim(); }); }
+  function metaErr(meta) { return MD.metaErr(meta); }
+  function subs(s) { return s.docs.filter(function (d) { return d.sub; }); }
+  function staged(s) { return s.docs.filter(function (d) { return !d.sub; }); }
   function docsErr(s) {
-    if (!s.docs.length) return 'Chưa có tài liệu nào.';
-    if (s.docs.some(function (d) { return d.st === 'up'; })) return 'Đợi các tệp tải lên xong.';
-    var bad = s.docs.filter(function (d) { return missingIn(s.meta, d).length; });
-    if (bad.length) return bad.length + ' tài liệu thiếu metadata bắt buộc.';
-    return '';
+    var st = staged(s).length;
+    if (!subs(s).length) return st ? st + ' tài liệu đã chọn nhưng chưa tải lên.' : 'Chưa có tài liệu nào.';
+    if (st) return st + ' tài liệu đã chọn nhưng chưa tải lên.';
+    var bad = subs(s).filter(function (d) { return MD.missing(s.meta, d).length; });
+    return bad.length ? bad.length + ' tài liệu thiếu metadata bắt buộc.' : '';
   }
   function errOf(s, k) { return k === 1 ? ontErr(s.ont) : k === 2 ? metaErr(s.meta) : docsErr(s); }
   function stat(s, k) {
@@ -96,7 +86,6 @@
   }
   function doneN(s) { return [1, 2, 3].filter(function (k) { return stat(s, k) === 'done'; }).length; }
   function firstOpen(s) { for (var k = 1; k <= 3; k++) if (stat(s, k) !== 'done') return k; return 1; }
-
   /* ---------- ontology model: Entity / Relationship Types consolidated from the triples (+ standalone Entity Types) ---------- */
   function ent(o, n) { return o.ents.filter(function (e) { return e.n === n; })[0]; }
   function rel(o, n) { return o.rels.filter(function (e) { return e.n === n; })[0]; }
@@ -168,7 +157,7 @@
     propSel[kind] = cur.n;
     return '<div class="sw-pills" role="tablist">' + list.map(function (x) { return '<button type="button" role="tab" aria-selected="' + (x === cur) + '" data-sw-psel="' + kind + '" data-n="' + esc(x.n) + '">' + esc(x.n) + ' <span class="muted">' + x.props.length + '</span></button>'; }).join('') + '</div>' +
       '<table class="table sw-tbl"><thead><tr><th>Thuộc tính của <b>' + esc(cur.n) + '</b></th><th>Kiểu dữ liệu</th><th>Bắt buộc</th><th><span class="sr-only">Xóa</span></th></tr></thead><tbody>' +
-      (cur.props.map(function (p, i) { return '<tr><td><input class="input input-sm" data-sw-pn="' + i + '" value="' + esc(p.n) + '" placeholder="Tên thuộc tính" aria-label="Tên thuộc tính"></td><td><select class="input input-sm" data-sw-pt="' + i + '" aria-label="Kiểu dữ liệu">' + TYPES.map(function (t) { return '<option value="' + t[0] + '"' + (t[0] === p.t ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select></td><td><input type="checkbox" data-sw-pr="' + i + '"' + (p.req ? ' checked' : '') + ' aria-label="Bắt buộc"></td><td><button type="button" class="icon-btn is-sm" data-sw-pdel="' + i + '" aria-label="Xóa thuộc tính">✕</button></td></tr>'; }).join('') || '<tr><td colspan="4" class="muted">Chưa có thuộc tính.</td></tr>') +
+      (cur.props.map(function (p, i) { return '<tr><td><input class="input input-sm" data-sw-pn="' + i + '" value="' + esc(p.n) + '" placeholder="Tên thuộc tính" aria-label="Tên thuộc tính"></td><td><select class="input input-sm" data-sw-pt="' + i + '" aria-label="Kiểu dữ liệu">' + OTYPES.map(function (t) { return '<option value="' + t[0] + '"' + (t[0] === p.t ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select></td><td><input type="checkbox" data-sw-pr="' + i + '"' + (p.req ? ' checked' : '') + ' aria-label="Bắt buộc"></td><td><button type="button" class="icon-btn is-sm" data-sw-pdel="' + i + '" aria-label="Xóa thuộc tính">✕</button></td></tr>'; }).join('') || '<tr><td colspan="4" class="muted">Chưa có thuộc tính.</td></tr>') +
       '</tbody></table><div class="sw-tbar"><button type="button" class="btn btn-secondary btn-sm" data-sw-padd="' + kind + '">+ Thêm thuộc tính</button></div>';
   }
   function ontEditor(o) {
@@ -201,37 +190,22 @@
       '</div>' + (o.mode === 'scratch' ? ontEditor(o) : o.mode === 'copy' ? copyPane() : '');
   }
 
-  /* ---------- Step 2: Metadata Definition ---------- */
+  /* ---------- Step 2: Metadata Definition (the same table as Quality › Metadata Definition and the Tạo KB popup) ---------- */
   function step2() {
-    return '<div class="sw-intro"><h3>Định nghĩa metadata cho tài liệu</h3><p class="muted">Các trường dùng chung trong KB này. Khi tải tài liệu lên, mỗi tài liệu nhận giá trị cho các trường này.</p></div>' + metaCmp() + metaTable();
+    return '<div class="sw-intro"><h3>Định nghĩa metadata cho tài liệu</h3><p class="muted">Các trường dùng chung trong KB này: kiểu dữ liệu, bắt buộc hay tùy chọn, và giá trị của KB mà tài liệu tự kế thừa. Khi tải tài liệu lên, mỗi tài liệu nhận giá trị cho các trường này.</p></div>' + MD.table(S.meta);
   }
-  function metaCmp(inTab) {
-    var kbm = W.kb.meta || [];
-    return '<div class="sw-cmp"><div><b>Metadata Definition</b> ' + (inTab ? '<span class="chip chip-info">màn này</span>' : '<span class="chip chip-info">bước này</span>') + '<p class="muted text-sm">Cấu trúc trường: tên, kiểu dữ liệu, bắt buộc, giá trị cho phép. Dùng chung trong KB khi gán metadata cho tài liệu.</p></div>' +
-      '<div><b>Metadata Value</b><p class="muted text-sm">Giá trị cụ thể của KB hoặc của từng tài liệu. ' + (kbm.length ? 'Giá trị của KB này (nhập lúc tạo KB): ' + kbm.map(function (r) { return '<span class="chip chip-neutral">' + esc(r[0]) + ' = ' + esc(String(r[1])) + '</span>'; }).join(' ') : 'KB này chưa có giá trị metadata (nhập ở popup Tạo KB).') + '</p></div></div>';
-  }
-  function metaTable() {
-    return '<div class="table-scroll"><table class="table sw-meta"><thead><tr><th>Tên trường</th><th>Kiểu dữ liệu</th><th>Bắt buộc</th><th>Giá trị cho phép</th><th><span class="sr-only">Hành động</span></th></tr></thead><tbody>' +
-      (S.meta.map(function (m, i) {
-        return '<tr data-mi="' + i + '"><td><input class="input input-sm" data-mn="' + i + '" value="' + esc(m.n) + '" placeholder="VD: Đơn vị ban hành" aria-label="Tên trường" maxlength="60"></td>' +
-          '<td><select class="input input-sm" data-mt="' + i + '" aria-label="Kiểu dữ liệu">' + TYPES.map(function (t) { return '<option value="' + t[0] + '"' + (t[0] === m.t ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select></td>' +
-          '<td><label class="sw-req"><input type="checkbox" data-mr="' + i + '"' + (m.req ? ' checked' : '') + '> ' + (m.req ? 'Bắt buộc' : 'Tùy chọn') + '</label></td>' +
-          '<td>' + (m.t === 'enum' ? '<input class="input input-sm" data-mv="' + i + '" value="' + esc(m.vals.join(', ')) + '" placeholder="Giá trị, cách nhau bởi dấu phẩy" aria-label="Giá trị cho phép">' : '<span class="muted text-sm">Không áp dụng (chỉ cho Enum)</span>') + '</td>' +
-          '<td><button type="button" class="btn btn-ghost btn-sm" data-mdel="' + i + '">Xóa</button></td></tr>';
-      }).join('') || '<tr><td colspan="5" class="sw-none"><b>Chưa có trường metadata.</b> <span class="muted">Thêm từng trường, hoặc bắt đầu từ bộ trường gợi ý (Loại văn bản, Đơn vị ban hành, Ngày hiệu lực, Mức độ bảo mật) rồi chỉnh lại.</span></td></tr>') +
-      '</tbody></table></div><div class="sw-tbar"><button type="button" class="btn btn-secondary btn-sm" data-madd>+ Thêm trường</button>' + (S.meta.length ? '' : '<button type="button" class="btn btn-ghost btn-sm" data-msuggest>Dùng bộ trường gợi ý</button>') + '<span class="grow"></span><span class="muted text-sm">' + S.meta.length + ' trường · ' + S.meta.filter(function (m) { return m.req; }).length + ' bắt buộc</span></div>';
-  }
+  function metaChanged(msg) { S.visited[2] = true; save(); err(''); RR(); if (msg) W.toast(msg); }
 
-  /* ---------- Step 3: Upload Documents ---------- */
+  /* ---------- Step 3 / upload dialog: Upload Documents ---------- */
   function kindOf(name) { var e = (name.split('.').pop() || '').toLowerCase(); return /^docx?$/.test(e) ? 'word' : /^pptx?$/.test(e) ? 'ppt' : /^(xlsx?|csv)$/.test(e) ? 'xls' : /^(png|jpe?g|tiff?)$/.test(e) ? 'img' : 'pdf'; }
   var KLAB = { pdf: 'PDF', word: 'DOC', ppt: 'PPT', img: 'IMG', xls: 'XLS' };
-  function inherit() { var m = {}; (W.kb.meta || []).forEach(function (r) { if (S.meta.some(function (d) { return d.n.toLowerCase() === String(r[0]).toLowerCase(); })) m[S.meta.filter(function (d) { return d.n.toLowerCase() === String(r[0]).toLowerCase(); })[0].n] = String(r[1]); }); return m; }
-  function missing(d) { return missingIn(S.meta, d); }
+  function missing(d) { return MD.missing(S.meta, d); }
+  function nowIso() { return new Date().toISOString().slice(0, 16); }
   function addFiles(list) {
-    var inh = inherit();
     list.forEach(function (f, i) {
-      var id = 'u' + Date.now().toString(36) + i, meta = Object.assign({}, inh, f.meta || {});
-      S.docs.push({ id: id, name: f.name, kind: kindOf(f.name), size: f.size, st: 'up', pct: 0, meta: meta, at: new Date().toISOString().slice(0, 16) });
+      var id = 'u' + Date.now().toString(36) + i, meta = f.meta || {}, src = {};
+      Object.keys(meta).forEach(function (k) { src[k] = 'user'; });
+      S.docs.push({ id: id, name: f.name, kind: kindOf(f.name), size: f.size, st: 'up', pct: 0, meta: meta, src: src, ai: {}, sub: false, at: nowIso() });
       if (f.file) files[id] = f.file;
     });
     S.visited[3] = true; save(); RR(); tick();
@@ -240,52 +214,87 @@
     clearTimeout(timer);
     var up = S.docs.filter(function (d) { return d.st === 'up'; }); if (!up.length) return;
     up.forEach(function (d) { d.pct = Math.min(100, d.pct + 20 + Math.random() * 25); if (d.pct >= 100) d.st = 'done'; });
-    if (!up.some(function (d) { return d.st === 'up'; })) save();
+    if (!up.some(function (d) { return d.st === 'up'; })) { save(); return RR(); }
     var b = H && H.querySelector('[data-sw-docs]'); if (b) { b.innerHTML = docRows(); bulk(); }
     timer = setTimeout(tick, 300);
   }
   function size(mb) { return mb >= 1 ? mb.toFixed(1) + ' MB' : Math.max(1, Math.round(mb * 1024)) + ' KB'; }
-  function docRows() {
-    return S.docs.map(function (d) {
-      var miss = missing(d), set = S.meta.filter(function (m) { return String(d.meta[m.n] || '').trim(); });
-      return '<tr class="' + (sel[d.id] ? 'selected ' : '') + (d.bad && miss.length ? 'is-bad' : '') + '"><td><input type="checkbox" data-sw-ck="' + d.id + '"' + (sel[d.id] ? ' checked' : '') + ' aria-label="Chọn ' + esc(d.name) + '"></td>' +
-        '<td><span class="sw-dname"><span class="file-ico sm ft-' + d.kind + '">' + KLAB[d.kind] + '</span><b>' + esc(d.name) + '</b></span></td><td>' + (d.name.split('.').pop() || '').toUpperCase() + '</td><td class="tnum nowrap">' + size(d.size) + '</td>' +
-        '<td class="sw-dmeta">' + set.slice(0, 3).map(function (m) { return '<span class="chip chip-neutral">' + esc(m.n) + ': ' + esc(fmtV(m, d.meta[m.n])) + '</span>'; }).join('') + (set.length > 3 ? '<span class="chip chip-neutral">+' + (set.length - 3) + '</span>' : '') +
-          (miss.length ? '<span class="chip chip-error" title="' + esc(miss.map(function (m) { return m.n; }).join(', ')) + '">Thiếu ' + miss.length + ' trường bắt buộc</span>' : S.meta.length ? '<span class="chip chip-success">Đủ metadata bắt buộc</span>' : '') + '</td>' +
-        '<td class="nowrap">' + (d.st === 'up' ? '<span class="sw-prog"><i style="width:' + Math.round(d.pct) + '%"></i></span><span class="muted text-xs tnum">' + Math.round(d.pct) + '%</span>' : '<span class="chip chip-success">Đã tải lên</span>') + '</td>' +
-        '<td class="nowrap"><button type="button" class="btn btn-ghost btn-sm" data-sw-dmeta="' + d.id + '">Metadata</button><button type="button" class="btn btn-ghost btn-sm" data-sw-view="' + d.id + '">Xem</button><button type="button" class="btn btn-ghost btn-sm" data-sw-rm="' + d.id + '">Xóa</button></td></tr>';
-    }).join('') || '<tr><td colspan="7" class="muted sw-none">Chưa có tài liệu. Kéo thả tệp vào khung trên hoặc bấm "Chọn tệp".</td></tr>';
+  /* the upload dialog lists the files chosen but not uploaded yet (or, from Sources › Sửa metadata, the documents asked for) */
+  function shown() { return solo ? S.docs.filter(function (d) { return solo === 'meta' ? metaIds.indexOf(d.id) !== -1 : !d.sub; }) : S.docs; }
+  function chips(d) {
+    var set = S.meta.filter(function (f) { return !MD.blank_(MD.value(d, f)); });
+    return set.slice(0, 3).map(function (f) { var inh = MD.source(d, f) === 'kb'; return '<span class="chip chip-neutral' + (inh ? ' sw-inhc' : '') + '"' + (inh ? ' title="Kế thừa từ KB"' : '') + '>' + esc(f.n) + ': ' + esc(MI.text(MD.cat(f), MD.value(d, f))) + (inh ? ' · KB' : '') + '</span>'; }).join('') + (set.length > 3 ? '<span class="chip chip-neutral">+' + (set.length - 3) + '</span>' : '');
   }
-  function fmtV(m, v) { if (m.t === 'date' && v) { var p = String(v).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : v; } return v; }
-  function ctl(m, v, id) {
-    v = v == null ? '' : v;
-    if (m.t === 'enum' || m.t === 'boolean') return '<select class="input input-sm" id="' + id + '" data-pv="' + esc(m.n) + '"><option value="">' + (panel && panel.ids.length > 1 ? '(giữ nguyên)' : 'Chọn…') + '</option>' + (m.t === 'boolean' ? ['Có', 'Không'] : m.vals).map(function (x) { return '<option' + (x === v ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>';
-    return '<input class="input input-sm" id="' + id + '" data-pv="' + esc(m.n) + '" type="' + (m.t === 'number' ? 'number' : m.t === 'date' ? 'date' : 'text') + '" value="' + esc(v) + '"' + (panel && panel.ids.length > 1 ? ' placeholder="(giữ nguyên)"' : '') + '>';
+  function docRows() {
+    return shown().map(function (d) {
+      var miss = missing(d);
+      return '<tr class="' + (sel[d.id] ? 'selected ' : '') + (d.bad && miss.length ? 'is-bad' : '') + '"><td><input type="checkbox" data-sw-ck="' + d.id + '"' + (sel[d.id] ? ' checked' : '') + ' aria-label="Chọn ' + esc(d.name) + '"></td>' +
+        '<td><span class="sw-dname"><span class="file-ico sm ft-' + d.kind + '">' + KLAB[d.kind] + '</span><b>' + esc(d.name) + '</b></span></td><td class="tnum nowrap">' + size(d.size) + '</td>' +
+        '<td class="sw-dmeta">' + chips(d) + (miss.length ? '<span class="chip chip-error" title="' + esc(miss.map(function (m) { return m.n; }).join(', ')) + '">Thiếu ' + miss.length + ' trường bắt buộc</span>' : S.meta.length ? '<span class="chip chip-success">Đủ metadata bắt buộc</span>' : '') + '</td>' +
+        '<td class="nowrap">' + (d.st === 'up' ? '<span class="sw-prog"><i style="width:' + Math.round(d.pct) + '%"></i></span><span class="muted text-xs tnum">' + Math.round(d.pct) + '%</span>' : d.sub ? '<span class="chip chip-success">Đã tải lên</span>' : '<span class="chip chip-neutral">Chờ tải lên</span>') + '</td>' +
+        '<td class="nowrap"><button type="button" class="btn btn-ghost btn-sm" data-sw-dmeta="' + d.id + '">Metadata</button><button type="button" class="btn btn-ghost btn-sm" data-sw-view="' + d.id + '">Xem</button>' + (d.sub ? '' : '<button type="button" class="btn btn-ghost btn-sm" data-sw-rm="' + d.id + '">Bỏ</button>') + '</td></tr>';
+    }).join('') || '<tr><td colspan="6" class="muted sw-none">' + (solo || !S.docs.length ? 'Chưa chọn tệp nào. Kéo thả tệp vào khung trên hoặc bấm "Chọn tệp".' : '') + '</td></tr>';
   }
   function panelHtml() {
     if (!panel) return '';
     var many = panel.ids.length > 1, d = many ? null : S.docs.filter(function (x) { return x.id === panel.ids[0]; })[0];
     if (!many && !d) { panel = null; return ''; }
     return '<aside class="card sw-panel" aria-label="Metadata tài liệu"><div class="sw-ph"><b>' + (many ? 'Gán metadata chung cho ' + panel.ids.length + ' tài liệu' : 'Metadata · ' + esc(d.name)) + '</b><button type="button" class="icon-btn is-sm" data-sw-pclose aria-label="Đóng">✕</button></div>' +
-      (S.meta.length ? '<p class="muted text-xs">' + (many ? 'Chỉ trường có giá trị được áp dụng; trường để trống giữ nguyên giá trị hiện có của từng tài liệu.' : 'Trường theo Metadata Definition của KB (bước 2). Trường trùng tên với metadata của KB được điền sẵn giá trị kế thừa.') + '</p>' +
-        '<div class="sw-pgrid">' + S.meta.map(function (m, i) { return '<div class="field"><label for="sw-pv' + i + '">' + esc(m.n) + (m.req ? ' <span class="kf-req">*</span>' : '') + ' <span class="muted text-xs">' + m.t + '</span></label>' + ctl(m, many ? '' : d.meta[m.n], 'sw-pv' + i) + '</div>'; }).join('') + '</div>' +
+      (S.meta.length ? '<p class="muted text-xs">' + (many ? 'Chỉ trường có giá trị được áp dụng; trường để trống giữ nguyên giá trị hiện có của từng tài liệu.' : 'Trường bắt buộc (*) phải có giá trị; trường tùy chọn có thể để trống. Trường có giá trị của KB được kế thừa nếu tài liệu không nhập giá trị riêng.') + '</p>' +
+        '<div class="sw-pgrid">' + S.meta.map(function (f, i) {
+          return '<div class="field" data-pv="' + esc(f.key) + '"><label for="sw-pv' + i + '">' + esc(f.n) + (f.req ? ' <span class="kf-req">*</span>' : '') + ' <span class="muted text-xs">' + esc(MD.TYPES[f.t]) + '</span></label>' + MD.control(f, many ? '' : d.meta[f.key], 'sw-pv' + i) +
+            (MD.blank_(f.kbv) ? '' : '<span class="field-hint">Kế thừa từ KB: ' + esc(MI.text(MD.cat(f), f.kbv)) + '</span>') + '</div>';
+        }).join('') + '</div>' +
         '<div class="sw-pfoot"><button type="button" class="btn btn-secondary btn-sm" data-sw-pclose>Hủy</button><button type="button" class="btn btn-primary btn-sm" data-sw-papply>' + (many ? 'Áp dụng cho ' + panel.ids.length + ' tài liệu' : 'Lưu metadata') + '</button></div>'
-        : '<p class="muted text-sm">KB chưa có trường metadata. Định nghĩa ở Settings › Metadata Definition (hoặc bước 2 của wizard).</p>') + '</aside>';
+        : '<p class="muted text-sm">KB chưa có trường metadata. Định nghĩa ở Quality › Metadata Definition (hoặc bước 2 của wizard).</p>') + '</aside>';
+  }
+  function applyPanel(root) {
+    var many = panel.ids.length > 1, vals = {}, bad = false;
+    Array.prototype.forEach.call(root.querySelectorAll('[data-pv]'), function (x) {
+      var k = x.getAttribute('data-pv'), f = S.meta.filter(function (m) { return m.key === k; })[0], w = x.querySelector('[data-mi]'), v = w ? MI.read(w) : '';
+      var e = MD.blank_(v) ? '' : MI.check(MD.cat(f), v); if (w) MI.showErr(w, e); if (e) bad = true; vals[k] = v;
+    });
+    if (bad) return false;
+    S.docs.forEach(function (d) {
+      if (panel.ids.indexOf(d.id) === -1) return;
+      Object.keys(vals).forEach(function (k) {
+        if (!MD.blank_(vals[k])) { d.meta[k] = vals[k]; d.src[k] = 'user'; if (d.ai) delete d.ai[k]; }   /* a value typed by a user always wins over AI */
+        else if (!many) { delete d.meta[k]; delete d.src[k]; }
+      });
+      d.bad = d.bad && !!missing(d).length;
+    });
+    W.toast(many ? 'Đã gán metadata chung cho ' + panel.ids.length + ' tài liệu.' : 'Đã lưu metadata tài liệu.');
+    return true;
   }
   function bulk() {
     var n = Object.keys(sel).filter(function (k) { return sel[k]; }).length, b = H && H.querySelector('[data-sw-bulk]'); if (!b) return;
     b.hidden = !n; b.querySelector('[data-sw-bn]').textContent = 'Đã chọn ' + n + ' tài liệu';
   }
   function step3() {
-    var inh = inherit(), all = S.docs.length && S.docs.every(function (d) { return sel[d.id]; });
-    return '<div class="sw-intro"><h3>Tải tài liệu lên</h3><p class="muted">Tải một hoặc nhiều tệp và gán metadata cho từng tài liệu. Tài liệu chưa được xử lý: Construction chạy riêng ở tab Construction khi bạn sẵn sàng.</p></div>' +
+    var all = shown().length && shown().every(function (d) { return sel[d.id]; }), inh = S.meta.filter(function (f) { return !MD.blank_(f.kbv); }), st = staged(S).filter(function (d) { return d.st !== 'up'; }).length;
+    return (solo === 'meta' ? '' : (solo ? '' : '<div class="sw-intro"><h3>Tải tài liệu lên</h3><p class="muted">Chọn một hoặc nhiều tệp, gán metadata chung hoặc cho từng tài liệu, rồi bấm Tải lên. Tải lên xong, hệ thống tự tạo job Construction để xử lý.</p></div>') +
       '<div class="sw-drop" data-sw-drop tabindex="0" role="button" aria-label="Kéo thả tệp vào đây hoặc chọn tệp"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><b>Kéo thả tệp vào đây</b><span class="muted text-sm">PDF, Word, PowerPoint, Excel, ảnh scan · nhiều tệp cùng lúc · tối đa 200 MB mỗi tệp</span>' +
         '<span class="sw-dropbtns"><button type="button" class="btn btn-secondary btn-sm" data-sw-pick>Chọn tệp</button><button type="button" class="btn btn-ghost btn-sm" data-sw-samples>Dùng bộ tệp mẫu (6 tệp)</button></span><input type="file" multiple hidden data-sw-file accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.png,.jpg,.jpeg,.tif,.tiff"></div>' +
-      '<p class="muted text-sm sw-inh">Tài liệu dùng ' + S.meta.length + ' trường metadata của KB (' + S.meta.filter(function (m) { return m.req; }).length + ' bắt buộc).' + (Object.keys(inh).length ? ' Kế thừa từ metadata của KB: ' + Object.keys(inh).map(function (k) { return '<span class="chip chip-neutral">' + esc(k) + ' = ' + esc(inh[k]) + '</span>'; }).join(' ') : '') + '</p>' +
+      '<p class="muted text-sm sw-inh">Tài liệu dùng ' + S.meta.length + ' trường metadata của KB (' + S.meta.filter(function (m) { return m.req; }).length + ' bắt buộc, chỉ trường bắt buộc phải có giá trị).' + (inh.length ? ' Kế thừa tự động từ KB: ' + inh.map(function (f) { return '<span class="chip chip-neutral">' + esc(f.n) + ' = ' + esc(MI.text(MD.cat(f), f.kbv)) + '</span>'; }).join(' ') : '') + '</p>') +
       '<div class="sw-bulk" data-sw-bulk hidden><b data-sw-bn></b><button type="button" class="btn btn-primary btn-sm" data-sw-bmeta>Gán metadata chung</button><button type="button" class="btn btn-ghost btn-sm" data-sw-bclear>Bỏ chọn</button></div>' +
-      '<div class="sw-up">' + panelHtml() + '<div class="table-scroll"><table class="table sw-docs"><thead><tr><th><input type="checkbox" data-sw-ckall aria-label="Chọn tất cả"' + (all ? ' checked' : '') + '></th><th>Tên tài liệu</th><th>Định dạng</th><th>Dung lượng</th><th>Metadata</th><th>Trạng thái</th><th><span class="sr-only">Hành động</span></th></tr></thead><tbody data-sw-docs>' + docRows() + '</tbody></table></div></div>';
+      '<div class="sw-up">' + panelHtml() + '<div class="table-scroll"><table class="table sw-docs"><thead><tr><th><input type="checkbox" data-sw-ckall aria-label="Chọn tất cả"' + (all ? ' checked' : '') + '></th><th>Tên tài liệu</th><th>Dung lượng</th><th>Metadata</th><th>Trạng thái</th><th><span class="sr-only">Hành động</span></th></tr></thead><tbody data-sw-docs>' + docRows() + '</tbody></table></div></div>' +
+      (!solo && st ? '<div class="sw-subbar"><span><b>' + st + ' tài liệu chờ tải lên.</b> <span class="muted">Tải lên sẽ tự tạo job Construction để xử lý.</span></span><button type="button" class="btn btn-primary btn-sm" data-sw-submit>Tải lên ' + st + ' tài liệu</button></div>' : '');
   }
-
+  /* Tải lên: required metadata checked, then the documents are uploaded and a Construction job starts on its own */
+  function submit() {
+    if (S.docs.some(function (d) { return !d.sub && d.st === 'up'; })) return 'Đợi các tệp tải lên xong.';
+    var list = S.docs.filter(function (d) { return !d.sub; });
+    if (!list.length) return 'Chưa chọn tệp nào để tải lên.';
+    list.forEach(function (d) { d.bad = !!missing(d).length; });
+    var bad = list.filter(function (d) { return d.bad; });
+    if (bad.length) return bad.length + ' tài liệu thiếu metadata bắt buộc (dòng tô đỏ). Bấm "Metadata", hoặc chọn nhiều tài liệu rồi "Gán metadata chung". Trường tùy chọn có thể để trống.';
+    var at = nowIso(); list.forEach(function (d) { d.sub = true; d.at = at; d.built = false; }); save();
+    var job = W.startRun ? W.startRun(list.map(function (d) { return d.name; }), list.map(function (d) { return d.id; })) : null;
+    KB.addLog(W.kb.id, { k: 'doc', t: 'Tải lên ' + list.length + ' tài liệu', d: 'Kèm metadata tài liệu' + (job ? ' · tự tạo job Construction #' + job : '') });
+    flash('Đã tải lên ' + list.length + ' tài liệu. Job Construction' + (job ? ' #' + job : '') + ' đang xử lý, theo dõi ở tab Construction.');
+    return '';
+  }
+  function flash(m) { try { sessionStorage.setItem('ecp-v3-flash', m); } catch (e) {} }
   /* ---------- dialog: the optional wizard (3 steps) or, with solo, the upload dialog of Sources ---------- */
   function stepper() {
     return '<ol class="sw-steps">' + STEPS.map(function (s) {
@@ -297,7 +306,12 @@
   function render() {
     if (!dlg) return;
     var b = dlg.querySelector('[data-sw-body]'), top = b.scrollTop;
-    if (solo) { b.innerHTML = step3(); b.scrollTop = top; bulk(); return; }
+    if (solo) {
+      b.innerHTML = step3(); b.scrollTop = top; bulk();
+      var ok = dlg.querySelector('[data-sw-submit]'), n = staged(S).length;
+      if (ok) { ok.textContent = n ? 'Tải lên ' + n + ' tài liệu' : 'Tải lên'; ok.disabled = !n; }
+      return;
+    }
     dlg.querySelector('[data-sw-stepper]').innerHTML = stepper();
     b.innerHTML = step === 1 ? step1() : step === 2 ? step2() : step3();
     b.scrollTop = top;
@@ -315,9 +329,7 @@
       return ontErr(o);
     }
     if (k === 2) return S.meta.length ? metaErr(S.meta) : 'Thêm ít nhất một trường metadata, hoặc bấm "Dùng bộ trường gợi ý".';
-    S.docs.forEach(function (d) { d.bad = !!missing(d).length; });
-    var e = S.docs.length ? docsErr(S) : 'Tải lên ít nhất một tài liệu.';
-    return e && S.docs.some(function (d) { return d.bad; }) ? e + ' Dòng tô đỏ: bấm "Metadata", hoặc chọn nhiều tài liệu rồi "Gán metadata chung".' : e;
+    return staged(S).length ? submit() : subs(S).length ? docsErr(S) : 'Tải lên ít nhất một tài liệu.';
   }
   function go(k) { step = k; S.visited[k] = true; editing = null; panel = null; save(); err(''); render(); dlg.querySelector('[data-sw-body]').scrollTop = 0; }
   function next() {
@@ -327,14 +339,15 @@
     if (step < 3) return go(step + 1);
     /* the last step finishes only when all three activities are complete (some may have been skipped) */
     var left = STEPS.filter(function (x) { return stat(S, x[0]) !== 'done'; });
-    if (left.length) return err('Chưa thể hoàn tất: ' + left.map(function (x) { return x[1]; }).join(', ') + ' chưa xong. Bấm vào bước đó trên thanh tiến trình để hoàn tất, hoặc "Lưu & thoát" để làm sau.');
+    if (left.length) { render(); return err('Chưa thể hoàn tất: ' + left.map(function (x) { return x[1]; }).join(', ') + ' chưa xong. Bấm vào bước đó trên thanh tiến trình để hoàn tất, hoặc "Lưu & thoát" để làm sau.'); }
     finish();
   }
   function skip() { W.toast('Đã bỏ qua ' + STEPS[step - 1][1] + '. Có thể quay lại bước này bất cứ lúc nào.'); go(step + 1); }
   function finish() {
-    var o = S.ont; S.finished = true; S.finAt = new Date().toISOString().slice(0, 16); save();
-    KB.save(W.kb.id, { ontology: 'kb' });
-    KB.addLog(W.kb.id, { k: 'kb', t: 'Hoàn tất thiết lập ban đầu', d: 'Ontology ' + o.ents.length + ' Entity Type, ' + o.rels.length + ' Relationship Type · ' + S.meta.length + ' trường metadata · ' + S.docs.length + ' tài liệu tải lên (chưa chạy Construction)' });
+    var o = S.ont; S.finished = true; S.finAt = nowIso(); save();
+    KB.save(W.kb.id, { ontology: 'kb', meta: MD.pairs(S.meta) });
+    KB.addLog(W.kb.id, { k: 'kb', t: 'Hoàn tất thiết lập ban đầu', d: 'Ontology ' + o.ents.length + ' Entity Type, ' + o.rels.length + ' Relationship Type · ' + S.meta.length + ' trường metadata · ' + subs(S).length + ' tài liệu' });
+    try { sessionStorage.removeItem('ecp-v3-flash'); } catch (e) {}
     dlg.close();
     location.href = 'kb-workspace.html?kb=' + encodeURIComponent(W.kb.id) + '&tab=overview&setupdone=1';
   }
@@ -345,7 +358,7 @@
     dlg.innerHTML = '<div class="sw-head"><div class="grow">' + head + '</div><button type="button" class="icon-btn" data-sw-exit aria-label="Lưu và đóng">✕</button></div>' +
       (solo ? '' : '<div data-sw-stepper></div>') + '<div class="sw-body" data-sw-body></div><div class="sw-foot"><p class="sw-err" role="alert" data-sw-err hidden></p><span class="grow"></span>' + foot + '</div>';
     document.body.appendChild(dlg);
-    if (!solo) bindOnt(dlg, function () { err(''); render(); });
+    if (!solo) { bindOnt(dlg, function () { err(''); render(); }); MD.bind(dlg, function () { return S.meta; }, metaChanged); }
     bindEdit(dlg); bindNav();
     dlg.addEventListener('cancel', function (e) { e.preventDefault(); exit(); });
     render(); dlg.showModal(); tick();
@@ -356,19 +369,22 @@
     mkDlg('<h2 id="sw-t">Thiết lập ban đầu</h2><span class="muted text-sm">' + esc(W.kb.name) + ' · 3 bước, có thể bỏ qua và quay lại · tự động lưu</span>',
       '<button type="button" class="btn btn-ghost" data-sw-exit>Lưu &amp; thoát</button><button type="button" class="btn btn-secondary" data-sw-back>← Quay lại</button><button type="button" class="btn btn-secondary" data-sw-skip>Bỏ qua bước này</button><button type="button" class="btn btn-primary" data-sw-next></button>');
   }
-  /* Sources › Tải tài liệu lên for a KB created here: the same upload + metadata screen, without the wizard.
-     ids: open with the metadata panel of these documents (Sources › Sửa metadata). */
+  /* Tải tài liệu lên (Sources / header) for a KB created here: pick files, assign metadata, Tải lên → Construction job.
+     ids: Sources › Sửa metadata of these documents (common metadata for several). */
   function upload(ids) {
-    W = window.KBWS; load(); solo = true; step = 3; sel = {}; editing = null;
-    panel = ids && ids.length ? { ids: ids } : null;
-    mkDlg('<h2 id="sw-t">' + (panel ? 'Metadata tài liệu' : 'Tải tài liệu lên') + '</h2><span class="muted text-sm">' + esc(W.kb.name) + ' · tài liệu và metadata được lưu ngay; Construction chạy riêng ở tab Construction</span>',
+    W = window.KBWS; load(); sel = {}; editing = null; step = 3;
+    solo = ids && ids.length ? 'meta' : true; metaIds = ids || [];
+    panel = solo === 'meta' ? { ids: ids } : null;
+    if (solo === 'meta') return mkDlg('<h2 id="sw-t">' + (ids.length > 1 ? 'Sửa metadata cho ' + ids.length + ' tài liệu' : 'Sửa metadata tài liệu') + '</h2><span class="muted text-sm">' + esc(W.kb.name) + ' · giá trị bạn nhập luôn được ưu tiên hơn gợi ý của AI</span>',
       '<button type="button" class="btn btn-primary" data-sw-exit>Xong</button>', 'sw-solo');
+    mkDlg('<h2 id="sw-t">Tải tài liệu lên</h2><span class="muted text-sm">' + esc(W.kb.name) + ' · gán metadata chung hoặc từng tài liệu; tải lên xong hệ thống tự chạy Construction</span>',
+      '<button type="button" class="btn btn-secondary" data-sw-cancel>Hủy</button><button type="button" class="btn btn-primary" data-sw-submit>Tải lên</button>', 'sw-solo');
   }
+  function close() { clearTimeout(timer); dlg.close(); dlg.remove(); dlg = null; H = null; }
   function exit() {
-    save(); clearTimeout(timer); var was = solo, chg = dirty;
-    dlg.close(); dlg.remove(); dlg = null; H = null; solo = false;
-    if (was) { if (chg) location.reload(); return; }
-    W.toast('Đã lưu tiến độ thiết lập. Tiếp tục bất cứ lúc nào từ Setup Checklist ở Overview.');
+    save(); var was = solo, chg = dirty; close(); solo = false;
+    if (was) { if (was === true && staged(S).length) W.toast('Đã giữ ' + staged(S).length + ' tệp đã chọn. Mở lại "Tải tài liệu lên" để tải lên.'); if (chg && was === 'meta') location.reload(); return; }
+    W.toast('Đã lưu tiến độ thiết lập. Tiếp tục bất cứ lúc nào từ phần Thiết lập ban đầu ở Overview.');
     if (W.tab === 'overview' && W.refreshOverview) W.refreshOverview(); else if (chg) location.reload();
   }
 
@@ -436,17 +452,20 @@
       if (a('data-sw-back')) return go(step - 1);
       if (a('data-sw-skip')) return skip();
       if (a('data-sw-go')) return go(+b.getAttribute('data-sw-go'));
+      if (a('data-sw-cancel')) { S.docs = S.docs.filter(function (d) { return d.sub; }); save(); close(); solo = false; return; }
+      if (a('data-sw-submit')) {
+        var e2 = submit(); if (e2) { render(); return err(e2); }
+        if (solo) { close(); solo = false; location.reload(); return; }
+        render(); W.toast('Đã tải lên. Job Construction đang xử lý tài liệu.');
+      }
     });
   }
-  /* Metadata Definition + Upload Documents events: shared by the wizard, the upload dialog and Settings › Metadata Definition */
+  /* Upload Documents events: shared by the wizard and the upload dialog */
   function bindEdit(root) {
     if (root.__swe) return; root.__swe = 1;
     root.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b || !root.contains(b)) return;
       var a = function (k) { return b.hasAttribute(k); };
-      if (a('data-madd')) { S.meta.push({ n: '', t: 'string', req: false, vals: [] }); S.visited[2] = true; save(); RR(); var ins = root.querySelectorAll('[data-mn]'); ins[ins.length - 1].focus(); return; }
-      if (a('data-msuggest')) { S.meta = clone(META0); S.visited[2] = true; save(); err(''); W.toast('Đã thêm ' + META0.length + ' trường gợi ý. Có thể sửa, xóa hoặc thêm trường.'); return RR(); }
-      if (a('data-mdel')) { S.meta.splice(+b.getAttribute('data-mdel'), 1); save(); return RR(); }
       if (a('data-sw-pick')) return root.querySelector('[data-sw-file]').click();
       if (a('data-sw-samples')) return addFiles(SAMPLE_FILES.map(function (f, i) { return { name: f[0], size: f[1], meta: clone(SAMPLE_META[i]) }; }));
       if (a('data-sw-rm')) { var id = b.getAttribute('data-sw-rm'); S.docs = S.docs.filter(function (d) { return d.id !== id; }); delete sel[id]; if (panel) panel.ids = panel.ids.filter(function (x) { return x !== id; }); if (panel && !panel.ids.length) panel = null; save(); return RR(); }
@@ -454,27 +473,14 @@
       if (a('data-sw-bmeta')) { panel = { ids: Object.keys(sel).filter(function (k) { return sel[k]; }) }; return RR(); }
       if (a('data-sw-bclear')) { sel = {}; return RR(); }
       if (a('data-sw-pclose')) { panel = null; return RR(); }
-      if (a('data-sw-papply')) {
-        var vals = {}; Array.prototype.forEach.call(root.querySelectorAll('[data-pv]'), function (x) { vals[x.getAttribute('data-pv')] = x.value.trim(); });
-        var many = panel.ids.length > 1;
-        S.docs.forEach(function (d) { if (panel.ids.indexOf(d.id) === -1) return; Object.keys(vals).forEach(function (k) { if (!many || vals[k]) d.meta[k] = vals[k]; }); d.bad = d.bad && !!missing(d).length; });
-        W.toast(many ? 'Đã gán metadata chung cho ' + panel.ids.length + ' tài liệu.' : 'Đã lưu metadata tài liệu.');
-        panel = null; save(); err(''); return RR();
-      }
+      if (a('data-sw-papply')) { if (!applyPanel(root)) return; panel = solo === 'meta' ? null : null; save(); err(''); return RR(); }
       if (a('data-sw-view')) return view(b.getAttribute('data-sw-view'));
     });
     root.addEventListener('change', function (e) {
-      var t = e.target; err('');
-      if (t.hasAttribute('data-mt')) { var m = S.meta[+t.getAttribute('data-mt')]; m.t = t.value; save(); return RR(); }
-      if (t.hasAttribute('data-mr')) { S.meta[+t.getAttribute('data-mr')].req = t.checked; save(); return RR(); }
+      var t = e.target;
       if (t.hasAttribute('data-sw-file')) { var fl = Array.prototype.map.call(t.files, function (f) { return { name: f.name, size: f.size / 1048576, file: f }; }); t.value = ''; return addFiles(fl); }
       if (t.hasAttribute('data-sw-ck')) { sel[t.getAttribute('data-sw-ck')] = t.checked; t.closest('tr').classList.toggle('selected', t.checked); return bulk(); }
-      if (t.hasAttribute('data-sw-ckall')) { S.docs.forEach(function (d) { sel[d.id] = t.checked; }); return RR(); }
-    });
-    root.addEventListener('input', function (e) {
-      var t = e.target;
-      if (t.hasAttribute('data-mn')) { S.meta[+t.getAttribute('data-mn')].n = t.value; S.visited[2] = true; save(); RS(); }
-      if (t.hasAttribute('data-mv')) { S.meta[+t.getAttribute('data-mv')].vals = t.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean); save(); RS(); }
+      if (t.hasAttribute('data-sw-ckall')) { shown().forEach(function (d) { sel[d.id] = t.checked; }); return RR(); }
     });
     /* drag and drop */
     root.addEventListener('dragover', function (e) { var z = e.target.closest && e.target.closest('[data-sw-drop]'); if (z) { e.preventDefault(); z.classList.add('is-over'); } });
@@ -489,22 +495,23 @@
     var d = S.docs.filter(function (x) { return x.id === id; })[0]; if (!d) return;
     if (files[id]) { try { window.open(URL.createObjectURL(files[id]), '_blank', 'noopener'); return; } catch (e) {} }
     var v = document.createElement('dialog'); v.className = 'q-dialog'; v.setAttribute('data-i18n-skip', '');
-    v.innerHTML = '<h2>' + esc(d.name) + '</h2><p class="qd-body">' + (d.name.split('.').pop() || '').toUpperCase() + ' · ' + size(d.size) + ' · tải lên ' + esc(d.at.replace('T', ' ')) + '. Bản mẫu: tệp mẫu không có nội dung để xem trước; tệp thật bạn chọn sẽ mở ở tab mới.</p>' +
-      '<dl class="qh-kv">' + S.meta.map(function (m) { return '<dt>' + esc(m.n) + '</dt><dd>' + (d.meta[m.n] ? esc(fmtV(m, d.meta[m.n])) : '<span class="muted">—</span>') + '</dd>'; }).join('') + '</dl><div class="qd-foot"><button type="button" class="btn btn-primary" data-x>Đóng</button></div>';
+    v.innerHTML = '<h2>' + esc(d.name) + '</h2><p class="qd-body">' + (d.name.split('.').pop() || '').toUpperCase() + ' · ' + size(d.size) + ' · ' + esc(d.at.replace('T', ' ')) + '. Bản mẫu: tệp mẫu không có nội dung để xem trước; tệp thật bạn chọn sẽ mở ở tab mới.</p>' +
+      '<dl class="qh-kv">' + S.meta.map(function (f) { var src = MD.source(d, f); return '<dt>' + esc(f.n) + '</dt><dd>' + MD.fmt(f, MD.value(d, f)) + (src === 'kb' ? ' <span class="muted text-xs">· kế thừa từ KB</span>' : '') + '</dd>'; }).join('') + '</dl><div class="qd-foot"><button type="button" class="btn btn-primary" data-x>Đóng</button></div>';
     (dlg || document.body).appendChild(v); v.addEventListener('close', function () { v.remove(); }); v.querySelector('[data-x]').addEventListener('click', function () { v.close(); }); v.showModal();
   }
 
-  /* ---------- KB Overview: Setup Checklist (status from the configuration, any order) ---------- */
+  /* ---------- KB Overview: Thiết lập ban đầu (status from the configuration, any order; can be dismissed) ---------- */
   var DESC = { 1: 'Định nghĩa Entity Type, Relationship Type và Triple: Construction trích xuất tri thức theo ontology này.',
-    2: 'Các trường metadata dùng chung cho tài liệu của KB: kiểu dữ liệu, bắt buộc hay tùy chọn, giá trị cho phép.',
-    3: 'Tải tài liệu nguồn và gán metadata. Tài liệu chưa được xử lý cho đến khi bạn chạy Construction.' };
-  function where(kb, k) { var q = 'kb-workspace.html?kb=' + encodeURIComponent(kb.id); return q + (k === 1 ? '&tab=ontology' : k === 2 ? '&tab=settings&s=meta' : '&tab=sources'); }
+    2: 'Các trường metadata dùng chung cho tài liệu của KB: kiểu dữ liệu, bắt buộc hay tùy chọn, giá trị của KB.',
+    3: 'Tải tài liệu nguồn và gán metadata. Tải lên xong hệ thống tự chạy Construction.' };
+  function where(kb, k) { var q = 'kb-workspace.html?kb=' + encodeURIComponent(kb.id); return q + (k === 1 ? '&tab=quality&qv=ontology' : k === 2 ? '&tab=quality&qv=meta' : '&tab=sources'); }
   function checklist(kb) {
     if (!kb.created) return '';
-    var s = read(kb.id) || blank(kb), n = doneN(s), o = s.ont, miss = s.docs.filter(function (d) { return missingIn(s.meta, d).length; }).length;
+    var s = read(kb.id) || blank(kb); if (s.dismissed) return '';
+    var n = doneN(s), o = s.ont, sd = subs(s), miss = sd.filter(function (d) { return MD.missing(s.meta, d).length; }).length;
     var info = { 1: o.ents.length ? o.ents.length + ' Entity Type · ' + o.rels.length + ' Relationship Type · ' + o.triples.filter(full).length + ' Triple' + (o.from ? ' · sao chép từ ' + esc(o.from.name) : '') : 'Chưa có Entity Type',
       2: s.meta.length ? s.meta.length + ' trường · ' + s.meta.filter(function (m) { return m.req; }).length + ' bắt buộc' : 'Chưa có trường',
-      3: s.docs.length ? s.docs.length + ' tài liệu' + (miss ? ' · ' + miss + ' thiếu metadata bắt buộc' : ' · đủ metadata bắt buộc') : 'Chưa có tài liệu' };
+      3: sd.length ? sd.length + ' tài liệu' + (miss ? ' · ' + miss + ' thiếu metadata bắt buộc' : ' · đủ metadata bắt buộc') : 'Chưa có tài liệu' };
     var items = STEPS.map(function (x) {
       var st = stat(s, x[0]), e = st === 'prog' ? errOf(s, x[0]) : '';
       return '<li class="is-' + st + '"><span class="sw-num" aria-hidden="true">' + (st === 'done' ? '✓' : x[0]) + '</span><span class="grow sw-ci"><b>' + x[1] + '</b><span class="muted text-sm">' + DESC[x[0]] + '</span>' +
@@ -513,31 +520,28 @@
     }).join('');
     if (n === 3) return '<details class="card sw-check is-done"' + (Q0.get('setupdone') ? ' open' : '') + '><summary><span class="chip chip-success">✓ 3/3</span><b>Thiết lập ban đầu đã hoàn tất</b><span class="muted text-sm">' + info[1] + ' · ' + info[2] + ' · ' + info[3] + '</span><span class="grow"></span><span class="link text-sm">Chi tiết</span></summary><ol class="sw-clist">' + items + '</ol></details>';
     var started = n || [1, 2, 3].some(function (k) { return stat(s, k) === 'prog'; });
-    return '<section class="card sw-check"><div class="sw-chead"><div class="grow"><h2>Thiết lập ban đầu</h2><span class="muted text-sm">Hoàn tất 3 hoạt động để KB sẵn sàng cho Construction. Làm theo thứ tự bất kỳ, trực tiếp ở từng tab hoặc theo wizard; tiến độ được lưu tự động.</span></div>' +
-      '<div class="sw-cprog"><b class="tnum">' + n + '/3</b><span class="muted text-xs">hoàn tất</span></div><button type="button" class="btn btn-primary" data-sw-open="' + firstOpen(s) + '">' + (started ? 'Tiếp tục thiết lập' : 'Bắt đầu thiết lập') + '</button></div>' +
+    return '<section class="card sw-check"><div class="sw-chead"><div class="grow"><h2>Thiết lập ban đầu</h2><span class="muted text-sm">Hoàn tất 3 hoạt động để KB sẵn sàng. Làm theo thứ tự bất kỳ, trực tiếp ở từng tab hoặc theo wizard; tiến độ được lưu tự động.</span></div>' +
+      '<div class="sw-cprog"><b class="tnum">' + n + '/3</b><span class="muted text-xs">hoàn tất</span></div><button type="button" class="btn btn-ghost" data-sw-dismiss title="Ẩn phần Thiết lập ban đầu. Vẫn cấu hình được ở Quality và Sources.">Tôi đã biết cách thiết lập</button><button type="button" class="btn btn-primary" data-sw-open="' + firstOpen(s) + '">' + (started ? 'Tiếp tục thiết lập' : 'Bắt đầu thiết lập') + '</button></div>' +
       '<div class="sw-cbar" role="progressbar" aria-valuemin="0" aria-valuemax="3" aria-valuenow="' + n + '" aria-label="Tiến độ thiết lập"><i style="width:' + (n / 3 * 100) + '%"></i></div><ol class="sw-clist">' + items + '</ol></section>';
+  }
+  function dismiss() {
+    W = window.KBWS; load(); S.dismissed = true; save();
+    KB.addLog(W.kb.id, { k: 'kb', t: 'Ẩn Thiết lập ban đầu', d: 'Owner tự cấu hình Ontology, Metadata Definition và tài liệu' });
+    if (W.refreshOverview) W.refreshOverview();
+    W.toast('Đã ẩn phần Thiết lập ban đầu. Ontology và Metadata Definition ở tab Quality, tài liệu ở Sources.');
   }
   function doneDialog() {
     var s = read(W.kb.id); if (!s) return;
     var d = document.createElement('dialog'); d.className = 'q-dialog sw-done'; d.setAttribute('data-i18n-skip', '');
     d.innerHTML = '<div class="sw-dico" aria-hidden="true">✓</div><h2>Đã hoàn tất thiết lập ban đầu</h2><p class="qd-body">' + esc(W.kb.name) + ' đã có đủ ontology, metadata definition và tài liệu nguồn.</p>' +
-      '<ul class="sw-sum"><li><b>Ontology</b><span>' + s.ont.ents.length + ' Entity Type · ' + s.ont.rels.length + ' Relationship Type · ' + s.ont.triples.filter(full).length + ' Triple</span></li><li><b>Metadata Definition</b><span>' + s.meta.length + ' trường · ' + s.meta.filter(function (m) { return m.req; }).length + ' bắt buộc</span></li><li><b>Upload Documents</b><span>' + s.docs.length + ' tài liệu, đủ metadata bắt buộc</span></li></ul>' +
-      '<p class="muted text-sm">Construction chưa chạy. Khi sẵn sàng, mở tab Construction để xử lý tài liệu. Có thể chỉnh tiếp bất cứ lúc nào: Ontology ở tab Ontology, Metadata Definition ở Settings, tài liệu ở Sources.</p><div class="qd-foot"><button type="button" class="btn btn-primary" data-x>Đóng</button></div>';
+      '<ul class="sw-sum"><li><b>Ontology</b><span>' + s.ont.ents.length + ' Entity Type · ' + s.ont.rels.length + ' Relationship Type · ' + s.ont.triples.filter(full).length + ' Triple</span></li><li><b>Metadata Definition</b><span>' + s.meta.length + ' trường · ' + s.meta.filter(function (m) { return m.req; }).length + ' bắt buộc</span></li><li><b>Upload Documents</b><span>' + subs(s).length + ' tài liệu, đủ metadata bắt buộc</span></li></ul>' +
+      '<p class="muted text-sm">Construction đang xử lý tài liệu vừa tải lên (theo dõi ở tab Construction); xong sẽ có gợi ý metadata từ AI để duyệt ở Sources. Ontology và Metadata Definition chỉnh tiếp ở tab Quality.</p><div class="qd-foot"><button type="button" class="btn btn-primary" data-x>Đóng</button></div>';
     document.body.appendChild(d); d.addEventListener('close', function () { d.remove(); }); d.querySelector('[data-x]').addEventListener('click', function () { d.close(); }); d.showModal();
   }
 
-  /* ---------- tab Ontology: the KB's own ontology, edited directly (sample KBs: Ontology Studio) ---------- */
-  var ONT_Q = { 'tin-dung-dn': 'tddn', 'the-tin-dung': 'the' };
+  /* ---------- Quality › Ontology for a KB created here: its own ontology, edited directly ---------- */
   function ontologyTab(pane) {
-    W = window.KBWS;
-    if (!W.kb.created) {
-      var q = ONT_Q[W.kb.ontology];
-      pane.classList.add('ws-framepane', 'qh-pane'); document.getElementById('main').classList.add('ws-fill');
-      pane.innerHTML = '<div class="qh-body is-ontology"><div class="qh-note"><b>Ontology của KB:</b> ' + esc(KB.ontName(W.kb.ontology)) + '. Bảng là cách chính để xem và quản lý Entity Type, Relationship Type, thuộc tính và ràng buộc; nút đồ thị ở góc phải mở chế độ studio.</div>' +
-        '<iframe class="ws-frame qh-frame" title="Ontology" src="config-ontology.html?embed=1' + (q ? '&kb=' + q : '') + '"></iframe></div>';
-      return;
-    }
-    load(); H = pane; solo = false;
+    W = window.KBWS; load(); H = pane; solo = false;
     if (!S.ont.mode && S.ont.ents.length) S.ont.mode = 'scratch';
     function rr() {
       var st = stat(S, 1), e = st === 'prog' ? (valid(1) || ontErr(S.ont)) : '';
@@ -549,31 +553,32 @@
     bindOnt(pane, rr); rr();
   }
 
-  /* ---------- Settings › Metadata Definition ---------- */
+  /* ---------- Quality › Metadata Definition ---------- */
   function metadataPanel(box) {
     W = window.KBWS; load(); H = box; solo = false;
-    function badge() {
-      var st = W.kb.created ? stat(S, 2) : metaErr(S.meta) ? 'prog' : 'done', e = S.meta.length ? metaErr(S.meta) : '';
-      return '<span class="chip ' + STAT[st][1] + '">' + STAT[st][0] + '</span>' + (e ? ' <span class="sw-tabwarn text-sm">' + esc(e) + '</span>' : '');
-    }
     function rr() {
-      box.innerHTML = '<div class="kset-head"><div><h2 class="kset-t">Metadata Definition</h2><p class="muted">Cấu trúc trường metadata dùng chung cho tài liệu của Knowledge Base. Thay đổi được lưu tự động.</p><p class="sw-mstat" data-sw-mstat>' + badge() + '</p></div></div>' +
-        metaCmp(true) + '<section class="card kset-card sw-mcard">' + metaTable() + '</section>';
+      var e = S.meta.length ? metaErr(S.meta) : '', st = W.kb.created ? stat(S, 2) : e ? 'prog' : 'done';
+      box.innerHTML = '<div class="sw-tabhead"><div class="grow"><h2>Metadata Definition</h2><p class="muted text-sm">Các trường metadata dùng chung cho tài liệu của Knowledge Base, cùng bảng với popup Tạo / Chỉnh sửa KB. Tài liệu kế thừa Giá trị của KB khi chưa có giá trị riêng. Thay đổi được lưu tự động.</p></div>' +
+        '<span class="chip ' + STAT[st][1] + '">' + STAT[st][0] + '</span></div>' + (e ? '<p class="sw-tabwarn text-sm" role="status">' + esc(e) + '</p>' : '') + '<div class="card sw-qont sw-mcard">' + MD.table(S.meta) + '</div>';
     }
-    RR = rr; RS = function () { var b = box.querySelector('[data-sw-mstat]'); if (b) b.innerHTML = badge(); };
-    bindEdit(box); rr();
+    RR = rr; RS = function () {};
+    MD.bind(box, function () { return S.meta; }, function (msg) { save(); KB.save(W.kb.id, { meta: MD.pairs(S.meta) }); rr(); if (msg) W.toast(msg); });
+    rr();
   }
 
-  /* ---------- for Sources and Construction ---------- */
-  function docInfo(kbId) {
-    var s = read(kbId); if (!s) return null;
-    return { ontOk: !ontErr(s.ont), ontErr: ontErr(s.ont), docs: s.docs, fresh: s.docs.filter(function (d) { return !d.built; }), miss: s.docs.filter(function (d) { return missingIn(s.meta, d).length; }).length,
-      missing: function (id) { var d = s.docs.filter(function (x) { return x.id === id; })[0]; return d ? missingIn(s.meta, d).length : 0; } };
+  /* ---------- Construction finished: documents built, AI suggests metadata for the empty fields ---------- */
+  function finishRun(kbId, ids) {
+    var s = read(kbId); if (!s) return 0;
+    var docs = s.docs.filter(function (d) { return !ids || ids.indexOf(d.id) !== -1; });
+    docs.forEach(function (d) { d.built = true; });
+    var n = MD.suggest(s.meta, docs); MD.write(kbId, s); return n;
   }
-  function markBuilt(kbId) { var s = read(kbId); if (!s) return; s.docs.forEach(function (d) { d.built = true; }); try { localStorage.setItem(key(kbId), JSON.stringify(s)); } catch (e) {} }
 
   var Q0 = new URLSearchParams(location.search);   /* read before kb-ws.js tidies the URL */
-  document.addEventListener('click', function (e) { var b = e.target.closest('[data-sw-open]'); if (!b || (dlg && dlg.contains(b))) return; e.preventDefault(); open(+b.getAttribute('data-sw-open')); });
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('[data-sw-dismiss]')) { e.preventDefault(); return dismiss(); }
+    var b = e.target.closest('[data-sw-open]'); if (!b || (dlg && dlg.contains(b))) return; e.preventDefault(); open(+b.getAttribute('data-sw-open'));
+  });
   document.addEventListener('DOMContentLoaded', function () {
     if (!window.KBWS || !window.KBWS.kb) return;
     W = window.KBWS;
@@ -582,7 +587,8 @@
     if (q.get('setup') || q.get('setupdone')) try { history.replaceState(null, '', 'kb-workspace.html?kb=' + encodeURIComponent(W.kb.id) + '&tab=' + W.tab); } catch (e) {}
     if (q.get('setup') && W.kb.created) setTimeout(function () { open(+q.get('step') || 0); }, 50);
     if (q.get('setupdone')) setTimeout(doneDialog, 50);
+    var f = null; try { f = sessionStorage.getItem('ecp-v3-flash'); sessionStorage.removeItem('ecp-v3-flash'); } catch (e) {}
+    if (f) setTimeout(function () { W.toast(f); }, 60);
   });
-  if (window.KBWS) window.KBWS.ontology = ontologyTab;
-  window.KBSetup = { open: open, upload: upload, checklist: checklist, metadataPanel: metadataPanel, state: read, docInfo: docInfo, markBuilt: markBuilt, kindOf: kindOf };
+  window.KBSetup = { open: open, upload: upload, checklist: checklist, metadataPanel: metadataPanel, ontologyTab: ontologyTab, state: read, finishRun: finishRun, kindOf: kindOf };
 })();

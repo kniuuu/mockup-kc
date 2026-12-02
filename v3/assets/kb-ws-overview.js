@@ -50,20 +50,6 @@
       return '<div class="card ov-card ' + x[0] + '"><span class="ov-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + x[1] + '</svg></span><span class="ov-num"><b class="tnum">' + W.num(x[2]) + '</b><span>' + x[3] + (x[4] ? ' <span class="muted">· ' + x[4] + '</span>' : '') + '</span></span></div>';
     }).join('') + '</div>';
   }
-  /* v3: where the KB stands in the flow Sources → Construction → Quality → Published Graph */
-  function status() {
-    var q = encodeURIComponent(K.id), run = null, g = null, issues = window.KBWS.qualityOpen && !P.isEmpty(K) ? window.KBWS.qualityOpen() : 0;
-    try { run = JSON.parse(localStorage.getItem('ecp-v3-up-' + K.id) || 'null'); g = JSON.parse(localStorage.getItem('ecp-kb-graph-' + K.id) || 'null'); } catch (e) {}
-    var pub = window.ECP_V3KG ? ECP_V3KG.published(K.id) : null, pend = g && g.GD && JSON.stringify(g.GD) !== JSON.stringify(g.GP);
-    var job = run ? (run.done ? '<span class="chip chip-success">Hoàn tất</span> ' + run.id + ' · ' + run.files.length + ' tài liệu' : '<span class="chip chip-info">Đang chạy</span> ' + run.id)
-      : P.isEmpty(K) ? (W.docs().length ? '<span class="chip chip-warning">Chờ chạy</span> ' + W.docs().length + ' tài liệu chưa xử lý' : '<span class="chip chip-neutral">Chưa có tài liệu</span>') : '<span class="chip chip-success">Hoàn tất</span> Lần xử lý gần nhất 30/11/2026';
-    var c = [
-      ['Construction', job, 'construction', 'Xem tiến trình'],
-      ['Quality', P.isEmpty(K) ? '<span class="muted">Chưa có dữ liệu</span>' : issues ? '<span class="chip chip-error">' + issues + ' vấn đề mở</span> ' + (pend ? '· Candidate có thay đổi chưa publish' : '') : '<span class="chip chip-success">Không còn vấn đề mở</span>', 'quality&qv=' + (issues ? 'issues' : 'graph'), 'Mở Quality'],
-      ['Published Graph', P.isEmpty(K) || !pub ? '<span class="muted">Chưa publish</span>' : '<span class="mono">' + W.esc(pub.ver) + '</span> · ' + pub.G.nodes.length + ' entity · ' + pub.G.edges.length + ' relationship', 'explorer&ev=graph', 'Xem (chỉ đọc)']
-    ];
-    return '<div class="ov-status">' + c.map(function (x) { return '<div class="card ov-st"><span class="muted text-sm">' + x[0] + '</span><span>' + x[1] + '</span><a class="link text-sm" href="kb-workspace.html?kb=' + q + '&tab=' + x[2] + '">' + x[3] + ' →</a></div>'; }).join('') + '</div>';
-  }
   function info() {
     var s = stats(), n = 0; for (var k in s.pkgs) n += s.pkgs[k];
     var P0 = window.ECP_KB, dom = P0.DOMAINS.filter(function (x) { return x.id === K.domain; })[0] || P0.DOMAINS[0], meta = K.meta || [];
@@ -101,7 +87,7 @@
       }).join('') + '</ol>' : '<p class="muted ov-empty">Không có hoạt động thuộc loại này.</p>') + '</section>';
   }
   function render(pane) {
-    pane.innerHTML = (window.KBSetup ? KBSetup.checklist(K) : '') + cards() + status() + '<div class="ov-grid">' + info() + history() + '</div>';
+    pane.innerHTML = (window.KBSetup ? KBSetup.checklist(K) : '') + cards() + '<div class="ov-grid">' + info() + history() + '</div>';
   }
   window.KBWS.overview = function (pane) {
     W = window.KBWS; K = W.kb;
