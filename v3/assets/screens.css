@@ -4003,6 +4003,7 @@ html.is-embed .app-main { grid-column: 1; }
 html.is-embed .app-header { height: 48px; }
 html.is-embed .app-main.cfg-main { height: calc(100vh - 48px); }
 html.is-embed .app:has(.kg-main) .app-header { display: none; }
+html.is-embed .app:has(.kd-main) .app-header { display: none; }
 html.is-embed .kg-layout { height: 100vh; }
 html.is-embed .breadcrumb .crumb-slot::before { content: none; }
 html.is-embed .app .hdr-main { padding-left: var(--sp-4); }

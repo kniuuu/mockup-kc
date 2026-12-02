@@ -61,7 +61,7 @@
 
   /* mock server: the selected KB, its published graph, effective documents only */
   function call(id, s) {
-    if (P.isEmpty(W.kb)) return err(409, 'Conflict', 'Knowledge Base chưa có tri thức đã publish. Tải tài liệu lên và Publish Candidate Graph ở Quality trước.');
+    if (P.isEmpty(W.kb)) return err(409, 'Conflict', 'Knowledge Base chưa có tri thức đã publish. Tải tài liệu lên và Publish ở Quality › Knowledge Correction trước.');
     var body = null, G = K.published(W.kb.id), g = G.G;
     if (API[id].body) { try { body = JSON.parse(s.body); } catch (e) { return err(400, 'Bad Request', 'Request body không phải JSON hợp lệ: ' + e.message); } }
     var node = function (nid) { return g.nodes.filter(function (n) { return n.id === nid; })[0]; };
@@ -121,7 +121,7 @@
     var b = pane.querySelector('[data-xv-body]'), q = encodeURIComponent(W.kb.id);
     b.className = 'qh-body is-' + sub;
     if (sub === 'graph') {
-      if (P.isEmpty(W.kb)) { b.innerHTML = '<section class="card empty"><h2 class="empty-title">Chưa có Published Graph</h2><p class="empty-body">Graph được publish từ Quality › Candidate Graph sau khi tài liệu đã xử lý.</p></section>'; return; }
+      if (P.isEmpty(W.kb)) { b.innerHTML = '<section class="card empty"><h2 class="empty-title">Chưa có Published Graph</h2><p class="empty-body">Graph được publish từ Quality › Knowledge Correction sau khi tài liệu đã xử lý.</p></section>'; return; }
       b.innerHTML = '<iframe class="ws-frame qh-frame" title="Published Graph" src="kb-graph.html?embed=1&kb=' + q + (W.qs.get('sel') ? '&sel=' + encodeURIComponent(W.qs.get('sel')) : '') + '"></iframe>';
       return;
     }

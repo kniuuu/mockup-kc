@@ -170,7 +170,7 @@
   /* opened from Evaluation › View Visualization: the question that sent the user here */
   var EVQ = qs.get('evq') ? { id: qs.get('evq'), q: qs.get('evt') || '', st: qs.get('evs') || '' } : null;
   var KD = window.KD = {
-    scope: 'kb', mode: MODE, evq: EVQ,
+    scope: 'kb', mode: MODE, evq: EVQ, kbId: kb.id, DOCS: P.isEmpty(kb) ? {} : DOCS,   /* Knowledge Correction (kb-kc.js): scope filter by document */
     ontHref: 'kb-workspace.html?kb=' + Q + '&tab=quality&qv=ontology',
     qualityHref: function (sel) { return 'kb-workspace.html?kb=' + Q + '&tab=quality&qv=graph' + (sel ? '&sel=' + encodeURIComponent(sel) : ''); }, S: S, DATA: { ontology: ONT }, ME: (P.person(P.me() || 'nl') || { name: 'Nguyễn Lan' }).name, ICO: ICO,
     $: $, $$: $$, esc: esc, clone: clone, same: same, norm: norm, hl: hl, byId: byId, nowIso: nowIso, toast: toast, rec: rec, dlg: dlg, confirmDlg: confirmDlg, runJob: runJob,

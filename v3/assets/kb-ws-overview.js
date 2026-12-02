@@ -59,7 +59,9 @@
       ['Ontology', W.esc(P0.ontName(K.ontology))],
       ['Mô tả', K.desc ? W.esc(K.desc) : '<span class="muted">—</span>'],
       ['Tags', (K.tags || []).length ? '<span class="ov-tags">' + P.tagsHtml(K) + '</span>' : '<span class="muted">—</span>'],
-      ['Phiên bản', '<span class="mono">' + W.esc(K.ver) + '</span>'],
+      ['Trạng thái', '<span class="ov-state"><span class="chip ' + (K.active !== false ? 'chip-success' : 'chip-neutral') + '">' + (K.active !== false ? 'Đang hiệu lực' : 'Hết hiệu lực') + '</span>' +
+        '<button type="button" role="switch" class="switch switch-sm" data-ov-active aria-checked="' + (K.active !== false) + '" aria-label="Hiệu lực của Knowledge Base" title="' + (K.active !== false ? 'Bấm để chuyển KB sang hết hiệu lực' : 'Bấm để chuyển KB sang đang hiệu lực') + '"></button></span>'],
+      ['Phiên bản', '<a class="mono link" href="kb-workspace.html?kb=' + encodeURIComponent(K.id) + '&amp;tab=versions" title="Xem lịch sử phiên bản">' + W.esc(K.ver) + '</a>'],
       ['Nguồn', !(K.srcs || []).length ? '<span class="muted">Chưa có nguồn</span>' : '<span class="ov-src" title="' + W.esc((K.srcs || []).join('\n')) + '">' + (K.srcs || []).length + ' nguồn</span><div class="ov-srclist">' + (K.srcs || []).map(function (x) { return '<span class="mono">' + W.esc(x) + '</span>'; }).join('') + '</div>'],
       ['Package', n ? '<b class="tnum">' + n + '</b><span class="ov-pk">' + Object.keys(s.pkgs).map(function (k) { return k + ' ' + s.pkgs[k]; }).join(' · ') + '</span>' : '<span class="muted">Chưa có package</span>'],
       ['Metadata', meta.length ? '<span class="ov-meta">' + meta.map(function (r) { return '<span class="ov-mk">' + W.esc(r[0]) + '</span><span>' + ECP_MI.fmtLabel(r[0], r[1]) + '</span>'; }).join('') + '</span><span class="muted text-xs">Tài liệu kế thừa các giá trị này.</span>' : '<span class="muted">—</span>'],
@@ -86,6 +88,14 @@
           '<time class="ov-when tnum muted" datetime="' + x.at + '">' + when(x.at, x.live) + '</time><span class="ov-who">' + person(x.by) + '</span></li>';
       }).join('') + '</ol>' : '<p class="muted ov-empty">Không có hoạt động thuộc loại này.</p>') + '</section>';
   }
+  /* KB status: Đang hiệu lực ↔ Hết hiệu lực (Explorer, API and agents stop serving an ineffective KB) */
+  function active(pane) {
+    var on = K.active !== false;
+    P.confirm({ title: on ? 'Chuyển KB sang hết hiệu lực?' : 'Chuyển KB sang đang hiệu lực?', body: on ? 'Explorer, API và AI Agent ngừng dùng tri thức của "' + K.name + '" cho tới khi bật lại. Dữ liệu và phiên bản được giữ nguyên.' : 'Explorer, API và AI Agent dùng lại phiên bản ' + K.ver + ' của "' + K.name + '".', ok: on ? 'Chuyển sang hết hiệu lực' : 'Bật hiệu lực', danger: on, onOk: function () {
+      P.save(K.id, { active: !on }); K.active = !on; P.addLog(K.id, { k: 'kb', t: on ? 'KB hết hiệu lực' : 'KB đang hiệu lực', d: 'Đổi trạng thái KB', diff: [['Trạng thái', on ? 'Đang hiệu lực' : 'Hết hiệu lực', on ? 'Hết hiệu lực' : 'Đang hiệu lực']] });
+      render(pane); if (W.header) W.header(); W.toast(on ? 'KB đã chuyển sang hết hiệu lực.' : 'KB đang hiệu lực trở lại.');
+    } });
+  }
   function render(pane) {
     pane.innerHTML = (window.KBSetup ? KBSetup.checklist(K) : '') + cards() + '<div class="ov-grid">' + info() + history() + '</div>';
   }
@@ -94,6 +104,7 @@
     render(pane);
     pane.addEventListener('change', function (e) { if (e.target.matches('[data-ov-f]')) { f = e.target.value; render(pane); pane.querySelector('[data-ov-f]').focus(); } });
     pane.addEventListener('click', function (e) { if (e.target.closest('[data-ov-edit]')) W.editKb(); if (e.target.closest('[data-ov-owner]')) W.transferOwner();
+      if (e.target.closest('[data-ov-active]')) return active(pane);
       if (e.target.closest('[data-ov-copy]')) { try { navigator.clipboard.writeText(K.code).catch(function () {}); } catch (x) {} W.toast('Đã sao chép KB ID'); } });
     W.onKbSaved = function () { render(pane); };
     W.refreshOverview = function () { render(pane); };

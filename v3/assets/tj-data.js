@@ -320,12 +320,32 @@
     if (job.total) job.total--;
   }
 
-  window.ECP_TJ = {
+  /* v3 · uploads of a KB (kb-ws-upload.js keeps them in localStorage ecp-v3-runs-<kb>): listed with the sample runs on every
+     page that loads this file (Construction tab, job-detail.html), with their documents and pipeline stage */
+  function uploads() {
+    for (var i = JOBS.length - 1; i >= 0; i--) if (JOBS[i].up) { delete NAMED[JOBS[i].id]; delete cache[JOBS[i].id]; JOBS.splice(i, 1); }
+    var keys = []; try { for (var k = 0; k < localStorage.length; k++) if (/^ecp-v3-runs-/.test(localStorage.key(k))) keys.push(localStorage.key(k)); } catch (e) { return; }
+    keys.forEach(function (key) {
+      var kb = key.slice('ecp-v3-runs-'.length), list = []; try { list = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) {}
+      var kbName = window.ECP_KB && ECP_KB.get(kb) ? ECP_KB.get(kb).name : null;
+      list.slice().reverse().forEach(function (r) {
+        var ms = r.ms || 12000, el = r.wait ? 0 : Math.min(1, (Date.now() - r.t0) / ms), n = r.files.length, done = r.done || el >= 1, ok = done ? n : Math.floor(n * el);
+        JOBS.unshift({ id: r.id, up: true, trigger: ['tj.manualUpload', 'Tải lên'], sourceName: 'Tải lên thủ công', kb: kb, kbName: kbName || r.kbName || kb, source: 'upload', status: done ? 'done' : r.wait ? 'queued' : 'running', note: r.wait ? ['tj.waitOntology', 'Chờ ontology hợp lệ'] : null, total: n, ok: ok, err: 0, day: 0, start: [r.h, r.m], dur: r.wait ? null : Math.round(ms / 1000) });
+        NAMED[r.id] = r.files.map(function (f, i) {
+          var st = done || i < ok ? 'done' : i === ok && !r.wait ? 'processing' : 'waiting', sec = Math.round(i * ms / 1000 / n);
+          return { id: 'DOC-' + String(800000 + (+r.id) * 10 + i).slice(1), name: f, mb: 1.2 + i * 0.4, change: 'new', st: st, pct: st === 'processing' ? 50 : null, stage: st === 'done' ? STAGES.length : st === 'processing' ? 2 : 0, at: st === 'waiting' ? null : [r.h, r.m + Math.floor(sec / 60), sec % 60], info: {} };
+        });
+      });
+    });
+  }
+  uploads();
+
+  window.ECP_TJ = { uploads: uploads,
     jobAct: jobAct, docAct: docAct, jobActHtml: jobActHtml, docActHtml: docActHtml, rerunJob: rerunJob, rerunDoc: rerunDoc, cancelDoc: cancelDoc, requeueDoc: requeueDoc,
     STAGES: STAGES, JOBS: JOBS, NAMED: NAMED, DOC_ST: DOC_ST, JOB_ST: JOB_ST,
     job: jobById, docs: docsFor, comps: function (job) { return COMP[job.kb] || []; }, ringHtml: ringHtml, barHtml: barHtml, jobBarPct: jobBarPct, statusHtml: statusHtml, kbSummaries: kbSummaries, kbStatusHtml: kbStatusHtml, kbProgressHtml: kbProgressHtml, jobPct: jobPct, jobStatusHtml: jobStatusHtml, docStatusHtml: docStatusHtml, jobProgressHtml: jobProgressHtml, docProgressHtml: docProgressHtml, docErr: docErr, docErrCode: docErrCode, fmtAt: fmtAt,
     fmtTime: fmtTime, fmtStart: fmtStart, fmtClock: fmtClock, fmtDur: fmtDur, fmtSize: fmtSize, fmtInt: fmtInt, fileType: fileType, fileIco: fileIco, formatLabel: formatLabel,
-    kbHref: function (job) { return 'ek-knowledge-detail.html?kb=' + encodeURIComponent(job.kb); },
+    kbHref: function (job) { return 'kb-workspace.html?kb=' + encodeURIComponent(job.kb) + '&tab=construction'; },   /* v3: the KB's Construction tab */
     detailHref: function (job) { return 'job-detail.html?job=' + encodeURIComponent(job.id); },
     esc: esc, T: T
   };

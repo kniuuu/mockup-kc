@@ -97,7 +97,7 @@
   // ---------- prototype state (this browser only) ----------
   var KEY = 'ecp-kb-mock';
   function load() { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } }
-  try { if (new URLSearchParams(location.search).get('mock') === 'reset') localStorage.removeItem(KEY); } catch (e) {}
+  try { if (new URLSearchParams(location.search).get('mock') === 'reset') { localStorage.removeItem(KEY); Object.keys(localStorage).forEach(function (k) { if (/^ecp-(v3-kbver|kc-log)-/.test(k)) localStorage.removeItem(k); }); } } catch (e) {}
   var STATE = load();
   /* KBs created in this browser (Tạo Knowledge Base modal): kept in STATE.__new and listed after the sample KBs */
   (STATE.__new || []).forEach(function (kb) { KBS.push(kb); });
@@ -133,6 +133,26 @@
     e.at = e.at || nowIso(); e.by = e.by || me();
     (STATE.__log[id] = STATE.__log[id] || []).unshift(e);
     persist();
+  }
+  /* v3 · versions of a KB: each Publish in Quality › Knowledge Correction makes vX.Y+1 (with the published graph gN),
+     a restore makes a new version from an old one. { v, g, at, by, note, ch: {add, mod, del}, snap: published graph | null, from }.
+     Sample KBs start with a short fixture history (no graph snapshot: restoring one keeps the graph and records the version). */
+  function verKey(id) { return 'ecp-v3-kbver-' + id; }
+  function bumpVer(v) { var m = /^v(\d+)\.(\d+)$/.exec(v || ''); return m ? 'v' + m[1] + '.' + (+m[2] + 1) : 'v1.0'; }
+  function versions(id) {
+    var kb = get(id), l = null; try { l = JSON.parse(localStorage.getItem(verKey(id)) || 'null'); } catch (e) {}
+    if (l) return l;
+    if (!kb) return [];
+    if (kb.created) return [{ v: kb.ver || 'v0.1', g: 'g0', at: (kb.created && kb.created.at) || nowIso(), by: (kb.owners || [])[0] || me(), note: 'Tạo Knowledge Base', ch: null, snap: null }];
+    var m = /^v(\d+)\.(\d+)$/.exec(kb.ver || 'v1.0') || [0, 1, 0], out = [], maj = +m[1], min = +m[2], who = (kb.owners || ['nl']);
+    var notes = ['Publish Knowledge Correction: sửa hạn mức SME, thêm quan hệ phê duyệt', 'Cập nhật từ Construction: 12 tài liệu mới', 'Hiệu chỉnh entity Điều khoản theo văn bản sửa đổi', 'Phiên bản đầu tiên'];
+    for (var i = 0; i < Math.min(4, min + 1); i++) out.push({ v: 'v' + maj + '.' + (min - i), g: 'g' + (9 - i), at: new Date(Date.UTC(2026, 10, 27 - i * 21, 10, 30)).toISOString().slice(0, 16), by: who[i % who.length], note: notes[i] || 'Publish', ch: { add: 6 - i, mod: 3 + i, del: i % 2 }, snap: null });
+    return out;
+  }
+  function addVersion(id, e) {
+    var l = versions(id), kb = get(id); e.v = e.v || bumpVer((l[0] && l[0].v) || (kb && kb.ver)); e.at = e.at || nowIso(); e.by = e.by || me();
+    l.unshift(e); try { localStorage.setItem(verKey(id), JSON.stringify(l)); } catch (x) {}
+    save(id, { ver: e.v }); return e;
   }
   function slug(name) {
     var b = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'kb';
@@ -190,7 +210,7 @@
     for (var k in patch) kb[k] = patch[k];
     clean(kb);
     var o = STATE[id] || {};
-    ['name', 'desc', 'srcs', 'tags', 'owners', 'stewards', 'approval', 'stewardAgent', 'active', 'delegations', 'counts', 'pii', 'pkgs', 'meta', 'ontology', 'ready', 'proc', 'docsN'].forEach(function (f) { o[f] = kb[f]; });
+    ['name', 'desc', 'srcs', 'tags', 'owners', 'stewards', 'approval', 'stewardAgent', 'active', 'delegations', 'counts', 'pii', 'pkgs', 'meta', 'ontology', 'ready', 'proc', 'docsN', 'ver'].forEach(function (f) { o[f] = kb[f]; });
     STATE[id] = o;
     if (!persist()) return null;
     return kb;
@@ -417,6 +437,7 @@
   }
 
   window.ECP_KB = {
+    versions: versions, addVersion: addVersion, bumpVer: bumpVer,
     PEOPLE: PEOPLE, PERMS: PERMS, DOCS: DOCS, PII_TYPES: PII_TYPES, piiLabel: piiLabel, piiType: piiType, get: get, all: all, save: save, base: base, sharedWith: sharedWith,
     person: function (id) { return PEOPLE[id] ? { id: id, name: PEOPLE[id][0], email: PEOPLE[id][1], ini: initials(PEOPLE[id][0]) } : null; },
     idByName: function (name) { for (var k in PEOPLE) if (PEOPLE[k][0] === name) return k; return null; },

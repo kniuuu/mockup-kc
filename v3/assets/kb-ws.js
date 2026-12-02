@@ -8,7 +8,7 @@
   /* v3 (Knowledge Base-centric): the primary tabs of every KB; sharing is the Share button. */
   var TABS = [
     ['overview', 'Overview'], ['sources', 'Sources'], ['construction', 'Construction'],
-    ['quality', 'Quality'], ['explorer', 'Explorer'], ['evaluation', 'Evaluation'], ['settings', 'Settings']
+    ['quality', 'Quality'], ['explorer', 'Explorer'], ['evaluation', 'Evaluation'], ['versions', 'Phiên bản'], ['settings', 'Settings']
   ];
   /* Ontology Studio scope per KB (mock: only these KBs have their own ontology; the rest use Global).
      The Knowledge Graph fixture is one shared sample graph (ecp-graph-data.js), not split per KB yet. */
@@ -56,14 +56,15 @@
   if (SU && window.KBMD) SU = KBMD.read(kb.id);
   function fromSetup(list) { return list.map(function (x, i) { var d = JSON.parse(JSON.stringify(DOCS[i % DOCS.length])); d.sid = x.id; d.name = x.name.replace(/\.[^.]+$/, ''); d.kind = x.kind; d.src = 'up'; d.ver = 'v1.0'; d.eff = 'on'; d.by = 'Nguyễn Lan'; d.at = x.at; d.meta = x.meta;
     d.miss = KBMD.missing(SU.meta, x).length; d.sugg = KBMD.suggestions(SU.meta, x).length;
-    if (!x.built) { if (WAIT.indexOf(x.id) !== -1) d.wait = true; else d.proc = true; }
     return d; }); }
-  /* documents of a job waiting for a valid ontology (kb-ws-upload.js) */
-  var WAIT = []; try { JSON.parse(localStorage.getItem('ecp-v3-runs-' + kb.id) || '[]').forEach(function (r) { if (r.wait && r.ids) WAIT = WAIT.concat(r.ids); }); } catch (e) {}
-  var SUBD = SU && SU.docs ? SU.docs.filter(function (x) { return x.sub; }) : [];
+  /* Sources lists only the documents Construction processed successfully; the others are followed in the Construction tab */
+  var WAIT = 0; try { JSON.parse(localStorage.getItem('ecp-v3-runs-' + kb.id) || '[]').forEach(function (r) { if (r.wait && r.ids) WAIT += r.ids.length; }); } catch (e) {}
+  var SUBD = SU && SU.docs ? SU.docs.filter(function (x) { return x.sub && x.built; }) : [];
+  var PEND = SU && SU.docs ? SU.docs.filter(function (x) { return x.sub && !x.built; }).length : 0;
+  if (!PEND && KBAPI.isEmpty(kb) && kb.proc) PEND = kb.proc.n;
   var SDOCS = kb.created && SUBD.length ? fromSetup(SUBD) : null;
   if (SDOCS) DOCS = SDOCS;
-  else if (KBAPI.isEmpty(kb)) DOCS = kb.proc ? DOCS.slice(0, kb.proc.n).map(function (d) { d = JSON.parse(JSON.stringify(d)); d.proc = true; d.by = 'Nguyễn Lan'; d.src = 'up'; d.ver = 'v1.0'; d.at = kb.proc.at; return d; }) : [];
+  else if (KBAPI.isEmpty(kb) || (kb.created && SU && SU.docs && SU.docs.some(function (x) { return x.sub; }))) DOCS = [];
   else if (kb.created && kb.docsN) DOCS = DOCS.slice(0, kb.docsN).map(function (d) { d.by = 'Nguyễn Lan'; d.src = 'up'; d.ver = 'v1.0'; return d; });
   var NOW = new Date('2026-11-30T15:30');
   var datePick;
@@ -79,7 +80,10 @@
 
   function header() {
     $('[data-ws-name]').textContent = kb.name;
-    var stc = $('[data-ws-status]'); stc.className = 'chip ' + (kb.active ? 'chip-success' : 'chip-neutral'); stc.textContent = kb.active ? 'Đang hiệu lực' : 'Ngừng hoạt động';
+    /* the KB's current version: green while the KB is effective, grey when it is not; opens the Phiên bản tab */
+    var cur = KBAPI.get(kb.id); if (cur) { kb.ver = cur.ver; kb.active = cur.active; }   /* changed by the Phiên bản tab or the status toggle */
+    var stc = $('[data-ws-status]'); stc.className = '';
+    stc.innerHTML = '<a class="chip mono ' + (kb.active ? 'chip-success' : 'chip-neutral') + '" href="kb-workspace.html?kb=' + encodeURIComponent(kb.id) + '&amp;tab=versions" data-ecp-tip title="' + (kb.active ? 'Đang hiệu lực' : 'Hết hiệu lực') + ' · phiên bản hiện tại của KB. Bấm để xem lịch sử phiên bản.">' + esc(kb.ver || 'v0.1') + '</a>';
     $('[data-ws-crumb]').textContent = kb.name;
     $('[data-ws-crumb]').href = 'kb-workspace.html?kb=' + kb.id;
     document.title = kb.name + ' · MSB Context Platform';
@@ -108,8 +112,7 @@
     return '<tr data-doc="' + d.id + '"' + (sel[d.id] ? ' class="selected"' : '') + (d.eff === 'off' ? ' data-off' : '') + '>' +
       '<td class="ws-ck"><input type="checkbox" data-ck="' + d.id + '"' + (sel[d.id] ? ' checked' : '') + ' aria-label="Chọn ' + esc(d.name) + '"></td>' +
       '<td class="c-type"><span class="file-ico sm ft-' + d.kind + '">' + KIND[d.kind] + '</span></td>' +
-      '<td><a class="link bold ws-doc-link" href="' + docHref(d) + '">' + esc(d.name) + '</a><div class="ws-src"><span class="mono">' + d.code + '</span> · ' + esc(SRC[d.src]) + ' · ' +
-        (d.proc ? '<span class="chip chip-info">Đang xử lý ở Construction</span>' : d.wait ? '<a class="chip chip-warning" href="kb-workspace.html?kb=' + encodeURIComponent(kb.id) + '&amp;tab=quality&amp;qv=ontology" title="Job Construction tự chạy khi ontology hợp lệ">Chờ ontology hợp lệ</a>' : '<span class="chip chip-success">Đã xử lý</span>') +
+      '<td><a class="link bold ws-doc-link" href="' + docHref(d) + '">' + esc(d.name) + '</a><div class="ws-src"><span class="mono">' + d.code + '</span> · ' + esc(SRC[d.src]) +
         (d.miss ? ' <a class="chip chip-error ws-miss" href="' + docHref(d, 'metadata') + '" title="Gán metadata ở Document Detail">Thiếu ' + d.miss + ' metadata bắt buộc</a>' : '') +
         (d.sugg ? ' <a class="chip chip-info ws-miss" href="' + docHref(d, 'metadata') + '" title="Duyệt gợi ý metadata của AI ở Document Detail">' + d.sugg + ' gợi ý metadata từ AI</a>' : '') + '</div></td>' +
       '<td>' + verChip(d) + qdState(d) + '</td>' +
@@ -126,8 +129,10 @@
     $('[data-doc-list]').hidden = !rows.length;
     $('[data-doc-noresult]').hidden = !!rows.length;
     /* empty KB (just created): no documents at all, not a filter miss */
-    var none = !DOCS.length, nr = $('[data-doc-noresult]');
-    $('.empty-title', nr).textContent = none ? 'Knowledge Base chưa có tài liệu' : 'Không có tài liệu khớp bộ lọc';
+    var none = !DOCS.length, nr = $('[data-doc-noresult]'), pb = $('[data-doc-pend]');
+    if (PEND && !pb) { pb = document.createElement('div'); pb.className = 'banner banner-info ws-pend'; pb.setAttribute('data-doc-pend', ''); $('[data-doc-list]').parentNode.insertBefore(pb, $('[data-doc-list]')); }
+    if (pb) pb.innerHTML = '<span><b>' + PEND + ' tài liệu đang xử lý' + (WAIT ? ' (chờ ontology hợp lệ)' : '') + '.</b> Sources chỉ hiển thị tài liệu đã xử lý thành công. Theo dõi pipeline ở <a class="link" href="kb-workspace.html?kb=' + encodeURIComponent(kb.id) + '&amp;tab=construction">tab Construction</a>' + (WAIT ? ', hoàn tất <a class="link" href="kb-workspace.html?kb=' + encodeURIComponent(kb.id) + '&amp;tab=quality&amp;qv=ontology">Quality › Ontology</a> để job chạy' : '') + '.</span>';
+    $('.empty-title', nr).textContent = none ? (PEND ? 'Chưa có tài liệu xử lý xong' : 'Knowledge Base chưa có tài liệu') : 'Không có tài liệu khớp bộ lọc';
     $('.empty-body', nr).textContent = none ? 'Bấm "Tải tài liệu lên" để thêm tài liệu gốc. Tài liệu kế thừa metadata của KB và đi qua Construction trước khi thành tri thức.' : 'Thử từ khóa khác hoặc bỏ bớt điều kiện lọc.';
     $('[data-clear]', nr).hidden = none; $('[data-doc-up]', nr).hidden = !none;
     $('[data-doc-range]').textContent = rows.length ? 'Hiển thị ' + (start + 1) + '–' + (start + view.length) + ' / ' + rows.length + ' tài liệu' : '';
@@ -304,7 +309,7 @@
 
   /* shared with the Overview and Quality tab scripts (kb-ws-overview.js, kb-ws-quality.js) */
   window.KBWS = { kb: kb, docs: function () { return DOCS; }, NOW: NOW, $: $, $$: $$, esc: esc, num: num, norm: norm, toast: toast, date: date, qs: qs, tab: tab,
-    editKb: function () { $('[data-ws-edit]').click(); }, transferOwner: transferOwner };
+    editKb: function () { $('[data-ws-edit]').click(); }, transferOwner: transferOwner, header: header };
 
   document.addEventListener('DOMContentLoaded', function () {
     header(); initEdit();

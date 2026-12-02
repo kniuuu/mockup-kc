@@ -1,6 +1,6 @@
 /* Document Detail (v3, Sources › a document of a KB created here: ?sid=<setup doc id>) · tab Metadata.
    The fields are the KB's Metadata Definition (kb-metadef.js). Each field shows where its value comes from:
-   Người dùng nhập (typed at upload or here), AI · đã chấp nhận, Kế thừa từ KB (the KB value, while the document has none).
+   only a value from AI carries a tag (AI · đã chấp nhận); a value a user typed has none; the KB value (while the document has none) is noted as inherited.
    AI suggestions from Construction are kept apart with status "Gợi ý": Chấp nhận makes the value official, Sửa lets the user
    change it first, Từ chối hides it (and it is not suggested again). AI never overwrites a value a user entered or confirmed.
    Values can be added, edited or removed at any time; removing falls back to the KB value, if any. */
@@ -10,7 +10,6 @@
   var S = MD.read(kbId), doc = S && S.docs.filter(function (d) { return d.id === sid; })[0];
   if (!doc) return;
   var KB = window.ECP_KB, esc = MD.esc, edit = null;
-  var SRC = { user: ['Người dùng nhập', 'dm3-user'], ai: ['AI · đã chấp nhận', 'dm3-ai'], kb: ['Kế thừa từ KB', 'dm3-kb'] };
   function save() { MD.write(kbId, S); }
   function toast(m) { if (KB && KB.toast) KB.toast(m); }
   function row(f, i) {
@@ -23,7 +22,7 @@
         '<div class="dm3-acts"><button type="button" class="btn btn-ghost btn-sm" data-dm3-cancel>Hủy</button><button type="button" class="btn btn-primary btn-sm" data-dm3-save="' + i + '">Lưu</button></div></div>';
     }
     return '<div class="dm3-row' + (miss ? ' is-miss' : '') + '" data-i="' + i + '">' + head +
-      '<div class="dm3-val">' + (MD.blank_(v) ? '<span class="muted">' + (miss ? 'Chưa có giá trị (bắt buộc)' : 'Chưa có giá trị') + '</span>' : MD.fmt(f, v)) + (src ? ' <span class="dm3-tag ' + SRC[src][1] + '">' + SRC[src][0] + '</span>' : '') +
+      '<div class="dm3-val">' + (MD.blank_(v) ? '<span class="muted">' + (miss ? 'Chưa có giá trị (bắt buộc)' : 'Chưa có giá trị') + '</span>' : MD.fmt(f, v)) + (src === 'ai' ? ' <span class="dm3-tag dm3-ai">AI · đã chấp nhận</span>' : src === 'kb' ? ' <span class="muted text-xs">· kế thừa từ KB</span>' : '') +
         (sug ? '<div class="dm3-sug" role="group" aria-label="Gợi ý của AI cho ' + esc(f.n) + '"><span class="chip chip-info">Gợi ý</span><span>AI đề xuất <b>' + MD.fmt(f, a.v) + '</b></span><span class="muted text-xs">độ tin cậy ' + a.conf + '% · từ trang ' + a.page + ' của tài liệu</span><span class="grow"></span>' +
           '<button type="button" class="btn btn-primary btn-sm" data-dm3-acc="' + i + '">Chấp nhận</button><button type="button" class="btn btn-secondary btn-sm" data-dm3-edit="' + i + '">Sửa</button><button type="button" class="btn btn-ghost btn-sm" data-dm3-rej="' + i + '">Từ chối</button></div>' : '') + '</div>' +
       '<div class="dm3-acts">' + (sug ? '' : '<button type="button" class="btn btn-ghost btn-sm" data-dm3-edit="' + i + '">' + (MD.blank_(doc.meta[f.key]) ? 'Thêm giá trị' : 'Sửa') + '</button>' + (MD.blank_(doc.meta[f.key]) ? '' : '<button type="button" class="btn btn-ghost btn-sm" data-dm3-del="' + i + '">Xóa</button>')) + '</div></div>';
@@ -68,8 +67,6 @@
       var nm = doc.name.replace(/\.[^.]+$/, '');
       ['[data-kd-name]', '[data-kd-crumb]'].forEach(function (s) { var el = document.querySelector(s); if (el) el.textContent = nm; });
       document.title = nm + ' · MSB Context Platform';
-      if (!doc.built) { var wt = false; try { wt = JSON.parse(localStorage.getItem('ecp-v3-runs-' + kbId) || '[]').some(function (r) { return r.wait && r.ids && r.ids.indexOf(doc.id) !== -1; }); } catch (e) {}
-        var st = document.querySelector('.kdv3-status .chip'); if (st) { st.className = 'chip ' + (wt ? 'chip-warning' : 'chip-info'); st.textContent = wt ? 'Chờ ontology hợp lệ' : 'Đang xử lý ở Construction'; } }
       var t = document.querySelector('[data-kd-tabs] [data-tab="metadata"]'), n = MD.suggestions(S.meta, doc).length;
       if (t && n) t.insertAdjacentHTML('beforeend', ' <span class="chip chip-info">' + n + ' gợi ý</span>');
     }, 0);

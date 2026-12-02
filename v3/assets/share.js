@@ -62,11 +62,6 @@
   /* v3: General access chosen in the Tạo Knowledge Base popup */
   function setGeneral(kbId, g) { var s = load(); s.kb[kbId] = { general: g, people: (s.kb[kbId] || { people: [] }).people }; persist(); }
   function docAccess(kbId, docId) { return load().doc[kbId + '/' + docId] || []; }
-  function docOnlyStats(kbId) {
-    var s = load(), ppl = {}, docs = 0;
-    Object.keys(s.doc).forEach(function (k) { if (k.indexOf(kbId + '/') === 0 && s.doc[k].length) { docs++; s.doc[k].forEach(function (g) { ppl[g.id] = 1; }); } });
-    return { people: Object.keys(ppl).length, docs: docs };
-  }
 
   /* ---------- page context: the page decides what is shared ---------- */
   function context() {
@@ -183,8 +178,6 @@
         h += '<ul class="sh-list">' + kb.owners.map(function (id) { return prow(person(id), '<span class="chip chip-info">Owner</span><span class="sh-rm-sp"></span>'); }).join('') +
           st.direct.map(function (g) { var p = person(g.id); return prow(p, '<span class="chip chip-success">Full access</span>' + rm(g.id, p.name), origIds.indexOf(g.id) === -1 ? 'New · added now' : 'KB access · added ' + fmtD(g.at)); }).join('') + '</ul>';
         if (!st.direct.length) h += '<p class="sh-empty muted">' + (st.general === 'workspace' ? 'No one has direct access yet. Everyone in the Workspace already has full access.' : 'No one else has access. Add people above to give them full access.') + '</p>';
-        var ds = docOnlyStats(kb.id);
-        if (ds.people) h += '<p class="sh-docnote">' + ICO.doc + '<span><b>Document access</b> is separate: ' + ds.people + (ds.people > 1 ? ' people have' : ' person has') + ' read-only access to ' + ds.docs + (ds.docs > 1 ? ' documents' : ' document') + ' in this KB. Removing KB access here does not change it; manage it from each document.</span></p>';
       } else {
         h += '<h4 class="sh-sh">Document access <span class="muted">· read-only, this document only</span></h4><ul class="sh-list">' +
           st.direct.map(function (g) { var p = person(g.id); return prow(p, '<span class="chip chip-neutral">Read only</span>' + rm(g.id, p.name), (origIds.indexOf(g.id) === -1 ? 'New · added now' : 'Added ' + fmtD(g.at) + ' by ' + esc(person(g.by).name)) + (hasKb(g.id) ? ' · also has KB access' : '')); }).join('') + '</ul>';

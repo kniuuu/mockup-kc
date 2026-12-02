@@ -428,7 +428,9 @@
     var m = S.P.meta, dv = nextVer(S.docVer), draft = hasDocDraft(), uns = anyUnsaved();
     $('[data-kd-name]').textContent = m.name;
     $('[data-kd-crumb]').textContent = m.name; document.title = m.name + ' · MSB Context Platform';
-    var st = $('[data-kd-status]'); st.textContent = m.docStatus; st.className = 'chip ' + (m.docStatus === 'Có hiệu lực' ? 'chip-success' : 'chip-neutral');
+    /* the version in use, green while the document is effective (grey otherwise); opens Phiên bản & đồng bộ */
+    var on = m.docStatus === 'Có hiệu lực', st = $('[data-kd-status]'); st.className = '';
+    st.innerHTML = '<button type="button" class="chip ' + (on ? 'chip-success' : 'chip-neutral') + ' mono kd-verchip" data-kd-vchip data-ecp-tip title="' + esc(m.docStatus) + ' · phiên bản đang dùng. Bấm để xem Phiên bản & đồng bộ.">' + esc(S.docVer) + '</button>';
     $('[data-kd-meta]').innerHTML = '<span class="mono">' + DATA.doc.id + '</span><span>Nguồn: ' + esc(DATA.doc.source) + '</span><span>Cập nhật ' + fmtDT(S.updated) + ' bởi ' + esc(S.updatedBy) + '</span>';
     $('[data-kd-ver]').innerHTML =
       '<button type="button" class="kd-vseg is-pub" data-kd-versions title="Phiên bản đang được tìm kiếm, trợ lý, KB Graph và Explore sử dụng (Graph ' + S.graphVer + '). Bấm để xem lịch sử."><span class="kd-vdot"></span><b>' + S.docVer + '</b><span>Đang dùng' + (draft ? ' · Có bản nháp' : '') + '</span></button>' +

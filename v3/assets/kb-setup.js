@@ -162,12 +162,12 @@
       '</tbody></table><div class="sw-tbar"><button type="button" class="btn btn-secondary btn-sm" data-sw-padd="' + kind + '">+ Thêm thuộc tính</button></div>';
   }
   function ontEditor(o) {
-    var tabs = [['triples', 'Triple', o.triples.filter(function (t) { return t[0] && t[1] && t[2]; }).length], ['ents', 'Entity Types', o.ents.length], ['rels', 'Relationship Types', o.rels.length], ['eprops', 'Entity Properties', ''], ['rprops', 'Relationship Properties', '']];
-    var body = sub === 'ents' ? entsTab(o) : sub === 'rels' ? relsTab(o) : sub === 'eprops' ? propsTab(o, 'ent') : sub === 'rprops' ? propsTab(o, 'rel') : triples(o);
+    var tabs = [['triples', 'Triple', o.triples.filter(function (t) { return t[0] && t[1] && t[2]; }).length], ['ents', 'Entity Types', o.ents.length], ['rels', 'Relationship Types', o.rels.length], ['eprops', 'Entity Properties', ''], ['rprops', 'Relationship Properties', ''], ['graph', 'Đồ thị', '']];
+    var body = sub === 'ents' ? entsTab(o) : sub === 'rels' ? relsTab(o) : sub === 'eprops' ? propsTab(o, 'ent') : sub === 'rprops' ? propsTab(o, 'rel') : sub === 'graph' ? '<p class="muted text-sm sw-hint">Đồ thị theo type: mỗi nút là một Entity Type, mỗi mũi tên là một Relationship Type (theo Triple). Sửa ở các tab bên cạnh.</p>' + graph(o, 960, 520) + legend : triples(o);
+    var legend = '<div class="sw-glegend muted text-xs"><span><i class="sw-dot"></i>Entity Type</span><span><i class="sw-dot is-solo"></i>Độc lập (chưa có quan hệ)</span><span>→ Relationship Type</span></div>';
     return (o.from ? '<div class="banner banner-info sw-from"><span>Đã sao chép từ <b>' + esc(o.from.name) + '</b> (' + esc(o.from.ver) + ') lúc ' + esc(o.from.at) + '. Đây là bản độc lập của KB này: thay đổi ở KB nguồn không ảnh hưởng.</span></div>' : '') +
-      '<div class="sw-ont"><div class="sw-ont-main"><nav class="qh-nav sw-tabs" role="tablist">' + tabs.map(function (t) { return '<button type="button" role="tab" data-sw-sub="' + t[0] + '" aria-selected="' + (t[0] === sub) + '">' + t[1] + (t[2] !== '' ? ' <span class="chip chip-neutral">' + t[2] + '</span>' : '') + '</button>'; }).join('') + '</nav><div class="sw-sub">' + body + '</div></div>' +
-      '<aside class="card sw-gbox"><div class="sw-gh"><b>Xem trước đồ thị</b><span class="muted text-xs">' + o.ents.length + ' Entity Type · ' + o.rels.length + ' Relationship Type</span></div>' + graph(o, 340, 300) +
-      '<div class="sw-glegend muted text-xs"><span><i class="sw-dot"></i>Entity Type</span><span><i class="sw-dot is-solo"></i>Độc lập (chưa có quan hệ)</span><span>→ Relationship Type</span></div></aside></div>';
+      '<div class="sw-ont' + (sub === 'graph' ? ' is-full' : '') + '"><div class="sw-ont-main"><nav class="qh-nav sw-tabs" role="tablist">' + tabs.map(function (t) { return '<button type="button" role="tab" data-sw-sub="' + t[0] + '" aria-selected="' + (t[0] === sub) + '">' + t[1] + (t[2] !== '' ? ' <span class="chip chip-neutral">' + t[2] + '</span>' : '') + '</button>'; }).join('') + '</nav><div class="sw-sub">' + body + '</div></div>' + (sub === 'graph' ? '' :
+      '<aside class="card sw-gbox"><div class="sw-gh"><b>Xem trước đồ thị</b><span class="muted text-xs">' + o.ents.length + ' Entity Type · ' + o.rels.length + ' Relationship Type</span></div>' + graph(o, 340, 300) + legend + '</aside>') + '</div>';
   }
   function copyPane() {
     var others = KB.all().filter(function (k) { return k.id !== W.kb.id; });
@@ -193,9 +193,8 @@
 
   /* ---------- Step 2: Metadata Definition (the same table as Quality › Metadata Definition and the Tạo KB popup) ---------- */
   function step2() {
-    return '<div class="sw-intro"><h3>Định nghĩa metadata cho tài liệu</h3><p class="muted">Các trường dùng chung trong KB này: kiểu dữ liệu, bắt buộc hay tùy chọn, và giá trị của KB mà tài liệu tự kế thừa. Khi tải tài liệu lên, mỗi tài liệu nhận giá trị cho các trường này.</p></div>' + MD.table(S.meta);
+    return '<div class="sw-intro"><h3>Định nghĩa metadata cho tài liệu</h3><p class="muted">Các trường dùng chung trong KB này: kiểu dữ liệu, bắt buộc hay tùy chọn, và giá trị của KB mà tài liệu tự kế thừa. Khi tải tài liệu lên, mỗi tài liệu nhận giá trị cho các trường này.</p></div><div data-md-ed></div>';
   }
-  function metaChanged(msg) { S.visited[2] = true; save(); err(''); RR(); if (msg) W.toast(msg); }
 
   /* ---------- Step 3 / upload dialog: Upload Documents ---------- */
   function kindOf(name) { var e = (name.split('.').pop() || '').toLowerCase(); return /^docx?$/.test(e) ? 'word' : /^pptx?$/.test(e) ? 'ppt' : /^(xlsx?|csv)$/.test(e) ? 'xls' : /^(png|jpe?g|tiff?)$/.test(e) ? 'img' : 'pdf'; }
@@ -325,6 +324,7 @@
     dlg.querySelector('[data-sw-skip]').hidden = step === 3;
     dlg.querySelector('[data-sw-next]').textContent = step === 3 ? 'Hoàn tất thiết lập' : 'Tiếp tục →';
     if (step === 3) bulk();
+    if (step === 2) MD.editor(b.querySelector('[data-md-ed]'), S.meta, function () { S.visited[2] = true; save(); err(''); });   /* same inline table as the KB popup */
     focusNew(dlg);
   }
   function err(m) { var e = H && H.querySelector('[data-sw-err]'); if (!e) return; e.textContent = m || ''; e.hidden = !m; }
@@ -364,7 +364,7 @@
     dlg.innerHTML = '<div class="sw-head"><div class="grow">' + head + '</div><button type="button" class="icon-btn" data-sw-exit aria-label="Lưu và đóng">✕</button></div>' +
       (solo ? '' : '<div data-sw-stepper></div>') + '<div class="sw-body" data-sw-body></div><div class="sw-foot"><p class="sw-err" role="alert" data-sw-err hidden></p><span class="grow"></span>' + foot + '</div>';
     document.body.appendChild(dlg);
-    if (!solo) { bindOnt(dlg, function () { err(''); render(); }); MD.bind(dlg, function () { return S.meta; }, metaChanged); }
+    if (!solo) bindOnt(dlg, function () { err(''); render(); });
     bindEdit(dlg); bindNav();
     dlg.addEventListener('cancel', function (e) { e.preventDefault(); exit(); });
     render(); dlg.showModal(); tick();
@@ -555,10 +555,16 @@
     function rr() {
       var e = S.meta.length ? metaErr(S.meta) : '', st = W.kb.created ? stat(S, 2) : e ? 'prog' : 'done';
       box.innerHTML = '<div class="sw-tabhead"><div class="grow"><h2>Metadata Definition</h2><p class="muted text-sm">Các trường metadata dùng chung cho tài liệu của Knowledge Base, cùng bảng với popup Tạo / Chỉnh sửa KB. Tài liệu kế thừa Giá trị của KB khi chưa có giá trị riêng. Thay đổi được lưu tự động.</p></div>' +
-        '<span class="chip ' + STAT[st][1] + '">' + STAT[st][0] + '</span></div>' + (e ? '<p class="sw-tabwarn text-sm" role="status">' + esc(e) + '</p>' : '') + '<div class="card sw-qont sw-mcard">' + MD.table(S.meta) + '</div>';
+        '<span class="chip ' + STAT[st][1] + '" data-md-st>' + STAT[st][0] + '</span></div><div class="card sw-qont sw-mcard" data-md-ed></div>';
+      /* same inline table as the Tạo / Chỉnh sửa Knowledge Base popup; saved on each change */
+      var ed = MD.editor(box.querySelector('[data-md-ed]'), S.meta, function (k) {
+        save(); KB.save(W.kb.id, { meta: MD.pairs(S.meta) });
+        if (k !== 'input') ed.validate();
+        var s2 = W.kb.created ? stat(S, 2) : (S.meta.length && metaErr(S.meta)) ? 'prog' : 'done', c = box.querySelector('[data-md-st]'); c.className = 'chip ' + STAT[s2][1]; c.textContent = STAT[s2][0];
+      });
+      ed.validate();
     }
     RR = rr; RS = function () {};
-    MD.bind(box, function () { return S.meta; }, function (msg) { save(); KB.save(W.kb.id, { meta: MD.pairs(S.meta) }); rr(); if (msg) W.toast(msg); });
     rr();
   }
 

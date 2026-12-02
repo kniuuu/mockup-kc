@@ -21,7 +21,7 @@
   function startRun(names, ids) {
     var list = runs(), id = String(4900 + list.length * 3 + Math.floor(Math.random() * 3)), now = new Date();
     var wait = !ontReady();
-    list.unshift({ id: id, t0: wait ? null : Date.now(), wait: wait, at: now.toISOString().slice(0, 16), h: now.getHours(), m: now.getMinutes(), files: names, ids: ids || null, fresh: fresh(), done: false });
+    list.unshift({ id: id, kbName: W.kb.name, ms: RUN_MS, t0: wait ? null : Date.now(), wait: wait, at: now.toISOString().slice(0, 16), h: now.getHours(), m: now.getMinutes(), files: names, ids: ids || null, fresh: fresh(), done: false });
     store(list);
     if (fresh() && !wait) KB.save(W.kb.id, { proc: { at: list[0].at, n: names.length } });
     if (wait) KB.addLog(W.kb.id, { k: 'doc', t: 'Construction #' + id + ' chờ ontology', d: 'Job tự chạy khi ontology hợp lệ' });
@@ -69,19 +69,6 @@
     }, wait);
   }
 
-  /* the upload jobs, shown in the Construction job table (tj-kb.js) next to the sample runs */
-  function toJobs() {
-    var TJ = window.ECP_TJ; if (!TJ || !TJ.JOBS) return;
-    runs().forEach(function (r) {
-      var el = r.wait ? 0 : Math.min(1, (Date.now() - r.t0) / RUN_MS), n = r.files.length, ok = r.done ? n : Math.floor(n * el);
-      TJ.JOBS.unshift({ id: r.id, trigger: ['tj.manualUpload', 'Tải lên'], sourceName: 'Tải lên thủ công', kb: W.kb.id, kbName: W.kb.name, source: 'upload', status: r.done ? 'done' : r.wait ? 'queued' : 'running', note: r.wait ? ['tj.waitOntology', 'Chờ ontology hợp lệ'] : null, total: n, ok: ok, err: 0, day: 0, start: [r.h, r.m], dur: r.wait ? null : Math.round(RUN_MS / 1000) });
-      if (TJ.NAMED) TJ.NAMED[r.id] = r.files.map(function (f, i) {
-        var st = r.done || i < ok ? 'done' : i === ok && !r.wait ? 'processing' : 'waiting';
-        return { id: 'DOC-' + String(800000 + (+r.id) * 10 + i).slice(1), name: f, mb: 1.2 + i * 0.4, change: 'new', st: st, pct: st === 'processing' ? 50 : null, stage: st === 'done' ? TJ.STAGES.length : st === 'processing' ? 2 : 0, at: [r.h, r.m, i * 2], info: {} };
-      });
-    });
-  }
-
   /* sample KBs: the simple upload dialog (sample files, KB metadata shown as inherited) */
   function upload() {
     if (W.kb.created && window.KBSetup) return KBSetup.upload();
@@ -121,6 +108,6 @@
     if (new URLSearchParams(location.search).get('mock') === 'reset') store([]);
     var d = settle();
     if (d.length) { try { sessionStorage.setItem('ecp-v3-flash', 'Construction #' + d[0].id + ' hoàn tất: ' + d[0].files.length + ' tài liệu đã xử lý.'); } catch (e) {} location.reload(); return; }
-    resume(); toJobs(); later();
+    resume(); if (window.ECP_TJ) ECP_TJ.uploads(); later();   /* the Construction job table lists them (tj-data.js) */
   });
 })();
