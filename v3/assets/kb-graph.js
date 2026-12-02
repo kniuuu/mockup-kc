@@ -171,7 +171,7 @@
   var EVQ = qs.get('evq') ? { id: qs.get('evq'), q: qs.get('evt') || '', st: qs.get('evs') || '' } : null;
   var KD = window.KD = {
     scope: 'kb', mode: MODE, evq: EVQ,
-    ontHref: 'kb-workspace.html?kb=' + Q + '&tab=quality&qv=ontology',
+    ontHref: 'kb-workspace.html?kb=' + Q + '&tab=ontology',
     qualityHref: function (sel) { return 'kb-workspace.html?kb=' + Q + '&tab=quality&qv=graph' + (sel ? '&sel=' + encodeURIComponent(sel) : ''); }, S: S, DATA: { ontology: ONT }, ME: (P.person(P.me() || 'nl') || { name: 'Nguyễn Lan' }).name, ICO: ICO,
     $: $, $$: $$, esc: esc, clone: clone, same: same, norm: norm, hl: hl, byId: byId, nowIso: nowIso, toast: toast, rec: rec, dlg: dlg, confirmDlg: confirmDlg, runJob: runJob,
     fmtDT: function (iso) { return new Intl.DateTimeFormat(lang(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)); },

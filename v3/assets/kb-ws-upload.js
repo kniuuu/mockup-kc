@@ -22,8 +22,8 @@
   function fresh() { return KB.isEmpty(W.kb); }
 
   function upload() {
-    /* a KB that has not been through Construction yet: documents (with their metadata) are managed in Setup › Upload Documents */
-    if (fresh() && window.KBSetup) return KBSetup.open(3);
+    /* a KB created here: documents and their metadata (Metadata Definition) are uploaded without the wizard, any time */
+    if (W.kb.created && window.KBSetup) return KBSetup.upload();
     var files = fresh() ? NEWKB_FILES : MORE_FILES, meta = W.kb.meta || [], d = document.createElement('dialog'), extra = [];
     d.className = 'q-dialog up-dlg'; d.setAttribute('aria-labelledby', 'up-t'); d.setAttribute('data-i18n-skip', '');
     d.innerHTML = '<div class="kf-head"><h2 id="up-t">Tải tài liệu lên · ' + W.esc(W.kb.name) + '</h2><button class="icon-btn" type="button" data-x aria-label="Đóng">✕</button></div>' +
@@ -65,6 +65,7 @@
   var timer = null;
   function finish(run) {
     run.done = true; store(run);
+    if (W.kb.created && window.KBSetup) KBSetup.markBuilt(W.kb.id);
     if (run.fresh) {
       var o = W.kb.ontology === 'global' ? 'tin-dung-dn' : W.kb.ontology;
       KB.save(W.kb.id, { ready: true, proc: null, ontology: o, docsN: run.files.length });
@@ -74,7 +75,8 @@
   }
   function runBox() {
     var box = document.querySelector('[data-up-run]'), run = load(); if (!box) return;
-    if (!run && fresh() && window.KBSetup) { var su = KBSetup.state(W.kb.id); if (su && su.finished && su.docs.length) return pending(box, su.docs.map(function (x) { return x.name; }), 'Thiết lập ban đầu'); }
+    /* a KB created here: Construction checks its prerequisites (valid ontology, at least one document) before it runs */
+    if (W.kb.created && window.KBSetup && !(run && !run.pending && !run.done)) { var inf = KBSetup.docInfo(W.kb.id); if (!run || !run.done || run.closed || (inf && inf.fresh.length)) return prereq(box, inf); }
     if (run && run.pending) return pending(box, run.files, 'Sources');
     if (!run || run.closed) { box.innerHTML = ''; return; }
     var i = run.done ? STEPS.length : Math.min(STEPS.length, Math.floor((Date.now() - run.t0) / STEP_MS));
@@ -96,9 +98,29 @@
       '<ul class="up-plist">' + names.map(function (n) { return '<li>' + W.esc(n) + '</li>'; }).join('') + '</ul>' +
       '<p class="muted text-sm">Construction chạy ' + STEPS.length + ' bước: ' + STEPS.map(function (s) { return s[0]; }).join(' → ') + '. Kết quả (Candidate Graph, chunk, AI Issues) hiện ở Quality.</p></section>';
   }
+  function prereq(box, inf) {
+    var q = 'kb-workspace.html?kb=' + encodeURIComponent(W.kb.id), docs = inf ? inf.docs : [], nw = inf ? inf.fresh : [];
+    var line = function (ok, t, d, href, a) { return '<li class="' + (ok ? 'is-ok' : 'is-no') + '"><span class="up-ck" aria-hidden="true">' + (ok ? '✓' : '✕') + '</span><span class="grow"><b>' + t + '</b><span class="muted text-sm">' + d + '</span></span>' + (ok ? '' : '<a class="btn btn-secondary btn-sm" href="' + href + '">' + a + '</a>') + '</li>'; };
+    box.innerHTML = '<section class="card up-run up-pend"><div class="up-rhead"><div><b>' + (nw.length ? nw.length + ' tài liệu chờ xử lý' : 'Chạy Construction') + '</b><span class="muted text-sm"> · Construction chỉ chạy khi bạn bấm, không tự chạy sau khi tải tài liệu</span></div><span class="grow"></span><button type="button" class="btn btn-primary btn-sm" data-up-start>Chạy Construction</button></div>' +
+      '<p class="up-err" role="alert" data-up-err hidden></p>' +
+      '<ul class="up-pre" aria-label="Điều kiện chạy Construction">' +
+        line(inf && inf.ontOk, 'Ontology hợp lệ', inf && inf.ontOk ? 'Construction trích xuất entity và relationship theo ontology của KB.' : W.esc(inf ? inf.ontErr : 'KB chưa có ontology.'), q + '&tab=ontology', 'Mở Ontology') +
+        line(docs.length > 0, 'Có ít nhất một tài liệu', docs.length ? docs.length + ' tài liệu trong Sources' + (nw.length ? ', ' + nw.length + ' chưa xử lý' : ', tất cả đã xử lý') : 'KB chưa có tài liệu nguồn.', q + '&tab=sources', 'Tải tài liệu lên') +
+        (inf && inf.miss ? '<li class="is-warn"><span class="up-ck" aria-hidden="true">!</span><span class="grow"><b>' + inf.miss + ' tài liệu thiếu metadata bắt buộc</b><span class="muted text-sm">Không chặn Construction; nên gán đủ để tìm kiếm và lọc theo metadata chính xác.</span></span><a class="btn btn-ghost btn-sm" href="' + q + '&amp;tab=sources">Gán metadata</a></li>' : '') +
+      '</ul>' + (nw.length ? '<ul class="up-plist">' + nw.map(function (x) { return '<li>' + W.esc(x.name) + '</li>'; }).join('') + '</ul>' : '') +
+      '<p class="muted text-sm">Construction chạy ' + STEPS.length + ' bước: ' + STEPS.map(function (s) { return s[0]; }).join(' → ') + '. Kết quả (Candidate Graph, chunk, AI Issues) hiện ở Quality.</p></section>';
+  }
   function start() {
     var run = load(), now = new Date().toISOString().slice(0, 16);
-    if (!run || run.done) { var su = KBSetup.state(W.kb.id); run = { at: now, files: su.docs.map(function (x) { return x.name; }), fresh: true, meta: [], id: 'TJ-' + (4900 + Math.floor(Math.random() * 90)) }; }
+    if (W.kb.created && window.KBSetup) {
+      var inf = KBSetup.docInfo(W.kb.id), errs = [];
+      if (!inf || !inf.ontOk) errs.push('Ontology chưa hợp lệ: ' + (inf ? inf.ontErr : 'KB chưa có ontology.') + ' Hoàn tất ở tab Ontology.');
+      if (!inf || !inf.docs.length) errs.push('KB chưa có tài liệu. Tải ít nhất một tài liệu lên ở Sources.');
+      else if (!inf.fresh.length) errs.push('Tất cả tài liệu đã được xử lý. Tải thêm tài liệu để chạy Construction lần nữa.');
+      if (errs.length) { var e = document.querySelector('[data-up-err]'); e.innerHTML = '<b>Chưa thể chạy Construction.</b> ' + errs.map(W.esc).join(' '); e.hidden = false; return; }
+      run = { at: now, files: inf.fresh.map(function (x) { return x.name; }), fresh: fresh(), meta: [], id: 'TJ-' + (4900 + Math.floor(Math.random() * 90)) };
+    }
+    else if (!run || run.done) { var su = KBSetup.state(W.kb.id); run = { at: now, files: su.docs.map(function (x) { return x.name; }), fresh: true, meta: [], id: 'TJ-' + (4900 + Math.floor(Math.random() * 90)) }; }
     run.pending = false; run.t0 = Date.now(); run.at = now; store(run);
     if (run.fresh) KB.save(W.kb.id, { proc: { at: run.at, n: run.files.length } });
     runBox();

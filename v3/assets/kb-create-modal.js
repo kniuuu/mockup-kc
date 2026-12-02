@@ -23,7 +23,7 @@
         var r = KB.create(F.values());
         busy = false; ok.disabled = false; ok.textContent = 'Tạo KB';
         if (r.err) { F.error(r.err, r.field === 'name' ? 'name' : 'form'); if (r.field === 'name') d.querySelector('#kf-name').focus(); return; }
-        location.href = 'kb-workspace.html?kb=' + encodeURIComponent(r.kb.id) + '&tab=overview&created=1&setup=1';   /* v3: straight into the Initial Setup Wizard */
+        location.href = 'kb-workspace.html?kb=' + encodeURIComponent(r.kb.id) + '&tab=overview&created=1';   /* v3: KB Overview with its Setup Checklist; the wizard stays optional */
       }, 400);
     });
     d.showModal();

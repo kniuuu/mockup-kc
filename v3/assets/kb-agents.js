@@ -1,4 +1,5 @@
-/* KB workspace › Settings tab (kb-workspace.html?kb=<id>&tab=settings&s=people|agents).
+/* KB workspace › Settings tab (kb-workspace.html?kb=<id>&tab=settings&s=meta|people|agents).
+   Metadata Definition: the KB's document metadata fields (kb-setup.js, also step 2 of the optional setup wizard).
    People access: read-only summary of human access (changed with the Share button in the header, share.js).
    Agent Access: AI Agents the KB Owner authorizes to retrieve (read-only) from this KB. Two identity types:
    User-bound (Agent ID + its registered user, verified against the CI agent registry) and Anonymous (Agent ID only,
@@ -60,6 +61,7 @@
     info: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg>',
     x: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
     ws: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></svg>',
+    tag: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg>',
     lock: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
     plus: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
     search: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'
@@ -68,17 +70,16 @@
   var owner, root, sub, f = { q: '', type: '', status: '' };
 
   function settings(pane) {
-    load(); root = pane; owner = SH.isOwner(kb);
-    sub = qs.get('s') === 'agents' ? 'agents' : 'people';
+    load(); root = pane; owner = true;   /* v3: every user of the KB may manage Agent Access */
+    sub = ['people', 'agents'].indexOf(qs.get('s')) !== -1 ? qs.get('s') : 'meta';
     pane.classList.add('ks-settings');
     paint();
     document.addEventListener('ecp-share-changed', function () { if (sub === 'people') paint(); });
   }
   function paint() {
-    root.innerHTML = '<div class="kset"><nav class="card kset-nav" aria-label="Knowledge Base settings"><p class="kset-nh">Access</p><ul>' +
-      [['people', 'People access', ICO.ws], ['agents', 'Agent Access', ICO.bot]].map(function (s) {
-        return '<li><a href="kb-workspace.html?kb=' + encodeURIComponent(kb.id) + '&amp;tab=settings&amp;s=' + s[0] + '" data-sub="' + s[0] + '"' + (s[0] === sub ? ' aria-current="page"' : '') + '>' + s[2] + s[1] + '</a></li>';
-      }).join('') + '</ul></nav><div class="kset-body" data-kset-body></div></div>';
+    var item = function (s) { return '<li><a href="kb-workspace.html?kb=' + encodeURIComponent(kb.id) + '&amp;tab=settings&amp;s=' + s[0] + '" data-sub="' + s[0] + '"' + (s[0] === sub ? ' aria-current="page"' : '') + '>' + s[2] + s[1] + '</a></li>'; };
+    root.innerHTML = '<div class="kset"><nav class="card kset-nav" aria-label="Knowledge Base settings"><p class="kset-nh">Knowledge Base</p><ul>' + item(['meta', 'Metadata Definition', ICO.tag]) + '</ul>' +
+      '<p class="kset-nh">Access</p><ul>' + [['people', 'People access', ICO.ws], ['agents', 'Agent Access', ICO.bot]].map(item).join('') + '</ul></nav><div class="kset-body" data-kset-body></div></div>';
     $$('[data-sub]', root).forEach(function (a) {
       a.addEventListener('click', function (e) {
         e.preventDefault(); sub = a.getAttribute('data-sub');
@@ -86,7 +87,7 @@
         paint();
       });
     });
-    if (sub === 'people') people(); else agents();
+    if (sub === 'meta') window.KBSetup.metadataPanel($('[data-kset-body]', root)); else if (sub === 'people') people(); else agents();
   }
 
   /* ---------- People access (summary; changes go through Share) ---------- */
@@ -286,6 +287,4 @@
   }
 
   W.settings = settings;
-  /* v3: Agent Access shown inside Explorer (no Settings tab); every user may manage it */
-  W.agentAccess = function (pane) { load(); owner = true; root = pane; sub = 'agents'; pane.innerHTML = '<div class="kset-body" data-kset-body></div>'; agents(); };
 })();

@@ -1,17 +1,15 @@
 /* KB workspace (v3) · tab Quality: the single place to inspect, correct and govern processed knowledge.
    Secondary tabs (?qv=): Candidate Graph (kb-graph.html in candidate mode: edit entities / relationships, save, publish),
-   Ontology (Ontology Studio embedded: table of Entity / Relationship Types + studio graph), Nội dung tài liệu & Chunks
+   Nội dung tài liệu & Chunks
    (per document: parsed content → chunks → extracted entities / relationships, kb-document.html?view=quality) and
    AI Issues (kb-ws-quality.js, incl. Trùng lặp và thay thế tài liệu). The published graph is never edited here directly. */
 (function () {
   var W, pane, sub, P = window.ECP_KB;
   var SUB = [
     ['graph', 'Candidate Graph', '<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><circle cx="9" cy="18" r="2.5"/><path d="M8.2 7.2 15.6 7.6M7 8.3l1.6 7.4M16.6 10l-5.8 6.4"/>'],
-    ['ontology', 'Ontology', '<circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M12 7v5M12 12l-6 5M12 12l6 5"/>'],
     ['content', 'Nội dung tài liệu & Chunks', '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 12h6M10 16h6"/>'],
     ['issues', 'AI Issues', '<path d="M12 3 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/>']
   ];
-  var ONT_Q = { 'tin-dung-dn': 'tddn', 'the-tin-dung': 'the' };
   /* stage tabs of one document: original → parsed content → chunks → extracted entities / relationships */
   var STAGE = [['source', 'Tài liệu gốc', 'Sources · chỉ xem'], ['preview', 'Nội dung đã parse', 'Heading, đoạn văn, bảng'], ['chunks', 'Chunks', 'Ranh giới chunk, vị trí nguồn'], ['graph', 'Entity & Relationship', 'Trích xuất từ từng chunk']];
   var doc, stage;
@@ -29,21 +27,13 @@
   }
   function emptyKb() {
     return '<section class="card empty"><h2 class="empty-title">Chưa có tri thức để kiểm tra</h2><p class="empty-body">Candidate Graph, nội dung đã parse, chunk và AI Issues xuất hiện sau khi tài liệu tải lên đi qua Construction. Ontology có thể chuẩn bị trước.</p>' +
-      '<div class="empty-actions"><button class="btn btn-primary" type="button" data-upload-q>Tải tài liệu lên</button><button class="btn btn-secondary" type="button" data-qv="ontology">Mở Ontology</button></div></section>';
+      '<div class="empty-actions"><button class="btn btn-primary" type="button" data-upload-q>Tải tài liệu lên</button><a class="btn btn-secondary" href="kb-workspace.html?kb=' + encodeURIComponent(W.kb.id) + '&amp;tab=ontology">Mở Ontology</a></div></section>';
   }
   function frame(src, title) { return '<iframe class="ws-frame qh-frame" title="' + title + '" src="' + src + '"></iframe>'; }
 
   function body() {
     var b = pane.querySelector('[data-qh-body]'), q = encodeURIComponent(W.kb.id), empty = P.isEmpty(W.kb);
     b.className = 'qh-body is-' + sub;
-    if (sub === 'ontology') {
-      /* v3: a KB created here owns its ontology (Setup step 1): edit it in place */
-      if (W.kb.created && window.KBSetup && KBSetup.state(W.kb.id)) { b.innerHTML = '<div data-sw-qont></div>'; KBSetup.ontologyPanel(b.querySelector('[data-sw-qont]')); return; }
-      var o = ONT_Q[W.kb.ontology];
-      b.innerHTML = '<div class="qh-note"><b>Ontology của KB:</b> ' + W.esc(P.ontName(W.kb.ontology)) + '. Bảng là cách chính để xem và quản lý Entity Type, Relationship Type, thuộc tính và ràng buộc; nút đồ thị ở góc phải mở chế độ studio. Sửa ontology ngay tại đây, không cần sang màn khác.</div>' +
-        frame('config-ontology.html?embed=1' + (o ? '&kb=' + o : ''), 'Ontology');
-      return;
-    }
     if (empty) { b.innerHTML = emptyKb(); return; }
     if (sub === 'graph') {
       var x = '';

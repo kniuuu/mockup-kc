@@ -2,10 +2,10 @@
    ?ev=api (default) API Playground: a catalog of the KB's APIs (Retrieve, Graph), each with method, endpoint, parameters,
      a JSON body editor, Run and the response / error. Runs against the selected KB and its PUBLISHED graph (ECP_V3KG). No history.
    ?ev=graph Published Graph: kb-graph.html read-only (zoom, pan, search, filter, Lexical / Semantic layers); edits go to Quality.
-   ?ev=agents Agent Access: the AI Agents allowed to call Retrieve on this KB (kb-agents.js). */
+   Agent Access lives in the Settings tab (kb-agents.js). */
 (function () {
   var W, pane, sub, cur = 'hybrid', K = window.ECP_V3KG, P = window.ECP_KB;
-  var SUB = [['api', 'API Playground'], ['graph', 'Published Graph'], ['agents', 'Agent Access']];
+  var SUB = [['api', 'API Playground'], ['graph', 'Published Graph']];
   var BASE = '/v1/knowledge-bases/{kb_id}';
   var API = {
     hybrid: { g: 'Retrieve', name: 'Hybrid Search', m: 'POST', path: BASE + '/retrieve/hybrid-search', desc: 'Tìm chunk liên quan bằng kết hợp BM25 (từ khóa) và vector (ngữ nghĩa). Trả về chunk, điểm và vị trí nguồn.',
@@ -125,15 +125,13 @@
       b.innerHTML = '<iframe class="ws-frame qh-frame" title="Published Graph" src="kb-graph.html?embed=1&kb=' + q + (W.qs.get('sel') ? '&sel=' + encodeURIComponent(W.qs.get('sel')) : '') + '"></iframe>';
       return;
     }
-    if (sub === 'agents') { b.innerHTML = '<div class="xp-agents"></div>'; W.agentAccess(b.firstChild); return; }
     playground(b);
   }
   function render() { pane.innerHTML = nav() + '<div data-xv-body></div>'; body(); }
 
   window.KBWS.explorer = function (p) {
     W = window.KBWS; pane = p;
-    var o = W.qs.get('tab');
-    sub = W.qs.get('ev') || (o === 'ontology' ? 'graph' : o === 'settings' ? 'agents' : 'api');
+    sub = W.qs.get('ev') || 'api';
     if (!SUB.some(function (s) { return s[0] === sub; })) sub = 'api';
     if (W.qs.get('api') && API[W.qs.get('api')]) cur = W.qs.get('api');
     pane.classList.add('qh-pane');
