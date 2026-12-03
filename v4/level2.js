@@ -7,7 +7,7 @@
   function head(t, p, acts) { return '<div class="page-h"><div><h1 style="font-size:19px">' + t + '</h1>' + (p ? '<p>' + p + '</p>' : '') + '</div>' + (acts ? '<div class="acts">' + acts + '</div>' : '') + '</div>'; }
   function unpub(k) { return k.id === 'credit' ? D.CLOG.filter(function (c) { return c.v === 'Unpublished'; }) : []; }
   function bump(v) { var m = /v(\d+)(?:\.(\d+))?/.exec(v || 'v0'); return +m[1] === 0 ? 'v1.0' : 'v' + m[1] + '.' + ((+m[2] || 0) + 1); }
-  window.L2U = { docs: docs, canEdit: canEdit, head: head };
+  window.L2U = { docs: docs, canEdit: canEdit, head: head, srcFilter: function (st) { SF.q = SF.type = SF.src = ''; SF.st = st; PAGER.src = 1; }, cTab: function (t) { CTAB = t; } };
 
   /* ---------- publish (header action) ---------- */
   KBACT.publish = function (k) {
@@ -66,7 +66,7 @@
     ds.forEach(function (d) { types[d.type] = 1; srcs[d.src] = 1; });
     var h = head('Sources', 'Documents in this Knowledge Base. Open a document to see its content, chunks, knowledge and history.', canEdit(k) ? (k.source.indexOf('Upload') ? '<button type="button" class="btn" data-sync>' + I('refresh') + 'Sync now</button>' : '') + '<button type="button" class="btn btn-p" data-upload>' + I('upload') + 'Upload documents</button>' : '') +
       '<div class="toolbar"><label class="search"><span class="sr">Search documents</span>' + I('search') + '<input class="inp" id="sr-q" placeholder="Search documents" value="' + esc(SF.q) + '"></label>' +
-      '<select class="sel" id="sr-st" aria-label="Status"><option value="">All statuses</option>' + ['Published', 'Draft', 'Processing', 'Failed'].map(function (s) { return '<option' + (SF.st === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select>' +
+      '<select class="sel" id="sr-st" aria-label="Status"><option value="">All statuses</option>' + ['Published', 'Draft', 'Processing', 'Queued', 'Failed'].map(function (s) { return '<option' + (SF.st === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select>' +
       '<select class="sel" id="sr-t" aria-label="File type"><option value="">All file types</option>' + Object.keys(types).map(function (s) { return '<option' + (SF.type === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select>' +
       '<select class="sel" id="sr-s" aria-label="Source"><option value="">All sources</option>' + Object.keys(srcs).map(function (s) { return '<option' + (SF.src === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select><span class="grow"></span><span class="muted sm" data-sr-n></span></div>' +
       '<div class="panel" data-sr-res></div>';

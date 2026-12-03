@@ -18,7 +18,7 @@
     { id: 'digital', name: 'Tín dụng không TSBĐ kênh số', desc: 'Quy định gói giải pháp tín dụng không tài sản bảo đảm trên kênh số cho KHCN và các quyết định sửa đổi, bổ sung.', tags: ['Tín dụng', 'Kênh số'], icon: 'phone', tone: 't2', status: 'Active', ver: 'v1.1', owner: 'nl', role: 'Owner', updated: ago(190), created: '2026-09-02T09:10:00+07:00', accessed: ago(65), docs: 9, chunks: 612, ents: 214, rels: 131, lang: 'Vietnamese', source: 'ECM · /Tín dụng/Kênh số' },
     { id: 'kyc', name: 'Chính sách KYC/AML', desc: 'Quy định nhận biết khách hàng, phòng chống rửa tiền và tài trợ khủng bố áp dụng toàn hệ thống.', tags: ['Tuân thủ', 'AML'], icon: 'shield', tone: 't3', status: 'Active', ver: 'v5.1', owner: 'lh', role: 'Editor', updated: ago(1440), created: '2026-03-11T14:00:00+07:00', accessed: ago(1500), docs: 31, chunks: 3920, ents: 1204, rels: 760, lang: 'Vietnamese', source: 'ECM · /Tuân thủ/KYC-AML' },
     { id: 'deposit', name: 'Sản phẩm tiền gửi KHCN', desc: 'Biểu lãi suất, cẩm nang sản phẩm tiết kiệm, biểu phí và quy định mở tài khoản thanh toán cho khách hàng cá nhân.', tags: ['Bán lẻ', 'Tiền gửi'], icon: 'wallet', tone: 't4', status: 'Active', ver: 'v1.2', owner: 'pm', role: 'Viewer', updated: ago(2880), created: '2026-06-20T08:30:00+07:00', accessed: ago(2950), docs: 14, chunks: 1130, ents: 402, rels: 233, lang: 'Vietnamese', source: 'S3 · ecp-landing/nhbl/tien-gui' },
-    { id: 'card', name: 'Sản phẩm thẻ tín dụng', desc: 'Thông tin sản phẩm, biểu phí, ưu đãi và quy trình phát hành thẻ tín dụng cá nhân.', tags: ['Thẻ', 'Bán lẻ'], icon: 'card', tone: 't2', status: 'Draft', ver: 'v0.9', owner: 'pm', role: 'Editor', updated: ago(4320), created: '2026-11-18T15:45:00+07:00', accessed: ago(4400), docs: 6, chunks: 288, ents: 0, rels: 0, lang: 'Vietnamese', source: 'Upload' },
+    { id: 'card', name: 'Sản phẩm thẻ tín dụng', desc: 'Thông tin sản phẩm, biểu phí, ưu đãi và quy trình phát hành thẻ tín dụng cá nhân.', tags: ['Thẻ', 'Bán lẻ'], icon: 'card', tone: 't2', status: 'Draft', ver: 'v0.9', owner: 'pm', role: 'Editor', updated: ago(4320), created: ago(21600), accessed: ago(4400), docs: 6, chunks: 288, ents: 0, rels: 0, lang: 'Vietnamese', source: 'Upload' },
     { id: 'core', name: 'Hướng dẫn Core Banking', desc: 'Tài liệu vận hành hệ thống Core Banking T24: giao dịch, tham số sản phẩm và xử lý sự cố.', tags: ['Vận hành', 'T24'], icon: 'server', tone: 't3', status: 'Active', ver: 'v4.2', owner: 'vd', role: 'Viewer', updated: ago(8640), created: '2025-11-05T10:00:00+07:00', accessed: ago(10000), docs: 52, chunks: 6105, ents: 1880, rels: 1312, lang: 'Vietnamese', source: 'Confluence · OPS' },
     { id: 'faq', name: 'FAQ Ngân hàng số', desc: 'Câu hỏi thường gặp về MSB mBank, eKYC, chuyển tiền và bảo mật tài khoản trực tuyến.', tags: ['FAQ', 'Kênh số'], icon: 'help', tone: 't4', status: 'Inactive', ver: 'v2.0', owner: 'hn', role: 'Viewer', updated: ago(30240), created: '2025-09-14T10:00:00+07:00', accessed: ago(40000), docs: 4, chunks: 410, ents: 96, rels: 58, lang: 'Vietnamese', source: 'Upload' },
     { id: 'hr', name: 'Quy định nhân sự', desc: 'Nội quy lao động, chính sách lương thưởng, nghỉ phép và đào tạo dành cho cán bộ nhân viên.', tags: ['Nhân sự'], icon: 'users', tone: 't1', status: 'Active', ver: 'v1.4', owner: 'tm', role: 'Viewer', updated: ago(11520), created: '2026-01-08T10:00:00+07:00', accessed: ago(20000), docs: 18, chunks: 1460, ents: 380, rels: 244, lang: 'Vietnamese', source: 'ECM · /Nhân sự' }
@@ -47,6 +47,14 @@
   genDocs('core', ['Hướng dẫn giao dịch tiền gửi T24', 'Tham số sản phẩm vay', 'Xử lý sự cố cuối ngày']);
   genDocs('faq', ['FAQ mBank', 'FAQ eKYC']);
   genDocs('hr', ['Nội quy lao động', 'Chính sách lương thưởng', 'Quy định nghỉ phép']);
+  /* pad every KB to its document count so list, KPIs and status counts agree */
+  KBS.forEach(function (k) { var ds = DOCS[k.id], n = ds.length; for (var i = n; i < k.docs; i++) ds.push({ id: 'd' + (i + 1), name: 'Công văn hướng dẫn số ' + (180 + i * 7) + '/2026/' + k.id.toUpperCase(), type: i % 3 ? 'PDF' : 'DOCX', pages: 3 + i % 9, src: ds[0].src, status: 'Published', ver: 'v1', updated: ago(5000 + i * 1300), by: 'sys', chunks: 24 + i % 30, size: (150 + i * 11) + ' KB' }); });
+  function setSt(kb, id, st, extra) { var d = DOCS[kb].filter(function (x) { return x.id === id; })[0]; d.status = st; d.chunks = 0; d.updated = ago(st === 'Failed' ? 2900 : 20); for (var k in extra || {}) d[k] = extra[k]; }
+  setSt('credit', 'd14', 'Queued'); setSt('credit', 'd20', 'Processing');
+  setSt('kyc', 'd7', 'Processing'); setSt('kyc', 'd8', 'Processing'); setSt('kyc', 'd9', 'Queued'); setSt('kyc', 'd10', 'Queued'); setSt('kyc', 'd11', 'Queued');
+  setSt('card', 'd3', 'Failed', { err: 'File is password-protected. Upload an unlocked copy.', updated: ago(7100) });
+  setSt('core', 'd2', 'Failed', { err: 'Extraction timed out after 15 minutes. Retry or split the document.' });
+  DOCS.credit.filter(function (d) { return d.id === 'd8'; })[0].updated = ago(95);
 
   /* ---------- sample document content (d1) as chunks ---------- */
   var CHUNKS = [
@@ -264,5 +272,26 @@
     { id: 10, at: ago(15000), type: 'share', ic: 'info', unread: false, kb: 'hr', t: 'Trần Minh shared "Quy định nhân sự" with you', d: 'Role: Viewer', go: 'overview' }
   ];
 
-  window.ECP = { NOW: NOW, USERS: USERS, ME: 'nl', KBS: KBS, DOCS: DOCS, CHUNKS: CHUNKS, TYPES: TYPES, NODES: NODES, EDGES: EDGES, ONT: ONT, META: META, DOCMETA: DOCMETA, ISSUES: ISSUES, JOBS: JOBS, HIST: HIST, VERS: VERS, CLOG: CLOG, ACCESS: ACCESS, ROLES: ROLES, APIS: APIS, CRIT: CRIT, QS: QS, GOLDEN: GOLDEN, ACT: ACT, NOTI: NOTI, ago: ago };
+  /* ---------- platform overview fixtures ---------- */
+  /* open AI Issues per KB as [high, medium, low]; credit is computed from ISSUES */
+  var ISSUE_KB = { kyc: [2, 4, 3], digital: [0, 3, 1], core: [1, 2, 3], deposit: [0, 1, 1] };
+  /* latest evaluation per KB (credit comes from its own Criteria & Results) */
+  var EVAL_KB = { digital: { pass: 8, total: 10, run: 'RUN-6', at: ago(260) } };
+  /* documents processed / failed per day, newest first (day 0 = today), 90 days */
+  var SERIES = [];
+  for (var di = 0; di < 90; di++) { var p = [1, 3, 0, 1, 0, 0, 2, 1, 0, 2, 0, 0, 0, 1][di % 14] + (di % 23 === 4 ? 6 : 0); SERIES.push({ day: di, p: di === 0 ? 2 : di === 1 ? 6 : p, f: di === 0 || di === 2 || di === 5 || di === 33 || di === 61 ? 1 : 0 }); }
+  var FEED = [
+    { at: ago(95), kb: 'credit', st: 'err', type: 'Job failed', t: 'Processing failed: “Quyết định sửa đổi hạn mức SME 2026”', go: 'construction' },
+    { at: ago(96), kb: 'credit', st: '', type: 'Document uploaded', by: 'nl', t: 'Nguyễn Lan uploaded “Quyết định sửa đổi hạn mức SME 2026”', go: 'sources' },
+    { at: ago(150), kb: 'credit', st: 'warn', type: 'Issue detected', t: '4 new AI Issues detected, 1 high severity', go: 'issues' },
+    { at: ago(260), kb: 'digital', st: 'ok', type: 'Evaluation completed', t: 'Evaluation RUN-6 completed: 8 of 10 questions passed', go: 'results' },
+    { at: ago(300), kb: 'kyc', st: '', type: 'KB updated', by: 'lh', t: 'Lê Hoa added metadata field “Risk level”', go: 'metadata' },
+    { at: ago(1440), kb: 'credit', st: 'ok', type: 'Job completed', t: 'Sync completed: 6 documents processed', go: 'construction' },
+    { at: ago(1500), kb: 'kyc', st: 'ok', type: 'Issue resolved', by: 'nl', t: 'Nguyễn Lan resolved ISS-212 · duplicate watchlist entry', go: 'issues' },
+    { at: ago(2900), kb: 'core', st: 'err', type: 'Job failed', t: 'Processing failed: “Tham số sản phẩm vay” (extraction timed out)', go: 'construction' },
+    { at: ago(4380), kb: 'credit', st: 'ok', type: 'KB updated', by: 'nl', t: 'Nguyễn Lan published version v2.3', go: 'versions' },
+    { at: ago(21600), kb: 'card', st: '', type: 'KB created', by: 'pm', t: 'Phạm Mai created Knowledge Base “Sản phẩm thẻ tín dụng”', go: 'overview' }
+  ];
+
+  window.ECP = { ISSUE_KB: ISSUE_KB, EVAL_KB: EVAL_KB, SERIES: SERIES, FEED: FEED, NOW: NOW, USERS: USERS, ME: 'nl', KBS: KBS, DOCS: DOCS, CHUNKS: CHUNKS, TYPES: TYPES, NODES: NODES, EDGES: EDGES, ONT: ONT, META: META, DOCMETA: DOCMETA, ISSUES: ISSUES, JOBS: JOBS, HIST: HIST, VERS: VERS, CLOG: CLOG, ACCESS: ACCESS, ROLES: ROLES, APIS: APIS, CRIT: CRIT, QS: QS, GOLDEN: GOLDEN, ACT: ACT, NOTI: NOTI, ago: ago };
 })();

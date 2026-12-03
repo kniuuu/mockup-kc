@@ -41,7 +41,7 @@
   }
 
   /* ---------- sidebar ---------- */
-  function brand() { return '<div class="brand"><span class="brand-mark" aria-hidden="true">ECP</span><span class="brand-name">Context Platform<small>Knowledge workspace</small></span></div>'; }
+  function brand() { return '<a class="brand" href="#overview" aria-label="MSB Context Platform home"><img class="logo logo-light" src="assets/msb_logo_black.svg" alt="MSB" height="20"><img class="logo logo-dark" src="assets/msb_logo_white.svg" alt="MSB" height="20"><img class="logo-symbol" src="assets/msb_symbol.svg" alt="MSB" width="34" height="20"><span class="brand-name">Context<br>Platform</span></a>'; }
   function navItem(href, label, icon, on, extra) { return '<a class="nav-i' + (on ? ' is-on' : '') + '" href="#' + href + '"' + (on ? ' aria-current="page"' : '') + ' title="' + esc(label) + '">' + I(icon) + '<span class="lbl">' + esc(label) + '</span>' + (extra || '') + '</a>'; }
   function sideL1(r) {
     var n = unread();
@@ -151,7 +151,7 @@
   });
   function signOut() {
     U.confirm({ title: 'Sign out?', text: 'You will need to sign in again to access your Knowledge Bases.', ok: 'Sign out', fn: function () {
-      content.innerHTML = '<div class="page"><div class="panel empty" style="max-width:420px;margin:60px auto"><span class="brand-mark">ECP</span><b style="font-size:16px;margin-top:8px">You are signed out</b><p>Sign in with your MSB account to continue.</p><button type="button" class="btn btn-p" data-signin style="margin-top:8px">Sign in</button></div></div>';
+      content.innerHTML = '<div class="page"><div class="panel empty" style="max-width:420px;margin:60px auto"><img class="logo logo-light" src="assets/msb_logo_black.svg" alt="MSB" height="24"><img class="logo logo-dark" src="assets/msb_logo_white.svg" alt="MSB" height="24"><b style="font-size:16px;margin-top:8px">You are signed out</b><p>Sign in with your MSB account to continue.</p><button type="button" class="btn btn-p" data-signin style="margin-top:8px">Sign in</button></div></div>';
       content.querySelector('[data-signin]').onclick = function () { U.toast('Signed in as ' + U.user(D.ME).name); render(); };
     } });
   }

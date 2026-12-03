@@ -514,6 +514,8 @@
   var RF = 'all';
   function vals(q, run) { var o = {}; Object.keys(q.m).forEach(function (k) { o[k] = Math.min(1, Math.round(q.m[k] * run.f * 100) / 100); }); return o; }
   function judge(v) { var ks = Object.keys(v).filter(function (k) { return CRIT[k] && CRIT[k].on; }); if (!ks.length) return 'none'; return ks.every(function (k) { return v[k] >= CRIT[k].th; }) ? 'Pass' : 'Fail'; }
+  /* latest run of this KB with the current criteria: used by the platform Overview */
+  window.EVALSUM = function () { var run = RUNS[0], qs = D.QS.filter(function (q) { return Object.keys(q.m).length; }), p = qs.filter(function (q) { return judge(vals(q, run)) === 'Pass'; }).length; return { pass: p, total: qs.length, run: run.id, at: run.at }; };
   function results(r) {
     var k = r.kb;
     var h = evalHead('Criteria & Results', 'Choose what a good result means, then see which questions pass.', '<select class="sel" id="rn" aria-label="Run">' + opts(RUNS.map(function (x) { return [x.id, x.id + ' · ' + x.n]; }), CURRUN) + '</select>') + '<div data-rs style="display:flex;flex-direction:column;gap:16px"></div>';
