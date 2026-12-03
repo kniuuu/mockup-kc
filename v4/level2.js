@@ -179,10 +179,33 @@
       } });
   }
   /* ---------- jobs ---------- */
-  function startJob(k, name, names, trig) {
-    D.JOBS.unshift({ id: 'JOB-' + (1290 + D.JOBS.length + D.HIST.length - 9), name: name, trig: trig, by: D.ME, start: D.NOW.toISOString(), prog: 0, kb: k.id, docs: names.map(function (n) { return [n, 'Queued']; }) });
+  /* job kinds (see KINDS): ingest › user reviews chunks › index (indexing ∥ lexical graph) › user reviews lexical graph;
+     semantic runs when an ontology is applied; graph re-runs after instance edits. opt: { layer, edit } */
+  function startJob(k, name, names, trig, kind, opt) {
+    var j = { id: 'JOB-' + (1290 + D.JOBS.length + D.HIST.length - 9), name: name, trig: trig, by: D.ME, start: D.NOW.toISOString(), prog: 0, kb: k.id, kind: kind || 'ingest', docs: names.map(function (n) { return [n, 'Queued']; }) };
+    if (opt) { j.layer = opt.layer; j.edit = opt.edit; }
+    D.JOBS.unshift(j); return j;
   }
   var STEPS = ['Queued', 'Parsing', 'Chunking', 'Extracting', 'Done'];
+  /* what happens when a job finishes: the next step waits for the user */
+  function finish(j) {
+    var kid = j.kb || 'credit', names = j.docs.map(function (x) { return x[0]; }), n = names.length, G = D.KG;
+    function each(fn) { (D.DOCS[kid] || []).forEach(function (d) { if (names.indexOf(d.name) !== -1) fn(d); }); }
+    var noti = { id: Date.now(), at: D.NOW.toISOString(), type: 'processing', ic: 'ok', unread: true, kb: kid };
+    if (j.kind === 'ingest') {
+      each(function (d) { if (d.status === 'Processing' || d.status === 'Queued' || d.status === 'Published') { d.status = 'Review'; d.chunks = d.chunks || 20 + d.pages * 6; } });
+      noti.t = 'Chunks ready for review: ' + j.name; noti.d = 'Review the chunks in Content & Chunks, then confirm to start indexing and the lexical graph.'; noti.go = 'content';
+    } else if (j.kind === 'index') {
+      each(function (d) { if (d.cstage === 'running') d.cstage = j.edit ? 'ready' : ''; if (d.status === 'Processing') d.status = 'Published'; if (!j.edit && window.KCLEX) window.KCLEX(d); });
+      if (j.edit) { noti.t = 'Re-run finished: ' + j.name; noti.d = 'Confirm the changes in Content & Chunks to publish the new document version.'; noti.go = 'content'; }
+      else { G.lex.st = 'review'; G.lex.docs = names; noti.t = 'Lexical graph ready for review'; noti.d = n + ' document' + (n > 1 ? 's' : '') + ' indexed. Review the Lexical layer in Knowledge Correction and confirm to publish it.'; noti.go = 'correction'; }
+    } else {
+      var L = G[j.layer || 'sem']; L.st = 'review'; L.job = null;
+      if (j.kind === 'semantic' && window.KCFILL) window.KCFILL();
+      noti.t = (j.layer === 'lex' ? 'Lexical' : 'Semantic') + ' graph ready for review'; noti.d = 'Review the instances in Knowledge Correction and confirm to publish a new graph version.'; noti.go = 'correction';
+    }
+    D.NOTI.unshift(noti);
+  }
   setInterval(function () {
     D.JOBS.slice().forEach(function (j) {
       j.prog = Math.min(100, j.prog + 4);
@@ -190,13 +213,22 @@
       j.docs.forEach(function (d, i) { var p = j.prog / 100 * n - i; d[1] = p >= 1 ? 'Done' : p > .66 ? 'Extracting' : p > .33 ? 'Chunking' : p > 0 ? 'Parsing' : 'Queued'; });
       if (j.prog >= 100) {
         D.JOBS.splice(D.JOBS.indexOf(j), 1);
-        D.HIST.unshift({ id: j.id, kb: j.kb, name: j.name, st: 'Completed', n: n, ok: n, start: j.start, dur: Math.round(n * 0.8) + 'm ' + (10 + n * 7) % 60 + 's', by: j.by, docs: j.docs });
-        Object.keys(D.DOCS).forEach(function (kid) { D.DOCS[kid].forEach(function (d) { if (d.status === 'Processing' && j.docs.some(function (x) { return x[0] === d.name; })) { d.status = 'Published'; d.chunks = 20 + d.pages * 6; } }); });
-        D.NOTI.unshift({ id: Date.now(), at: D.NOW.toISOString(), type: 'processing', ic: 'ok', unread: true, kb: j.kb || 'credit', t: 'Processing completed: ' + j.name, d: n + ' documents processed', go: 'construction' });
+        D.HIST.unshift({ id: j.id, kb: j.kb, name: j.name, kind: j.kind, layer: j.layer, edit: j.edit, st: 'Completed', n: n, ok: n, start: j.start, dur: Math.round(n * 0.8) + 'm ' + (10 + n * 7) % 60 + 's', by: j.by, docs: j.docs });
+        finish(j);
         if (APP.refreshChrome) APP.refreshChrome();
       }
     });
   }, 1500);
+  /* publish a new KB version for graph or ontology changes; CLOG entries of that layer move into it */
+  function release(k, note, chg, comp, layer) {
+    var next = bump(k.ver);
+    D.CLOG.forEach(function (c) { if (c.v === 'Unpublished' && layer && c.layer === layer) c.v = next; });
+    if (k.id === 'credit') { D.VERS.forEach(function (v) { if (v.st === 'Current') v.st = 'Archived'; }); D.VERS.unshift({ v: next, at: D.NOW.toISOString(), by: D.ME, st: 'Current', note: note, chg: chg, comp: comp, ch: { docs: '~0', ents: '~' + chg.filter(function (c) { return c[2] === 'Entity'; }).length, rels: '~' + chg.filter(function (c) { return c[2] === 'Relationship'; }).length } }); }
+    D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Published', obj: 'Version', target: next, v: next });
+    k.ver = next; k.updated = D.NOW.toISOString();
+    D.ACT.unshift({ at: D.NOW.toISOString(), kb: k.id, by: D.ME, type: 'Publish', t: 'Published version ' + next });
+    return next;
+  }
 
   /* ---------- Document Detail ---------- */
   var DOCTAB = 'preview', PV = { q: '', i: 0, z: 100, p: 1 }, MEDIT = null, DVSEL = null;
@@ -392,7 +424,7 @@
     var s = D.NODES.filter(function (x) { return x.id === e.s; })[0], o = D.NODES.filter(function (x) { return x.id === e.o; })[0], c = D.CHUNKS.filter(function (x) { return x.id === e.ch; })[0];
     return '<aside class="panel sticky"><div class="panel-h"><div class="grow"><div class="xs faint">Relationship</div><b>' + esc(s.n) + ' → ' + esc(e.r) + ' → ' + esc(o.n) + '</b></div></div><div class="panel-b" style="display:flex;flex-direction:column;gap:12px"><dl class="dl" style="grid-template-columns:110px 1fr"><dt>Confidence</dt><dd>' + U.pct(e.conf) + '</dd><dt>Source</dt><dd><a style="color:var(--accent-ink)" href="#kb-' + k.id + '-doc-' + e.doc + '">' + esc(docName(e.doc)) + '</a></dd></dl>' + (c ? '<blockquote style="margin:0;padding:10px 12px;background:var(--sunken);border-radius:8px" class="sm">' + esc(c.t) + '</blockquote>' : '') + (extra || '') + '</div></aside>';
   }
-  window.L2U.legend = legend; window.L2U.detail = detail; window.L2U.docName = docName; window.L2U.startJob = startJob; window.L2U.viewer = viewer; window.L2U.docCode = docCode;
+  window.L2U.legend = legend; window.L2U.detail = detail; window.L2U.docName = docName; window.L2U.startJob = startJob; window.L2U.viewer = viewer; window.L2U.docCode = docCode; window.L2U.release = release; window.L2U.KINDS = KINDS;
 
   /* ---------- Construction: processing runs (jobs) and the files in each run ---------- */
   var CTAB = 'running', CF = { q: '', st: '', from: '', to: '' }, CEXP = {};
@@ -445,7 +477,7 @@
         body.innerHTML = '<div class="tbl-wrap"><table class="tbl jtbl"><thead><tr><th>Run</th><th>Run info</th><th style="width:16%">Progress</th><th>Status</th><th>Volume</th><th>Time</th><th><span class="sr">Actions</span></th></tr></thead><tbody>' + rows.map(function (x) {
           var open = CEXP[x.j.id];
           return '<tr class="jrow click' + (open ? ' is-open' : '') + '" data-jgo="' + x.j.id.replace('JOB-', '') + '"><td style="white-space:nowrap"><button type="button" class="btn btn-g btn-i btn-sm" data-jx="' + x.j.id + '" aria-expanded="' + !!open + '" aria-label="Show files of ' + x.j.id + '">' + I(open ? 'chevd' : 'chevr') + '</button><a class="lnk mono" href="#kb-' + k.id + '-job-' + x.j.id.replace('JOB-', '') + '">#' + x.j.id.replace('JOB-', '') + '</a></td>' +
-            '<td><div>' + x.trig + '</div><div class="xs faint trunc" style="max-width:240px">' + esc(x.j.name) + '</div></td>' +
+            '<td><div>' + (KINDS[x.j.kind] || KINDS.ingest).n + ' <span class="xs faint">· ' + x.trig + '</span></div><div class="xs faint trunc" style="max-width:240px">' + esc(x.j.name) + '</div></td>' +
             '<td><div class="bar ' + (x.running ? 'info' : x.failed ? 'err' : 'ok') + '"><i style="width:' + x.prog + '%"></i></div></td>' +
             '<td>' + U.st(x.st, CST[x.st]) + (x.failed ? '<div class="xs" style="color:var(--err);margin-top:2px">' + x.failed + ' file' + (x.failed > 1 ? 's' : '') + ' failed</div>' : '') + '</td>' +
             '<td class="tnum">' + x.done + ' / ' + x.fs.length + ' files</td><td class="tnum" style="white-space:nowrap"><div>' + window.UPF(x.j.start) + '</div><div class="xs faint">' + x.dur + '</div></td>' +
@@ -457,7 +489,7 @@
       APP.every(function () { if (CTAB === 'running' && root.isConnected) draw(); }, 1500);
       root.querySelector('#cj-q').addEventListener('input', function (e) { CF.q = e.target.value; draw(); });
       [['#cj-st', 'st'], ['#cj-from', 'from'], ['#cj-to', 'to']].forEach(function (x) { root.querySelector(x[0]).onchange = function (e) { CF[x[1]] = e.target.value; draw(); }; });
-      function rerun(names, label) { startJob(k, 'Reprocess · ' + names.length + ' document' + (names.length > 1 ? 's' : ''), names, 'Manual'); CTAB = 'running'; U.toast(label); draw(); }
+      function rerun(names, label, j0) { startJob(k, 'Rerun · ' + names.length + ' document' + (names.length > 1 ? 's' : ''), names, 'Manual', j0 && j0.kind, j0 && { layer: j0.layer }); CTAB = 'running'; U.toast(label); draw(); }
       function findRow(id) { var Ls = lists(), j = Ls.run.filter(function (x) { return x.id === id; })[0]; return j ? jobRow(k, j, true) : jobRow(k, Ls.hist.filter(function (x) { return x.id === id; })[0], false); }
       root.addEventListener('click', function (e) {
         var b;
@@ -465,10 +497,10 @@
         if (e.target.closest('[data-cjclear]')) { CF = { q: '', st: '', from: '', to: '' }; APP.rerender(); return; }
         if ((b = e.target.closest('[data-jx]'))) { var id = b.getAttribute('data-jx'); CEXP[id] = !CEXP[id]; draw(); return; }
         if ((b = e.target.closest('[data-jretry]'))) { rerun([b.getAttribute('data-jretry')], 'Retry started for 1 file'); return; }
-        if ((b = e.target.closest('[data-jrerun]'))) { var x = findRow(b.getAttribute('data-jrerun')), names = x.fs.filter(function (f) { return f.st === 'Failed'; }).map(function (f) { return f.name; }); rerun(names, 'Rerun started for ' + names.length + ' failed file' + (names.length > 1 ? 's' : '')); return; }
+        if ((b = e.target.closest('[data-jrerun]'))) { var x = findRow(b.getAttribute('data-jrerun')), names = x.fs.filter(function (f) { return f.st === 'Failed'; }).map(function (f) { return f.name; }); rerun(names, 'Rerun started for ' + names.length + ' failed file' + (names.length > 1 ? 's' : ''), x.j); return; }
         if ((b = e.target.closest('[data-jcancel]'))) {
           var j = D.JOBS.filter(function (x) { return x.id === b.getAttribute('data-jcancel'); })[0];
-          U.confirm({ title: 'Cancel job?', text: 'Documents already processed are kept. The others go back to their previous version.', ok: 'Cancel job', danger: true, fn: function () { if (D.JOBS.indexOf(j) < 0) return; D.JOBS.splice(D.JOBS.indexOf(j), 1); var ok = j.docs.filter(function (d) { return d[1] === 'Done'; }).length; D.HIST.unshift({ id: j.id, kb: j.kb, name: j.name, st: 'Cancelled', n: j.docs.length, ok: ok, start: j.start, dur: Math.max(1, Math.round((D.NOW - new Date(j.start)) / 60000)) + ' min', by: j.by, docs: j.docs.map(function (d) { return [d[0], d[1] === 'Done' ? 'Done' : 'Cancelled']; }) }); U.toast('Job cancelled'); draw(); } });
+          U.confirm({ title: 'Cancel job?', text: 'Documents already processed are kept. The others go back to their previous version.', ok: 'Cancel job', danger: true, fn: function () { if (D.JOBS.indexOf(j) < 0) return; D.JOBS.splice(D.JOBS.indexOf(j), 1); var ok = j.docs.filter(function (d) { return d[1] === 'Done'; }).length; D.HIST.unshift({ id: j.id, kb: j.kb, name: j.name, kind: j.kind, layer: j.layer, st: 'Cancelled', n: j.docs.length, ok: ok, start: j.start, dur: Math.max(1, Math.round((D.NOW - new Date(j.start)) / 60000)) + ' min', by: j.by, docs: j.docs.map(function (d) { return [d[0], d[1] === 'Done' ? 'Done' : 'Cancelled']; }) }); U.toast('Job cancelled'); draw(); } });
           return;
         }
         if ((b = e.target.closest('[data-jgo]')) && !e.target.closest('button, a')) { location.hash = 'kb-' + k.id + '-job-' + b.getAttribute('data-jgo'); }
@@ -477,17 +509,22 @@
   }
 
   /* ---------- Construction › Job detail: the documents of one run and each document's processing pipeline ---------- */
-  var PIPE = [['acq', 'Acquisition'], ['proc', 'Processing'], ['idx', 'Indexing', [['chunk', 'Chunking'], ['embed', 'Embedding']]], ['enr', 'Enrichment', [['sum', 'Summarization'], ['tags', 'Verifying Tags'], ['graph', 'Graphifying']]], ['comp', 'Compilation']];
-  var LEAF = ['acq', 'proc', 'chunk', 'embed', 'sum', 'tags', 'graph', 'comp'], LDUR = [2, 9, 4, 12, 10, 3, 16, 5];
+  var KINDS = {
+    ingest: { n: 'Ingest', steps: [['val', 'Validate'], ['proc', 'Processing'], ['chunk', 'Chunking']], next: ['Review chunks', 'Confirm the chunks in Content & Chunks to start indexing and the lexical graph.', 'chunks'] },
+    index: { n: 'Indexing & lexical graph', par: true, steps: [['idx', 'Indexing', [['embed', 'Embedding'], ['sidx', 'Search index']]], ['lex', 'Lexical graph', [['struct', 'Document structure'], ['xdoc', 'Cross-document links']]]], next: ['Review lexical graph', 'Check the Lexical layer in Knowledge Correction and confirm to publish it.', 'lex'] },
+    semantic: { n: 'Semantic graph', steps: [['ent', 'Entity extraction'], ['rel', 'Relationship extraction'], ['attr', 'Attribute filling']], next: ['Review semantic graph', 'Check the Semantic layer in Knowledge Correction and confirm to publish it.', 'sem'] },
+    graph: { n: 'Graph update', steps: [['val', 'Validate against ontology'], ['res', 'Entity resolution'], ['upd', 'Update graph']], next: ['Review and confirm', 'Confirm the changes in Knowledge Correction to publish a new graph version.', 'layer'] }
+  };
+  var FRAC = { Queued: 0, Parsing: .25, Chunking: .5, Extracting: .75, Done: 1 };
   var JV = { job: null, sel: null, q: '', st: '', p: 1 };
   function docCode(d) { return 'DOC-' + String(1020 + parseInt(d.id.replace(/\D/g, ''), 10)).padStart(5, '0'); }
-  /* where the file is in the pipeline: at = index of the current leaf step, s = run | err | wait | stop | done */
+  /* how far the file is through its job: fr = 0..1, s = run | err | wait | stop | done */
   function pipeAt(f) {
-    if (f.st === 'Completed') return { at: LEAF.length, s: 'done' };
-    if (f.st === 'Failed') return { at: /embedding/i.test(f.err) ? 3 : /OCR|text layer/i.test(f.err) ? 1 : /extraction/i.test(f.err) ? 6 : 0, s: 'err' };
-    if (f.st === 'Cancelled') return { at: 4, s: 'stop' };
-    if (f.st === 'Queued') return { at: 0, s: 'wait' };
-    return { at: f.step === 'Parsing' ? 1 : f.step === 'Chunking' ? 2 : 5, s: 'run' };
+    if (f.st === 'Completed') return { fr: 1, s: 'done' };
+    if (f.st === 'Failed') return { fr: /corrupt|larger/i.test(f.err) ? 0 : /OCR|text layer/i.test(f.err) ? .34 : /embedding/i.test(f.err) ? 0 : .5, s: 'err' };
+    if (f.st === 'Cancelled') return { fr: .5, s: 'stop' };
+    if (f.st === 'Queued') return { fr: 0, s: 'wait' };
+    return { fr: FRAC[f.step] || .5, s: 'run' };
   }
   function secs(n) { return n < 60 ? n + 's' : Math.floor(n / 60) + 'm ' + String(n % 60).padStart(2, '0') + 's'; }
   function jobView(r) {
@@ -503,8 +540,7 @@
       function files(x) {
         var ds = docs(k), t0 = new Date(x.j.start).getTime();
         return x.fs.map(function (f, i) {
-          var d = ds.filter(function (y) { return y.name === f.name; })[0], pa = pipeAt(f), spent = 0;
-          for (var s = 0; s < Math.min(pa.at + (pa.s === 'err' ? 1 : 0), LEAF.length); s++) spent += LDUR[s] * (1 + (i % 3) * .4) | 0;
+          var d = ds.filter(function (y) { return y.name === f.name; })[0], pa = pipeAt(f), spent = pa.s === 'wait' ? 0 : Math.max(2, Math.round((24 + (i % 4) * 9) * (pa.fr || .08)));
           return { f: f, d: d, i: i, pa: pa, start: new Date(t0 + i * 41000).toISOString(), spent: spent };
         });
       }
@@ -512,7 +548,7 @@
         var pct = Math.round(x.done / x.fs.length * 100);
         hd.innerHTML = '<div class="page-h"><div><h1 style="font-size:19px">Job #' + x.j.id.replace('JOB-', '') + '</h1><p>' + esc(x.j.name) + '</p></div><div class="acts">' +
           (ed && x.running ? '<button type="button" class="btn" data-jvcancel>' + I('x') + 'Cancel job</button>' : '') + (ed && x.failed && !x.running ? '<button type="button" class="btn btn-p" data-jvrerun>' + I('refresh') + 'Rerun ' + x.failed + ' failed file' + (x.failed > 1 ? 's' : '') + '</button>' : '') + '</div></div>' +
-          '<section class="panel jsum"><div><span class="xs faint">Job ID</span><b class="mono">' + x.j.id + '</b></div><div><span class="xs faint">Trigger</span><b>' + x.trig + '</b></div><div><span class="xs faint">Knowledge Base</span><b class="trunc">' + esc(k.name) + '</b></div><div><span class="xs faint">Start</span><b class="tnum">' + window.UPF(x.j.start) + '</b><span class="xs faint">' + esc(U.user(x.j.by).name) + ' · ' + x.dur + '</span></div>' +
+          '<section class="panel jsum"><div><span class="xs faint">Job ID</span><b class="mono">' + x.j.id + '</b></div><div><span class="xs faint">Pipeline</span><b>' + (KINDS[x.j.kind] || KINDS.ingest).n + '</b><span class="xs faint">' + x.trig + '</span></div><div><span class="xs faint">Knowledge Base</span><b class="trunc">' + esc(k.name) + '</b></div><div><span class="xs faint">Start</span><b class="tnum">' + window.UPF(x.j.start) + '</b><span class="xs faint">' + esc(U.user(x.j.by).name) + ' · ' + x.dur + '</span></div>' +
           '<div class="jsum-p"><span class="xs faint">Progress</span><div class="row" style="gap:10px"><div class="bar ' + (x.running ? 'info' : x.failed ? 'err' : 'ok') + ' grow"><i style="width:' + (x.running ? x.prog : pct) + '%"></i></div><b class="tnum sm">' + x.done + ' / ' + x.fs.length + ' files</b></div></div>' +
           '<div><span class="xs faint">Status</span>' + U.st(x.st, CST[x.st]) + (x.failed ? '<span class="xs" style="color:var(--err)">' + x.failed + ' file' + (x.failed > 1 ? 's' : '') + ' failed</span>' : '') + '</div></section>' +
           (x.j.note ? '<div class="panel row" style="padding:10px 14px;background:var(--warn-soft);border-color:transparent;color:var(--warn)">' + I('alert') + '<span class="sm grow" style="color:var(--fg)">' + esc(x.j.note) + '</span></div>' : '');
@@ -523,7 +559,7 @@
         var pg = list.slice((JV.p - 1) * size, JV.p * size);
         if (!list.length) { tb.innerHTML = '<div class="empty"><b>No documents match</b></div>'; return; }
         tb.innerHTML = '<div class="tbl-wrap"><table class="tbl jvt"><thead><tr><th>Document</th><th style="width:15%">Progress</th><th>Status</th><th class="jv-c">Start</th><th>Processing time</th><th><span class="sr">Actions</span></th></tr></thead><tbody>' + pg.map(function (y) {
-          var f = y.f, pr = f.st === 'Failed' ? Math.round(y.pa.at / LEAF.length * 100) : f.prog;
+          var f = y.f, pr = f.st === 'Failed' ? Math.round(y.pa.fr * 100) : f.prog;
           return '<tr class="click' + (JV.sel === y.i ? ' is-sel' : '') + '" data-jvf="' + y.i + '"><td><div class="row" style="gap:10px;flex-wrap:nowrap"><span class="ftype">' + I('file') + '<b>' + esc(f.type) + '</b></span><div style="min-width:0"><div class="trunc jvt-n" title="' + esc(f.name) + '">' + esc(f.name) + '</div><div class="xs faint mono">' + (y.d ? docCode(y.d) : '—') + '</div></div></div></td>' +
             '<td><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="bar ' + (f.st === 'Failed' ? 'err' : f.st === 'Completed' ? 'ok' : 'info') + ' grow"><i style="width:' + pr + '%"></i></div><span class="xs tnum muted">' + pr + '%</span></div></td>' +
             '<td>' + U.st(f.st) + (f.err ? '<div class="xs trunc" style="color:var(--err);max-width:220px" title="' + esc(f.err) + '">' + esc(f.err) + '</div>' : '') + '</td>' +
@@ -535,25 +571,27 @@
         var y = all.filter(function (z) { return z.i === JV.sel; })[0];
         wrap.classList.toggle('has-side', !!y); side.hidden = !y;
         if (!y) return;
-        var f = y.f, pa = y.pa, kb = 'kb-' + k.id;
-        function stOf(li) { var n = LEAF.indexOf(li); return n < pa.at ? 'done' : n > pa.at ? 'wait' : pa.s === 'done' ? 'done' : pa.s; }
-        function dur(li) { var n = LEAF.indexOf(li); return LDUR[n] * (1 + (y.i % 3) * .4) | 0; }
-        var IC = { done: I('check'), err: I('x'), run: '<i class="pp-spin"></i>', wait: '', stop: I('minus') };
-        var LB = { done: '', err: 'Failed', run: 'Running…', wait: 'Pending', stop: 'Cancelled' };
-        function stepRow(id, label, s, extra, sub) {
-          return '<li class="pp-step is-' + s + (sub ? ' is-sub' : '') + '"><span class="pp-dot">' + IC[s] + '</span><div class="pp-b"><div class="row" style="gap:8px;flex-wrap:nowrap"><span class="pp-l grow">' + label + '</span><span class="xs ' + (s === 'err' ? '' : 'faint') + ' tnum pp-m">' + (s === 'done' && id ? secs(dur(id)) : LB[s]) + '</span></div>' + (extra || '') + '</div></li>';
+        var f = y.f, pa = y.pa, kb = 'kb-' + k.id, K = KINDS[x.j.kind] || KINDS.ingest;
+        function stOf(i, n) { var pos = Math.floor(pa.fr * n + 1e-9); return pa.s === 'done' || i < pos ? 'done' : i === pos ? pa.s : 'wait'; }
+        function dur(i) { return (3 + (i * 7 + y.i * 5) % 14); }
+        var IC = { done: I('check'), err: I('x'), run: '<i class="pp-spin"></i>', wait: '', stop: I('minus'), user: I('user') };
+        var LB = { done: '', err: 'Failed', run: 'Running…', wait: 'Pending', stop: 'Cancelled', user: 'Waiting for you' };
+        function stepRow(i, label, s, extra, sub) {
+          return '<li class="pp-step is-' + s + (sub ? ' is-sub' : '') + '"><span class="pp-dot">' + IC[s] + '</span><div class="pp-b"><div class="row" style="gap:8px;flex-wrap:nowrap"><span class="pp-l grow">' + label + '</span><span class="xs ' + (s === 'err' ? '' : 'faint') + ' tnum pp-m">' + (s === 'done' && i >= 0 ? secs(dur(i)) : LB[s]) + '</span></div>' + (extra || '') + '</div></li>';
         }
-        var steps = PIPE.map(function (p) {
-          if (!p[2]) return stepRow(p[0], p[1], stOf(p[0]), stOf(p[0]) === 'err' ? '<div class="pp-err">' + esc(f.err) + '</div>' : '');
-          var ks = p[2].map(function (c) { return stOf(c[0]); }), g = ks.every(function (s) { return s === 'done'; }) ? 'done' : ks.indexOf('err') >= 0 ? 'err' : ks.indexOf('run') >= 0 ? 'run' : ks.indexOf('stop') >= 0 ? 'stop' : ks.indexOf('done') >= 0 ? 'run' : 'wait';
-          var go = p[0] === 'enr' && g === 'done' && y.d ? '<button type="button" class="btn btn-sm pp-go" data-jvgraph>' + I('graph') + 'View graph</button>' : '';
-          return '<li class="pp-grp is-' + g + '"><span class="pp-dot">' + IC[g] + '</span><div class="pp-b"><div class="row" style="gap:8px;flex-wrap:nowrap"><span class="pp-l grow">' + p[1] + '</span>' + go + '</div><ol class="pp-subs">' + p[2].map(function (c) {
-            var s = stOf(c[0]), ex = (s === 'err' ? '<div class="pp-err">' + esc(f.err) + '</div>' : '') + (c[0] === 'chunk' && s === 'done' && y.d ? '<button type="button" class="btn btn-sm pp-go" data-jvchunks>' + I('file') + 'View chunks</button>' : '');
-            return stepRow(c[0], c[1], s, ex, true);
-          }).join('') + '</ol></div></li>';
-        }).join('');
+        var err = function (s) { return s === 'err' ? '<div class="pp-err">' + esc(f.err) + '</div>' : ''; }, steps;
+        if (K.par) {
+          steps = '<li class="pp-note xs faint">' + K.steps.map(function (g) { return g[1]; }).join(' and ') + ' run in parallel</li>' + K.steps.map(function (g, gi) {
+            var ks = g[2].map(function (c, i) { return stOf(i, g[2].length); }), gs = ks.every(function (s) { return s === 'done'; }) ? 'done' : ks.indexOf('err') >= 0 ? 'err' : ks.indexOf('stop') >= 0 ? 'stop' : ks.indexOf('run') >= 0 || ks.indexOf('done') >= 0 ? 'run' : 'wait';
+            if (gi === 1 && pa.s === 'err') { ks = ks.map(function (s) { return s === 'err' ? 'stop' : s; }); gs = gs === 'err' ? 'stop' : gs; }
+            return '<li class="pp-grp is-' + gs + '"><span class="pp-dot">' + IC[gs] + '</span><div class="pp-b"><div class="row" style="gap:8px;flex-wrap:nowrap"><span class="pp-l grow">' + g[1] + '</span></div><ol class="pp-subs">' + g[2].map(function (c, i) { return stepRow(gi * 5 + i, c[1], ks[i], err(ks[i]), true); }).join('') + '</ol></div></li>';
+          }).join('');
+        } else steps = K.steps.map(function (c, i) { var st = stOf(i, K.steps.length); return stepRow(i, c[1], st, err(st)); }).join('');
+        var nx = K.next, lay = nx[2] === 'layer' ? x.j.layer || 'sem' : nx[2], ns = pa.s === 'done' ? 'user' : 'wait';
+        var go = ns === 'user' && y.d ? (lay === 'chunks' ? '<button type="button" class="btn btn-sm pp-go" data-jvchunks>' + I('file') + 'Review chunks</button>' : '<button type="button" class="btn btn-sm pp-go" data-jvgraph="' + lay + '">' + I('graph') + 'View ' + (lay === 'lex' ? 'lexical' : 'semantic') + ' graph</button>') : '';
+        steps += stepRow(-1, nx[0], ns, (ns === 'user' ? '<div class="xs muted" style="margin-top:2px">' + nx[1] + '</div>' : '') + go);
         side.innerHTML = '<div class="jv-sh"><span class="ftype">' + I('file') + '<b>' + esc(f.type) + '</b></span><div class="grow" style="min-width:0"><b class="jv-sn">' + esc(f.name) + '</b><div class="xs faint">' + (y.d ? '<span class="mono">' + docCode(y.d) + '</span> · ' + esc(y.d.size) + ' · ' : '') + f.chg + '</div></div><button type="button" class="btn btn-g btn-i btn-sm" data-jvx aria-label="Close panel">' + I('x') + '</button></div>' +
-          '<div class="jv-sb"><div class="row" style="gap:8px;margin-bottom:10px"><h3 class="sub grow">Processing pipeline</h3>' + U.st(f.st) + '</div><ol class="pp">' + steps + '</ol></div>' +
+          '<div class="jv-sb"><div class="row" style="gap:8px;margin-bottom:10px"><h3 class="sub grow">Pipeline · ' + K.n + '</h3>' + U.st(f.st) + '</div><ol class="pp">' + steps + '</ol></div>' +
           '<div class="jv-sf">' + (ed && f.st === 'Failed' && !x.running ? '<button type="button" class="btn" data-jvretry="' + y.i + '">' + I('refresh') + 'Retry</button>' : '') + '<span class="grow"></span>' + (y.d ? '<a class="btn btn-p" href="#' + kb + '-doc-' + y.d.id + '">Open document</a>' : '') + '</div>';
       }
       var last = '';
@@ -567,7 +605,7 @@
       }
       draw(true);
       APP.every(function () { if (root.isConnected) draw(); }, 1500);
-      function rerun(names) { startJob(k, 'Reprocess · ' + names.length + ' document' + (names.length > 1 ? 's' : ''), names, 'Manual'); U.toast('Started a new run for ' + names.length + ' file' + (names.length > 1 ? 's' : '')); CTAB = 'running'; location.hash = 'kb-' + k.id + '-job-' + D.JOBS[0].id.replace('JOB-', ''); }
+      function rerun(names) { var x1 = find(); startJob(k, 'Rerun · ' + names.length + ' document' + (names.length > 1 ? 's' : ''), names, 'Manual', x1.j.kind, { layer: x1.j.layer }); U.toast('Started a new run for ' + names.length + ' file' + (names.length > 1 ? 's' : '')); CTAB = 'running'; location.hash = 'kb-' + k.id + '-job-' + D.JOBS[0].id.replace('JOB-', ''); }
       root.querySelector('#jv-q').addEventListener('input', function (e) { JV.q = e.target.value; JV.p = 1; draw(); });
       root.querySelector('#jv-st').onchange = function (e) { JV.st = e.target.value; JV.p = 1; draw(); };
       root.addEventListener('click', function (e) {
@@ -576,13 +614,13 @@
         if ((b = e.target.closest('[data-jvretry]'))) { rerun([x.fs[+b.getAttribute('data-jvretry')].name]); return; }
         if (e.target.closest('[data-jvrerun]')) { rerun(x.fs.filter(function (f) { return f.st === 'Failed'; }).map(function (f) { return f.name; })); return; }
         if (e.target.closest('[data-jvcancel]')) {
-          U.confirm({ title: 'Cancel job?', text: 'Documents already processed are kept. The others go back to their previous version.', ok: 'Cancel job', danger: true, fn: function () { var j = x.j; if (D.JOBS.indexOf(j) < 0) return; D.JOBS.splice(D.JOBS.indexOf(j), 1); D.HIST.unshift({ id: j.id, kb: j.kb, name: j.name, st: 'Cancelled', n: j.docs.length, ok: j.docs.filter(function (d) { return d[1] === 'Done'; }).length, start: j.start, dur: Math.max(1, Math.round((D.NOW - new Date(j.start)) / 60000)) + ' min', by: j.by, docs: j.docs.map(function (d) { return [d[0], d[1] === 'Done' ? 'Done' : 'Cancelled']; }) }); U.toast('Job cancelled'); draw(true); } });
+          U.confirm({ title: 'Cancel job?', text: 'Documents already processed are kept. The others go back to their previous version.', ok: 'Cancel job', danger: true, fn: function () { var j = x.j; if (D.JOBS.indexOf(j) < 0) return; D.JOBS.splice(D.JOBS.indexOf(j), 1); D.HIST.unshift({ id: j.id, kb: j.kb, name: j.name, kind: j.kind, layer: j.layer, st: 'Cancelled', n: j.docs.length, ok: j.docs.filter(function (d) { return d[1] === 'Done'; }).length, start: j.start, dur: Math.max(1, Math.round((D.NOW - new Date(j.start)) / 60000)) + ' min', by: j.by, docs: j.docs.map(function (d) { return [d[0], d[1] === 'Done' ? 'Done' : 'Cancelled']; }) }); U.toast('Job cancelled'); draw(true); } });
           return;
         }
         if (e.target.closest('[data-jvx]')) { JV.sel = null; draw(); return; }
         var y = JV.sel != null && files(x).filter(function (z) { return z.i === JV.sel; })[0];
         if (e.target.closest('[data-jvchunks]') && y) { window.CCDOC(y.d.id); location.hash = 'kb-' + k.id + '-content'; return; }
-        if (e.target.closest('[data-jvgraph]') && y) { window.KCDOC(y.d.id); location.hash = 'kb-' + k.id + '-correction'; return; }
+        if ((b = e.target.closest('[data-jvgraph]')) && y) { window.KCDOC(y.d.id, b.getAttribute('data-jvgraph')); location.hash = 'kb-' + k.id + '-correction'; return; }
         if ((b = e.target.closest('[data-jvf]'))) { var i = +b.getAttribute('data-jvf'); JV.sel = JV.sel === i ? null : i; draw(); }
       });
     } };
@@ -590,6 +628,28 @@
 
   /* ---------- Versions ---------- */
   var VTAB = 'timeline', VSEL = null, VF = { q: '', obj: '', by: '' };
+  /* ----- KB version helpers: components, processing and compare, in the same format as the document history ----- */
+  var KGOBJ = { Entity: 1, Relationship: 1, Triple: 1, 'Entity type': 1, 'Relationship type': 1, Graph: 1, Ontology: 1 };
+  function vcomp(v, chg) {
+    if (v.comp && v.comp.length) return v.comp;
+    var o = {}; chg.forEach(function (c) { o[{ Document: 'Documents', Chunk: 'Chunks', Entity: 'Semantic graph', Relationship: 'Semantic graph', Triple: 'Semantic graph', Graph: 'Lexical graph', Ontology: 'Ontology', 'Entity type': 'Ontology', 'Relationship type': 'Ontology', Metadata: 'Metadata' }[c[2]] || c[2]] = 1; });
+    return Object.keys(o).length ? Object.keys(o) : ['Restored content'];
+  }
+  function vproc(comp) {
+    var p = [];
+    if (comp.some(function (c) { return /Documents|Chunks/.test(c); })) p.push('Validate, processing and chunking', 'Indexing and lexical graph');
+    if (comp.indexOf('Lexical graph') !== -1 && p.length === 0) p.push('Lexical graph update');
+    if (comp.indexOf('Ontology') !== -1) p.push('Semantic graph pipeline (ontology applied)');
+    else if (comp.indexOf('Semantic graph') !== -1) p.push('Semantic graph update (validate, resolve entities)');
+    return p.length ? p.join(' › ') : 'No re-processing';
+  }
+  function vcompare(a, b, gi, MAP) {
+    var vs = D.VERS, ia = vs.indexOf(a), ib = vs.indexOf(b), lo = Math.min(ia, ib), hi = Math.max(ia, ib), newer = vs[lo], older = vs[hi];
+    var rows = []; vs.slice(lo, hi).forEach(function (v) { (v.chg || D.CLOG.filter(function (c) { return c.v === v.v && c.obj !== 'Version'; }).map(function (c) { return [MAP[c.act] || 'Edit', c.target, c.obj]; })).forEach(function (c) { rows.push([v.v].concat(c)); }); });
+    var cnt = { Add: 0, Edit: 0, Delete: 0 }; rows.forEach(function (r) { cnt[r[1]] = (cnt[r[1]] || 0) + 1; });
+    U.modal({ wide: true, title: 'Compare ' + older.v + ' → ' + newer.v, sub: gi(older) + ' → ' + gi(newer) + ' · ' + rows.length + ' changes', body: '<div class="row wrap" style="gap:14px;margin-bottom:12px"><span style="color:var(--ok)">+' + cnt.Add + ' added</span><span style="color:var(--info)">~' + cnt.Edit + ' edited</span><span style="color:var(--err)">−' + cnt.Delete + ' deleted</span></div>' +
+      '<div class="tbl-wrap" style="border:1px solid var(--line);border-radius:10px"><table class="tbl"><thead><tr><th>Version</th><th>Change</th><th>Object</th><th>Type</th></tr></thead><tbody>' + rows.map(function (r) { return '<tr><td><span class="ver">' + r[0] + '</span></td><td><span class="pill ' + ({ Add: 'ok', Edit: 'info', Delete: 'err' }[r[1]] || '') + '">' + ({ Add: 'Added', Edit: 'Edited', Delete: 'Deleted' }[r[1]] || r[1]) + '</span></td><td class="sm">' + esc(r[2]) + '</td><td class="xs faint">' + esc(r[3]) + '</td></tr>'; }).join('') + '</tbody></table></div>' });
+  }
   function versions(r) {
     var k = r.kb, vs = k.id === 'credit' ? D.VERS : k.ver === 'v0' ? [] : [{ v: k.ver, at: k.updated, by: k.owner, st: 'Current', note: 'Current published version.', ch: { docs: '+' + k.docs, ents: '+' + k.ents, rels: '+' + k.rels } }];
     var un = unpub(k);
@@ -606,16 +666,22 @@
           var MAP = { Added: 'Add', Uploaded: 'Add', Created: 'Add', Edited: 'Edit', Updated: 'Edit', Corrected: 'Edit', Restored: 'Edit', Removed: 'Delete', Deleted: 'Delete' };
           var chg = sel.chg || D.CLOG.filter(function (c) { return c.v === sel.v && c.obj !== 'Version'; }).map(function (c) { return [MAP[c.act] || 'Edit', c.target, c.obj]; });
           var cnt = { Add: 0, Edit: 0, Delete: 0 }; chg.forEach(function (c) { cnt[c[0]] = (cnt[c[0]] || 0) + 1; });
-          var cur = sel.st === 'Current';
-          body.innerHTML = '<div class="split l vsplit"><section class="panel" style="padding:8px"><ol class="tl">' + vs.map(function (v) {
+          var cur = sel.st === 'Current', comp = vcomp(sel, chg), kg = chg.filter(function (c) { return KGOBJ[c[2]]; });
+          var at0 = new Date(sel.at).getTime();
+          body.innerHTML = '<div class="split l vsplit"><section class="panel" style="padding:8px"><div class="panel-h" style="padding:6px 8px 10px"><h2 class="sec grow">Version history</h2></div><ol class="tl">' + vs.map(function (v) {
             return '<li class="' + (v === sel ? 'is-sel ' : '') + (v.st === 'Current' ? 'is-cur' : '') + '"><span class="pt"></span><button type="button" data-vs="' + v.v + '"><span class="row wrap" style="gap:6px"><b class="mono" style="font-size:13px">' + v.v + '</b><span class="xs faint">· ' + gi(v) + '</span>' + U.st('Published') + (v.st === 'Current' ? '<span class="xs muted">Current</span>' : '') + '</span><span class="xs faint">' + window.UPF(v.at) + ' · ' + esc(U.user(v.by).name) + '</span><span class="sm">' + esc(v.note) + '</span></button></li>';
           }).join('') + '</ol></section>' +
             '<section class="panel"><div class="panel-h" style="flex-wrap:wrap"><div class="grow"><h2 class="sec">Version ' + sel.v + '</h2><div class="xs faint">' + window.UPF(sel.at) + ' · ' + esc(U.user(sel.by).name) + '</div></div>' + U.st('Published', cur ? 'Published · Current' : 'Published') + '</div>' +
             '<div class="panel-b" style="display:flex;flex-direction:column;gap:16px"><p style="margin:0">' + esc(sel.note) + '</p>' +
-            '<dl class="dl" style="grid-template-columns:190px 1fr"><dt>Published Graph</dt><dd class="mono">' + gi(sel) + '</dd><dt>Changes vs previous</dt><dd><span style="color:var(--ok)">+' + cnt.Add + '</span> <span style="color:var(--info)">~' + cnt.Edit + '</span> <span style="color:var(--err)">−' + cnt.Delete + '</span> <span class="xs faint">(add · edit · delete)</span></dd><dt>Documents</dt><dd>' + esc(sel.ch.docs) + '</dd><dt>Entities</dt><dd>' + esc(sel.ch.ents) + '</dd><dt>Relationships</dt><dd>' + esc(sel.ch.rels) + '</dd></dl>' +
-            (cur ? '<div class="note info sm">This version is used by Explorer, API and Evaluation.</div>' : '') +
-            '<div class="row wrap" style="gap:8px"><a class="btn btn-sm" href="#kb-' + k.id + '-playground">' + I('compass') + 'Open Explorer</a>' + (!cur && canEdit(k) ? '<button type="button" class="btn btn-sm" data-vrestore="' + sel.v + '">' + I('undo') + 'Restore this version</button>' : '') + '</div>' +
-            '<div><h3 class="sub" style="margin-bottom:6px">Changes in this version (' + chg.length + ')</h3>' + (chg.length ? '<div class="list" style="border:1px solid var(--line);border-radius:10px">' + chg.map(function (c) { return '<div class="li" style="padding:9px 12px"><span class="pill ' + ({ Add: 'ok', Edit: 'info', Delete: 'err' }[c[0]] || '') + '">' + c[0] + '</span><span class="grow sm">' + esc(c[1]) + '</span><span class="xs faint">' + esc(c[2]) + '</span></div>'; }).join('') + '</div>' : '<p class="sm muted" style="margin:0">No itemised changes for this version.</p>') + '</div></div></section></div>';
+            '<dl class="dl" style="grid-template-columns:150px 1fr"><dt>Changed components</dt><dd>' + comp.join(', ') + '</dd><dt>Processed</dt><dd>' + esc(vproc(comp)) + '</dd><dt>Published graph</dt><dd><span class="mono">' + gi(sel) + '</span> <span class="xs faint">· documents ' + esc(sel.ch.docs) + ' · entities ' + esc(sel.ch.ents) + ' · relationships ' + esc(sel.ch.rels) + '</span></dd></dl>' +
+            '<p class="xs faint" style="margin:-6px 0 0">' + (cur ? 'This version is used by Explorer, the APIs and Evaluation. ' : '') + 'Published versions are read only. Edit in Quality to create the next version.</p>' +
+            (kg.length ? '<div><h3 class="sub" style="margin-bottom:8px">Knowledge Graph changes · ' + sel.v + ' · ' + gi(sel) + '</h3><div class="tbl-wrap" style="border:1px solid var(--line);border-radius:10px"><table class="tbl"><thead><tr><th>Object</th><th>Change</th><th>Before</th><th>After</th><th>Evidence</th></tr></thead><tbody>' + kg.map(function (c) {
+              var ba = /^(.*?):\s*(.+?)\s*→\s*(.+)$/.exec(c[1]);
+              return '<tr><td style="min-width:200px"><div>' + esc(ba ? ba[1] : c[1]) + '</div><div class="xs faint">' + esc(c[2]) + '</div></td><td><span class="pill ' + ({ Add: 'ok', Edit: 'info', Delete: 'err' }[c[0]] || '') + '">' + ({ Add: 'Added', Edit: 'Edited', Delete: 'Deleted' }[c[0]] || c[0]) + '</span></td><td class="sm muted">' + (ba ? esc(ba[2]) : c[0] === 'Add' ? '—' : '<span class="faint">' + esc(gi(vs[vs.indexOf(sel) + 1] || sel)) + '</span>') + '</td><td class="sm">' + (ba ? esc(ba[3]) : c[0] === 'Delete' ? '—' : '<span class="faint">' + gi(sel) + '</span>') + '</td><td><span class="mono xs">' + (c[3] || '—') + '</span></td></tr>';
+            }).join('') + '</tbody></table></div></div>' : '') +
+            (vs.length > 1 ? '<div class="row wrap" style="gap:8px"><span class="sm muted">Compare with</span><select class="sel sel-sm" id="kv-cmp" aria-label="Compare with version"><option value="">Choose a version…</option>' + vs.filter(function (v) { return v !== sel; }).map(function (v) { return '<option>' + v.v + '</option>'; }).join('') + '</select><span class="grow"></span><a class="btn btn-sm" href="#kb-' + k.id + '-playground">' + I('compass') + 'Open Explorer</a>' + (!cur && canEdit(k) ? '<button type="button" class="btn btn-sm" data-vrestore="' + sel.v + '">' + I('undo') + 'Restore this version</button>' : '') + '</div>' : '') +
+            '<div><h3 class="sub" style="margin-bottom:6px">Changes in this version (' + chg.length + ')</h3>' + (chg.length ? '<div class="list" style="border:1px solid var(--line);border-radius:10px">' + chg.map(function (c, i) { return '<div class="li" style="padding:9px 12px;flex-direction:column;align-items:flex-start;gap:2px"><span class="sm"><span class="muted">' + ({ Add: 'Added', Edit: 'Edited', Delete: 'Deleted' }[c[0]] || c[0]) + '</span> ' + esc(c[1]) + '</span><span class="xs faint">' + esc(c[2]) + ' · ' + esc(U.user(sel.by).name) + ' · ' + window.UPF(new Date(at0 - (i + 1) * 9 * 60000).toISOString()) + '</span></div>'; }).join('') + '</div>' : '<p class="sm muted" style="margin:0">No itemised changes for this version.</p>') + '<a class="lnk sm" style="display:inline-block;margin-top:8px" href="#kb-' + k.id + '-versions" data-vlog>Open in change log</a></div></div></section></div>';
+          var cs = body.querySelector('#kv-cmp'); if (cs) cs.onchange = function (e) { if (e.target.value) vcompare(sel, vs.filter(function (v) { return v.v === e.target.value; })[0], gi, MAP); e.target.value = ''; };
         } else {
           var q = VF.q.toLowerCase(), list = D.CLOG.filter(function (c) { return k.id === 'credit' && (!q || c.target.toLowerCase().indexOf(q) !== -1) && (!VF.obj || c.obj === VF.obj) && (!VF.by || c.by === VF.by); });
           var objs = {}, bys = {}; D.CLOG.forEach(function (c) { objs[c.obj] = 1; bys[c.by] = 1; });

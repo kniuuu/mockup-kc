@@ -361,5 +361,101 @@
   KBS.forEach(function (k, i) { var x = KBINFO[k.id] || ['', []]; k.domain = KB_DOMAINS[0]; k.kmeta = x[1]; k.code = 'KB_' + String(1234 + i).padStart(6, '0'); });
   /* Knowledge quality bands (pass rate %, configured): >= good is Good, >= fair is Needs improvement, below is Poor */
   var QUALITY = { good: 80, fair: 60 };
-  window.ECP = { KB_DOMAINS: KB_DOMAINS, KBFIELDS: KBFIELDS, QUALITY: QUALITY, ISSUE_KB: ISSUE_KB, EVAL_KB: EVAL_KB, SERIES: SERIES, SLA: SLA, INFLIGHT: INFLIGHT, FEED: FEED, NOW: NOW, USERS: USERS, ME: 'nl', KBS: KBS, DOCS: DOCS, CHUNKS: CHUNKS, TYPES: TYPES, NODES: NODES, EDGES: EDGES, ONT: ONT, META: META, DOCMETA: DOCMETA, ISSUES: ISSUES, JOBS: JOBS, HIST: HIST, VERS: VERS, CLOG: CLOG, WS: WS, AGENT_REG: AGENT_REG, GRANTS: GRANTS, APIS: APIS, CRIT: CRIT, QS: QS, GOLDEN: GOLDEN, ACT: ACT, NOTI: NOTI, ago: ago };
+  /* ---------- knowledge graph layers ----------
+     Lexical layer: built by the system from document structure (Document, Organization, Section, Chunk) and cross-document links.
+     Semantic layer: built from the ontology (ONT) by the semantic graph pipeline. */
+  var ATTR = {
+    n1: { 'Số hiệu': '2045/2026/QĐ-TGĐ', 'Ngày hiệu lực': '2026-07-01', 'Cơ quan ban hành': 'Khối Tín dụng' }, n2: { 'Số điều': '8', 'Tiêu đề': 'Hạn mức tín dụng' }, n3: { 'Số điều': '12', 'Tiêu đề': 'Phê duyệt cấp Hội đồng' },
+    n4: { 'Hạn mức phê duyệt': '', 'Cấp': 'Hội sở' }, n5: { 'Hạn mức phê duyệt': '50 tỷ đồng', 'Cấp': 'Vùng' }, n6: { 'Ngưỡng doanh thu': '200 tỷ đồng' }, n7: { 'Ngưỡng doanh thu': '' },
+    n8: { 'Bắt buộc': 'Có' }, n9: { 'Bắt buộc': 'Có' }, n10: { 'Đơn vị': '%', 'Ngưỡng': '15' }, n11: { 'Số hiệu': '39/2016/TT-NHNN', 'Ngày hiệu lực': '2017-03-15', 'Cơ quan ban hành': 'NHNN' }, n12: { 'Đơn vị': 'vòng', 'Ngưỡng': '' }
+  };
+  NODES.forEach(function (n) { n.a = ATTR[n.id] || {}; });
+  ONT.ents.forEach(function (t) { t.active = true; t.pii = false; t.parents = []; });
+  ONT.rels.forEach(function (t) { t.active = true; });
+  ONT.ents.push({ n: 'Người phê duyệt', d: 'Cá nhân giữ thẩm quyền phê duyệt', props: [['Họ tên', 'Text'], ['Chức danh', 'Text']], active: true, pii: true, parents: ['Cấp phê duyệt'] });
+  var LONT = {
+    ents: [
+      { n: 'Document', d: 'A document in the Knowledge Base, or one it refers to.', sys: true, active: true, pii: false, parents: [], props: [['doc_id', 'Text'], ['doc_no', 'Text'], ['title', 'Text'], ['type', 'Enum'], ['effective_date', 'Date'], ['expiry_date', 'Date'], ['version', 'Text'], ['status', 'Enum']] },
+      { n: 'Organization', d: 'The unit or authority that issues a document.', sys: true, active: true, pii: false, parents: [], props: [['org_id', 'Text'], ['name', 'Text'], ['short_name', 'Text'], ['org_type', 'Enum'], ['parent_org', 'Text']] },
+      { n: 'Section', d: 'A structural part of a document: Phần, Chương, Mục, Điều, Khoản or Điểm.', sys: true, active: true, pii: false, parents: [], props: [['level', 'Enum'], ['number', 'Text'], ['title', 'Text'], ['path', 'Text']] },
+      { n: 'Chunk', d: 'A passage used by search and the APIs.', sys: true, active: true, pii: false, parents: [], props: [['chunk_id', 'Text'], ['text', 'Text'], ['embedding', 'Vector'], ['order', 'Number'], ['page', 'Number'], ['token_count', 'Number'], ['version', 'Text'], ['is_edited', 'Boolean'], ['edited_by', 'Text'], ['edited_at', 'Date']] }
+    ],
+    rels: [
+      { n: 'has_section', d: 'A document or section contains a section.', sys: true, active: true, props: [['order', 'Number']] },
+      { n: 'has_chunk', d: 'A section contains a chunk.', sys: true, active: true, props: [] },
+      { n: 'next_chunk', d: 'Reading order between chunks.', sys: true, active: true, props: [] },
+      { n: 'issued_by', d: 'The organization that issued the document.', sys: true, active: true, props: [] },
+      { n: 'replaces', d: 'The document replaces an older one (cross-document).', sys: true, active: true, props: [['effective_from', 'Date']] },
+      { n: 'amends', d: 'The document amends parts of another (cross-document).', sys: true, active: true, props: [['articles', 'List']] },
+      { n: 'based_on', d: 'The document is issued on the basis of another (cross-document).', sys: true, active: true, props: [] },
+      { n: 'supplements', d: 'The document adds detail to another (cross-document).', sys: true, active: true, props: [] }
+    ],
+    triples: [['Document', 'has_section', 'Section'], ['Section', 'has_section', 'Section'], ['Section', 'has_chunk', 'Chunk'], ['Chunk', 'next_chunk', 'Chunk'], ['Document', 'issued_by', 'Organization'], ['Document', 'replaces', 'Document'], ['Document', 'amends', 'Document'], ['Document', 'based_on', 'Document'], ['Document', 'supplements', 'Document']]
+  };
+  var LNODES = [
+    { id: 'L1', n: 'Quy định cấp tín dụng KHDN', type: 'Document', doc: 'd1', ch: '', x: 300, y: 260, a: { doc_id: 'DOC-01021', doc_no: '2045/2026/QĐ-TGĐ', title: 'Quy định cấp tín dụng đối với KHDN', type: 'Quy định', effective_date: '2026-07-01', expiry_date: '', version: 'v3', status: 'Hiệu lực' } },
+    { id: 'L2', n: 'Khối Tín dụng – MSB', type: 'Organization', doc: 'd1', ch: '', x: 80, y: 60, a: { org_id: 'ORG-012', name: 'Khối Tín dụng', short_name: 'KTD', org_type: 'Khối', parent_org: 'MSB' } },
+    { id: 'L3', n: 'Quy định 1520/2024/QĐ-TGĐ', type: 'Document', doc: 'd1', ch: 'CH-008', x: 80, y: 170, a: { doc_id: '', doc_no: '1520/2024/QĐ-TGĐ', title: 'Quy định cấp tín dụng KHDN (2024)', type: 'Quy định', effective_date: '2024-05-01', expiry_date: '2026-07-01', version: '', status: 'Hết hiệu lực' } },
+    { id: 'L4', n: 'Thông tư 39/2016/TT-NHNN', type: 'Document', doc: 'd7', ch: 'CH-008', x: 80, y: 280, a: { doc_id: 'DOC-01027', doc_no: '39/2016/TT-NHNN', title: 'Thông tư 39/2016/TT-NHNN', type: 'Thông tư', effective_date: '2017-03-15', expiry_date: '', version: 'v1', status: 'Hiệu lực' } },
+    { id: 'L5', n: 'Quyết định sửa đổi hạn mức SME 2026', type: 'Document', doc: 'd8', ch: '', x: 80, y: 390, a: { doc_id: 'DOC-01028', doc_no: '', title: 'Quyết định sửa đổi hạn mức SME 2026', type: 'Quyết định', effective_date: '', expiry_date: '', version: 'v1', status: 'Hiệu lực' } },
+    { id: 'L6', n: 'Quy trình phê duyệt tín dụng cấp Hội đồng', type: 'Document', doc: 'd3', ch: '', x: 80, y: 500, a: { doc_id: 'DOC-01023', doc_no: '88/2026/QT-TGĐ', title: 'Quy trình phê duyệt tín dụng cấp Hội đồng', type: 'Quy trình', effective_date: '2026-08-01', expiry_date: '', version: 'v4', status: 'Hiệu lực' } }
+  ];
+  var LEDGES = [
+    { id: 'l1', s: 'L1', r: 'issued_by', o: 'L2', doc: 'd1', ch: 'CH-001' }, { id: 'l2', s: 'L1', r: 'replaces', o: 'L3', doc: 'd1', ch: 'CH-008' }, { id: 'l3', s: 'L1', r: 'based_on', o: 'L4', doc: 'd1', ch: 'CH-008' },
+    { id: 'l4', s: 'L5', r: 'amends', o: 'L1', doc: 'd8', ch: '' }, { id: 'l5', s: 'L6', r: 'supplements', o: 'L1', doc: 'd3', ch: '' }
+  ];
+  CHUNKS.forEach(function (c, i) {
+    var m = /^(Chương|Điều) ([\dIVX]+)\. (.*)$/.exec(c.h) || ['', 'Điều', String(i), c.h], y = 40 + i * 64;
+    LNODES.push({ id: 'S' + (i + 1), n: m[1] + ' ' + m[2], type: 'Section', doc: 'd1', ch: c.id, x: 530, y: y, a: { level: m[1], number: m[2], title: m[3], path: (i === 1 ? 'Chương I / ' : '') + m[1] + ' ' + m[2] } });
+    LNODES.push({ id: 'C' + (i + 1), n: c.id, type: 'Chunk', doc: 'd1', ch: c.id, x: 760, y: y, a: { chunk_id: c.id, text: c.t.slice(0, 60) + '…', embedding: '[1024 floats]', order: String(i + 1), page: String(c.p), token_count: String(c.tok), version: 'v3', is_edited: i === 2 ? 'true' : 'false', edited_by: i === 2 ? 'Nguyễn Lan' : '', edited_at: i === 2 ? '2026-11-28' : '' } });
+    LEDGES.push({ id: 'ls' + (i + 1), s: i === 1 ? 'S1' : 'L1', r: 'has_section', o: 'S' + (i + 1), doc: 'd1', ch: c.id });
+    LEDGES.push({ id: 'lc' + (i + 1), s: 'S' + (i + 1), r: 'has_chunk', o: 'C' + (i + 1), doc: 'd1', ch: c.id });
+    if (i) LEDGES.push({ id: 'ln' + i, s: 'C' + i, r: 'next_chunk', o: 'C' + (i + 1), doc: 'd1', ch: c.id });
+  });
+  var LTYPES = { Document: { label: 'Document', k: 'k5' }, Organization: { label: 'Organization', k: 'k6' }, Section: { label: 'Section', k: 'k2' }, Chunk: { label: 'Chunk', k: 'k4' } };
+  /* graph state per layer: published | edited (unsaved changes) | running (job) | review (job done, waiting for confirm) */
+  var KG = { lex: { st: 'published', chg: [], ont: [] }, sem: { st: 'published', chg: [], ont: [] } };
+  /* job kinds: ingest = validate › processing › chunking (then the user reviews chunks); index = indexing ∥ lexical graph;
+     semantic = semantic graph from the ontology; graph = re-run after instance edits */
+  JOBS[0].kind = 'ingest'; JOBS[1].kind = 'semantic'; JOBS[1].layer = 'sem';
+  HIST.forEach(function (j) { j.kind = /extract/i.test(j.name) ? 'semantic' : /rebuild/i.test(j.name) ? 'index' : 'ingest'; if (j.kind === 'semantic') j.layer = 'sem'; });
+  HIST.splice(1, 0, { id: 'JOB-1285', name: 'Indexing & lexical graph · 6 documents', kind: 'index', layer: 'lex', st: 'Completed', n: 6, ok: 6, start: ago(1400), dur: '3m 12s', by: 'nl' });
+  DOCS.credit.forEach(function (d) { if (d.id === 'd24') d.status = 'Review'; });
+
+  /* ---------- evaluation metrics per API: a run passes when every required metric meets its threshold ---------- */
+  var METRICS = {
+    generate: [
+      { id: 'faith', n: 'Faithfulness', d: 'Every statement in the answer is supported by a retrieved passage.', op: '>=', th: 0.85, req: true },
+      { id: 'relev', n: 'Answer relevance', d: 'The answer addresses the question and matches the expected answer.', op: '>=', th: 0.75, req: true },
+      { id: 'cprec', n: 'Citation precision', d: 'Citations point to the passage that holds the evidence.', op: '>=', th: 0.8, req: true },
+      { id: 'ccov', n: 'Citation coverage', d: 'Each statement carries a citation.', op: '>=', th: 0.9, req: false },
+      { id: 'recall', n: 'Context recall', d: 'All passages needed for the answer were retrieved.', op: '>=', th: 0.7, req: false },
+      { id: 'lat', n: 'Latency (p95)', d: 'Time to the full answer.', op: '<=', th: 4, unit: 's', req: false }
+    ],
+    hybrid: [
+      { id: 'precision', n: 'Context precision', d: 'Retrieved passages are on topic, with few irrelevant ones.', op: '>=', th: 0.7, req: true },
+      { id: 'recall', n: 'Context recall', d: 'All expected passages are in the top K.', op: '>=', th: 0.8, req: true },
+      { id: 'mrr', n: 'MRR', d: 'The first correct passage is ranked near the top.', op: '>=', th: 0.6, req: false },
+      { id: 'lat', n: 'Latency (p95)', d: 'Time to return the passages.', op: '<=', th: 1.5, unit: 's', req: false }
+    ],
+    entity: [
+      { id: 'ent', n: 'Entity accuracy', d: 'The returned concept is the expected entity.', op: '>=', th: 0.95, req: true },
+      { id: 'attr', n: 'Attribute completeness', d: 'Attributes defined by the Entity Type have values.', op: '>=', th: 0.8, req: false },
+      { id: 'lat', n: 'Latency (p95)', d: 'Time to return the entity.', op: '<=', th: 0.8, unit: 's', req: false }
+    ],
+    explore: [
+      { id: 'relr', n: 'Relation recall', d: 'Expected related concepts are returned.', op: '>=', th: 0.7, req: true },
+      { id: 'relp', n: 'Relation precision', d: 'Returned relationships are correct.', op: '>=', th: 0.8, req: true },
+      { id: 'hop', n: 'Hop correctness', d: 'Paths respect the requested number of hops.', op: '>=', th: 0.9, req: false }
+    ],
+    rel: [
+      { id: 'relp', n: 'Relation precision', d: 'Returned relationships are correct.', op: '>=', th: 0.8, req: true },
+      { id: 'efaith', n: 'Evidence faithfulness', d: 'The supporting sentence really states the relationship.', op: '>=', th: 0.85, req: true },
+      { id: 'relr', n: 'Relation recall', d: 'Expected relationships are returned.', op: '>=', th: 0.6, req: false }
+    ]
+  };
+  var APIPASS = { generate: 80, hybrid: 80, entity: 90, explore: 70, rel: 75 };
+  var MX = { 'Q-01': { lat: 0.9 }, 'Q-02': { lat: 1.8 }, 'Q-03': { lat: 3.1 }, 'Q-04': { lat: 2.6 }, 'Q-05': { lat: 4.6 }, 'Q-06': { attr: 0.5, lat: 0.4 }, 'Q-07': { attr: 1, lat: 0.3 }, 'Q-08': { relp: 1, efaith: 0.9 }, 'Q-09': { relp: 0.9, hop: 1 }, 'Q-10': { relp: 0.75, hop: 1 } };
+  QS.forEach(function (q) { Object.assign(q.m, MX[q.id] || {}); });
+  window.ECP = { KB_DOMAINS: KB_DOMAINS, KBFIELDS: KBFIELDS, QUALITY: QUALITY, ISSUE_KB: ISSUE_KB, EVAL_KB: EVAL_KB, SERIES: SERIES, SLA: SLA, INFLIGHT: INFLIGHT, FEED: FEED, NOW: NOW, USERS: USERS, ME: 'nl', KBS: KBS, DOCS: DOCS, CHUNKS: CHUNKS, TYPES: TYPES, NODES: NODES, EDGES: EDGES, ONT: ONT, LONT: LONT, LNODES: LNODES, LEDGES: LEDGES, LTYPES: LTYPES, KG: KG, METRICS: METRICS, APIPASS: APIPASS, META: META, DOCMETA: DOCMETA, ISSUES: ISSUES, JOBS: JOBS, HIST: HIST, VERS: VERS, CLOG: CLOG, WS: WS, AGENT_REG: AGENT_REG, GRANTS: GRANTS, APIS: APIS, CRIT: CRIT, QS: QS, GOLDEN: GOLDEN, ACT: ACT, NOTI: NOTI, ago: ago };
 })();

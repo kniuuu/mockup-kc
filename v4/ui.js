@@ -83,7 +83,7 @@
   function initials(name) { var p = name.split(' '); return (p[0][0] + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase(); }
   function av(id, sm) { var u = user(id); return '<span class="avatar' + (sm ? ' sm' : '') + ' ' + u.c + '" aria-hidden="true">' + (id === 'sys' ? I('gear') : initials(u.name)) + '</span>'; }
   function who(id) { return '<span class="row" style="gap:7px">' + av(id, true) + '<span class="trunc">' + esc(user(id).name) + '</span></span>'; }
-  var STMAP = { Active: 'ok', Inactive: '', Draft: 'warn', Published: 'ok', Processing: 'run', Failed: 'err', Completed: 'ok', Partial: 'warn', Cancelled: '', Running: 'run', Queued: '', Extracting: 'run', Chunking: 'run', Parsing: 'run', Done: 'ok', Current: 'acc', Archived: '', Unpublished: 'warn', Pass: 'ok', Fail: 'err' };
+  var STMAP = { Active: 'ok', Inactive: '', Draft: 'warn', Published: 'ok', Processing: 'run', Failed: 'err', Completed: 'ok', Partial: 'warn', Cancelled: '', Running: 'run', Queued: '', Extracting: 'run', Chunking: 'run', Parsing: 'run', Done: 'ok', Current: 'acc', Archived: '', Unpublished: 'warn', Pass: 'ok', Fail: 'err', Review: 'warn' };
   function st(s, label) { return '<span class="st ' + (STMAP[s] || '') + '">' + esc(label || s) + '</span>'; }
 
   /* ---------- storage ---------- */
@@ -176,7 +176,7 @@
     var s = '<svg viewBox="0 0 ' + o.w + ' ' + o.h + '" role="img" aria-label="Graph with ' + o.nodes.length + ' nodes"><defs><marker id="ah" viewBox="0 0 10 10" refX="22" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="var(--line-2)"/></marker></defs>';
     edges.forEach(function (e) {
       var a = byId[e.s], b = byId[e.o], on = o.sel && o.sel.t === 'e' && o.sel.id === e.id;
-      s += '<g data-ge="' + e.id + '" style="cursor:pointer"><line class="g-edge' + (on ? ' is-sel' : '') + '" x1="' + a.x + '" y1="' + a.y + '" x2="' + b.x + '" y2="' + b.y + '" marker-end="url(#ah)"/><line x1="' + a.x + '" y1="' + a.y + '" x2="' + b.x + '" y2="' + b.y + '" stroke="transparent" stroke-width="12"/>' +
+      s += '<g data-ge="' + e.id + '" style="cursor:pointer"><line class="g-edge' + (e.cls ? ' ' + e.cls : '') + (on ? ' is-sel' : '') + '" x1="' + a.x + '" y1="' + a.y + '" x2="' + b.x + '" y2="' + b.y + '" marker-end="url(#ah)"/><line x1="' + a.x + '" y1="' + a.y + '" x2="' + b.x + '" y2="' + b.y + '" stroke="transparent" stroke-width="12"/>' +
         (e.r ? '<text class="g-elabel" x="' + ((a.x + b.x) / 2) + '" y="' + ((a.y + b.y) / 2 - 5) + '" text-anchor="middle">' + esc(e.r) + '</text>' : '') + '</g>';
     });
     o.nodes.forEach(function (n) {
