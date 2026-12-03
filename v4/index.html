@@ -424,6 +424,21 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 2px; border-radi
 .gscope { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .gscope > div { display: flex; min-width: 0; align-items: baseline; }
 .gscope a { flex: 0 1 auto; min-width: 0; } .gscope span { flex: none; max-width: 100%; white-space: pre; }
+.sh { display: flex; flex-direction: column; gap: 18px; }
+.sh section { display: flex; flex-direction: column; gap: 10px; }
+.sh .sub { margin: 0; }
+.sh-add { display: flex; flex-direction: column; gap: 10px; }
+.sh-gen { display: flex; align-items: flex-start; gap: 12px; }
+.sh-gen .ico-sq { width: 36px; height: 36px; border-radius: 50%; }
+.sh-gen .sel { width: 100%; }
+.sh-gen .pill { margin-top: 6px; }
+.sh-list { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 10px; }
+.sh-row { display: flex; align-items: center; gap: 10px; padding: 9px 10px 9px 12px; border-top: 1px solid var(--line); min-width: 0; }
+.sh-row:first-child { border-top: 0; }
+.sh-row .t { font-weight: 500; font-size: 13.5px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px 0 4px; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); font-size: 13px; cursor: pointer; color: inherit; }
+.chip:hover { background: var(--hover); }
+.modal-f .f-left { margin-right: auto; color: var(--accent-ink); }
 .doc-pick { max-height: 180px; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; display: flex; flex-direction: column; gap: 2px; }
 .doc-pick label { gap: 10px; padding: 5px 0; cursor: pointer; font-weight: 400; }
 .nt .udot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: inline-block; margin-left: 6px; vertical-align: middle; }

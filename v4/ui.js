@@ -135,7 +135,7 @@
     var btns = (o.buttons || [{ label: 'Close' }]).map(function (b, i) { return '<button type="button" class="btn ' + (b.cls || '') + '" data-mb="' + i + '">' + esc(b.label) + '</button>'; }).join('');
     sc.innerHTML = '<div class="' + (o.drawer ? 'drawer' : 'modal' + (o.wide ? ' wide' : '')) + '" role="dialog" aria-modal="true" aria-labelledby="mdl-h"><div class="modal-h"><div class="grow"><h2 id="mdl-h">' + esc(o.title) + '</h2>' + (o.sub ? '<p class="muted sm" style="margin-top:2px">' + o.sub + '</p>' : '') + '</div><button type="button" class="btn btn-g btn-i btn-sm" data-mx aria-label="Close">' + I('x') + '</button></div><div class="modal-b">' + o.body + '</div>' + (btns ? '<div class="modal-f">' + btns + '</div>' : '') + '</div>';
     var prev = document.activeElement;
-    function close() { sc.remove(); stack.splice(stack.indexOf(api), 1); if (prev && prev.focus) prev.focus(); }
+    function close(ok) { if (!sc.parentNode) return; sc.remove(); stack.splice(stack.indexOf(api), 1); if (prev && prev.focus) prev.focus(); if (ok !== true && o.onCancel) o.onCancel(); }
     var api = { close: close, el: sc };
     sc.addEventListener('mousedown', function (e) { if (e.target === sc) close(); });
     sc.addEventListener('click', function (e) {
@@ -143,7 +143,7 @@
       var b = e.target.closest('[data-mb]'); if (!b) return;
       var def = (o.buttons || [{ label: 'Close' }])[+b.getAttribute('data-mb')];
       if (!def.fn) return close();
-      if (def.fn(sc, close) !== false) close();
+      if (def.fn(sc, close) !== false) close(true);
     });
     document.body.appendChild(sc); stack.push(api);
     if (o.mount) o.mount(sc, close);

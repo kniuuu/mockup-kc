@@ -91,7 +91,7 @@
         if (e.target.closest('[data-srclear]')) { SF.q = SF.st = SF.type = SF.src = ''; APP.rerender(); return; }
         if ((b = e.target.closest('[data-dm]'))) {
           e.stopPropagation(); var d = ds.filter(function (x) { return x.id === b.getAttribute('data-dm'); })[0];
-          var items = [{ label: 'Open', icon: 'arrowr', fn: function () { DOCTAB = 'preview'; location.hash = 'kb-' + k.id + '-doc-' + d.id; } }, { label: 'View history', icon: 'clock', fn: function () { DOCTAB = 'history'; location.hash = 'kb-' + k.id + '-doc-' + d.id; } }, { label: 'Share', icon: 'share', fn: function () { shareDoc(d); } }];
+          var items = [{ label: 'Open', icon: 'arrowr', fn: function () { DOCTAB = 'preview'; location.hash = 'kb-' + k.id + '-doc-' + d.id; } }, { label: 'View history', icon: 'clock', fn: function () { DOCTAB = 'history'; location.hash = 'kb-' + k.id + '-doc-' + d.id; } }, { label: 'Share', icon: 'share', fn: function () { KBACT.shareDoc(k, d); } }];
           if (canEdit(k)) items.push({ label: 'Reprocess', icon: 'refresh', fn: function () { d.status = 'Processing'; startJob(k, 'Reprocess · 1 document', [d.name], 'Manual'); U.toast('Reprocessing "' + d.name + '"'); draw(); } }, '-', { label: 'Remove from KB', icon: 'trash', danger: true, fn: function () { U.confirm({ title: 'Remove document?', text: '"' + esc(d.name) + '" and the knowledge extracted from it will be removed when you publish the next version.', ok: 'Remove', danger: true, fn: function () { ds.splice(ds.indexOf(d), 1); D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, act: 'Removed', obj: 'Document', target: d.name, v: 'Unpublished' }); U.toast('Document removed'); draw(); } }); } });
           U.menu(b, items); return;
         }
@@ -123,12 +123,6 @@
         sc.addEventListener('click', function (e) { var b = e.target.closest('[data-uprm]'); if (b) { files.splice(+b.getAttribute('data-uprm'), 1); list(); } });
       } });
   }
-  function shareDoc(d) {
-    U.modal({ title: 'Share document', sub: esc(d.name), body: '<div class="form"><div class="row"><input class="inp grow" id="sd-e" placeholder="Name or email" aria-label="Email"></div><p class="sm muted">People you share with get full access to this document only, as Collaborator, not to the whole Knowledge Base.</p><div class="row"><span class="grow sm muted">' + I('link') + ' Anyone in MSB with the link can view</span><button type="button" class="btn btn-sm" data-cl>' + I('copy') + 'Copy link</button></div></div>',
-      buttons: [{ label: 'Done' }, { label: 'Share', cls: 'btn-p', fn: function (sc) { if (!U.need(sc, '#sd-e', 'Enter an email address.')) return false; U.toast('Shared with ' + sc.querySelector('#sd-e').value.trim()); } }],
-      mount: function (sc) { sc.querySelector('[data-cl]').onclick = function () { COPY('https://ecp.msb.com.vn/doc/' + d.id, 'Link copied'); }; } });
-  }
-
   /* ---------- jobs ---------- */
   function startJob(k, name, names, trig) {
     D.JOBS.unshift({ id: 'JOB-' + (1290 + D.JOBS.length + D.HIST.length - 9), name: name, trig: trig, by: D.ME, start: D.NOW.toISOString(), prog: 0, kb: k.id, docs: names.map(function (n) { return [n, 'Queued']; }) });
@@ -203,7 +197,7 @@
         if ((b = e.target.closest('[data-pc]'))) { DSEL = b.getAttribute('data-pc'); DOCTAB = 'chunks'; draw(); return; }
         if ((b = e.target.closest('[data-cs]'))) { DSEL = b.getAttribute('data-cs'); draw(); return; }
         if ((b = e.target.closest('[data-cex]'))) { var c = D.CHUNKS.filter(function (x) { return x.id === DSEL; })[0] || D.CHUNKS[0]; c.ex = !c.ex; b.setAttribute('aria-checked', !c.ex); U.toast(c.ex ? 'Chunk excluded from search' : 'Chunk included in search'); return; }
-        if (e.target.closest('[data-dshare]')) return shareDoc(d);
+        if (e.target.closest('[data-dshare]')) return KBACT.shareDoc(k, d);
         if (e.target.closest('[data-msave]')) { D.META.forEach(function (m) { var el = root.querySelector('#dm-' + m.k); if (el) D.DOCMETA[m.k] = el.value; }); markDraft(k, d, 'Metadata'); return; }
         if (e.target.closest('[data-dre]')) { d.status = 'Processing'; d.err = ''; startJob(k, 'Reprocess with OCR · 1 document', [d.name], 'Manual'); U.toast('Reprocessing started'); APP.rerender(); return; }
         if (e.target.closest('[data-dcancel]')) { U.confirm({ title: 'Cancel draft?', text: 'Your unpublished changes to this document will be discarded.', ok: 'Discard draft', danger: true, fn: function () { d.draft = false; d.status = 'Published'; d.ver = d.ver.replace(' draft', '').replace(/\d+/, function (x) { return +x - 1; }); U.toast('Draft discarded'); APP.rerender(); } }); return; }
