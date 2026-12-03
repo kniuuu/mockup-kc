@@ -63,137 +63,94 @@
   }
   window.COPY = copy;
 
-  /* ---------- Platform Overview: scale, processing, quality and recent activity of the KBs the user can access ---------- */
+  /* ---------- Platform Overview: knowledge totals, what needs attention, evaluation and recent activity, for the KBs the user can access ---------- */
   var PER = 30;
   var DAY = 86400000;
   function sum(a, f) { return a.reduce(function (s, x) { return s + f(x); }, 0); }
-  function bucket(d) { return d.status === 'Published' || d.status === 'Draft' ? 'Processed' : d.status; }
-  var STC = { Processed: ['ok', 'var(--ok)'], Processing: ['info', 'var(--info)'], Queued: ['', 'var(--line-2)'], Failed: ['err', 'var(--err)'] };
   function stats() {
-    var kbs = D.KBS, docs = [], c = { Processed: 0, Processing: 0, Queued: 0, Failed: 0 };
-    kbs.forEach(function (k) { (D.DOCS[k.id] || []).forEach(function (d) { var b = bucket(d); if (c[b] != null) { c[b]++; docs.push({ d: d, k: k, b: b }); } }); });
+    var kbs = D.KBS, ids = {}; kbs.forEach(function (k) { ids[k.id] = 1; });
+    var docs = 0, failed = [];
+    kbs.forEach(function (k) { (D.DOCS[k.id] || []).forEach(function (d) { docs++; if (d.status === 'Failed') failed.push({ k: k, d: d }); }); });
     var iss = kbs.map(function (k) {
       var a = k.id === 'credit' ? ['high', 'medium', 'low'].map(function (s) { return D.ISSUES.filter(function (x) { return !x.done && x.sev === s; }).length; }) : D.ISSUE_KB[k.id] || [0, 0, 0];
       return { k: k, a: a, n: a[0] + a[1] + a[2] };
     }).filter(function (x) { return x.n; }).sort(function (a, b) { return b.n - a.n; });
     var ev = kbs.map(function (k) { var e = k.id === 'credit' && window.EVALSUM ? window.EVALSUM() : D.EVAL_KB[k.id]; return e ? { k: k, e: e } : null; }).filter(Boolean);
-    return { kbs: kbs, docs: docs, c: c, iss: iss, ev: ev, ents: sum(kbs, function (k) { return k.ents; }), rels: sum(kbs, function (k) { return k.rels; }) };
+    /* SLA: only KBs with a configured threshold count; a job is over SLA when its queue wait or its run time exceeds the threshold */
+    var slaKbs = kbs.filter(function (k) { return D.SLA[k.id]; }), late = D.INFLIGHT.filter(function (j) { return ids[j.kb] && D.SLA[j.kb]; }).map(function (j) {
+      var t = D.SLA[j.kb], wait = (j.started == null ? j.queued : j.queued - j.started), run = j.started == null ? 0 : j.started;
+      return wait > t.wait ? { j: j, why: 'Waiting in queue ' + wait + ' min', lim: 'SLA ' + t.wait + ' min' } : run > t.run ? { j: j, why: 'Running for ' + run + ' min', lim: 'SLA ' + t.run + ' min' } : null;
+    }).filter(Boolean);
+    return { kbs: kbs, docs: docs, failed: failed, iss: iss, ev: ev, slaKbs: slaKbs, late: late, ents: sum(kbs, function (k) { return k.ents; }), rels: sum(kbs, function (k) { return k.rels; }) };
   }
-  /* buckets for the trend chart, oldest first: daily for 7/30 days, weekly for 90 days */
-  function buckets(per) {
-    var size = per === 90 ? 7 : 1, out = [];
-    for (var i = 0; i < per; i += size) {
-      var days = D.SERIES.slice(i, Math.min(per, i + size)), to = new Date(D.NOW - i * DAY), from = new Date(D.NOW - (i + days.length - 1) * DAY);
-      out.unshift({ from: from, to: to, p: sum(days, function (x) { return x.p; }), f: sum(days, function (x) { return x.f; }) });
-    }
-    return out;
+  function kbGroups(list) {
+    var by = {}; list.forEach(function (x) { (by[x.k.id] = by[x.k.id] || { k: x.k, xs: [] }).xs.push(x); });
+    return Object.keys(by).map(function (id) { return by[id]; }).sort(function (a, b) { return b.xs.length - a.xs.length; });
   }
-  var DFS = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Ho_Chi_Minh' }), WD = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' });
-  function blabel(b, long) { return +b.from === +b.to ? (long ? U.date(b.to.toISOString()) : PER === 7 ? WD.format(b.to) : DFS.format(b.to)) : DFS.format(b.from) + ' – ' + DFS.format(b.to); }
-  function chart(bs) {
-    var W = 720, H = 190, L = 30, B = 22, T = 8, max = Math.max(1, Math.max.apply(null, bs.map(function (b) { return b.p + b.f; })));
-    var step = max <= 4 ? 1 : max <= 10 ? 2 : max <= 25 ? 5 : 10, top = Math.ceil(max / step) * step, slot = (W - L) / bs.length, bw = Math.min(22, slot * 0.62);
-    function y(v) { return T + (H - T - B) * (1 - v / top); }
-    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Documents processed per ' + (PER === 90 ? 'week' : 'day') + '">';
-    for (var v = 0; v <= top; v += step) s += '<line x1="' + L + '" x2="' + W + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="var(--line)" stroke-width="1"/><text x="' + (L - 8) + '" y="' + (y(v) + 4) + '" text-anchor="end" font-size="11" fill="var(--fg-3)">' + v + '</text>';
-    var every = bs.length > 20 ? 5 : bs.length > 10 ? 2 : 1;
-    bs.forEach(function (b, i) {
-      var x = L + slot * i + (slot - bw) / 2, yp = y(b.p), yf = y(b.p + b.f);
-      if (b.p) s += '<path d="M' + x + ' ' + y(0) + 'V' + (yp + 3) + 'q0 -3 3 -3h' + (bw - 6) + 'q3 0 3 3V' + y(0) + 'z" fill="var(--ok)"/>';
-      if (b.f) s += '<path d="M' + x + ' ' + (b.p ? yp - 2 : y(0)) + 'V' + (yf + 3) + 'q0 -3 3 -3h' + (bw - 6) + 'q3 0 3 3V' + (b.p ? yp - 2 : y(0)) + 'z" fill="var(--err)"/>';
-      if ((bs.length - 1 - i) % every === 0) s += '<text x="' + (i === bs.length - 1 ? x + bw : x + bw / 2) + '" y="' + (H - 6) + '" text-anchor="' + (i === bs.length - 1 ? 'end' : 'middle') + '" font-size="11" fill="var(--fg-3)">' + esc(PER === 90 ? DFS.format(b.to) : blabel(b)) + '</text>';
-      s += '<rect data-bk="' + i + '" x="' + (L + slot * i) + '" y="' + T + '" width="' + slot + '" height="' + (H - T - B) + '" fill="transparent" style="cursor:pointer"><title>' + esc(blabel(b, true)) + ': ' + b.p + ' processed, ' + b.f + ' failed</title></rect>';
-    });
-    return s + '</svg>';
+  function kbHead(k, n) { return '<div class="row"><span class="kb-ico ' + k.tone + '">' + I(k.icon) + '</span><b class="grow trunc">' + esc(k.name) + '</b><span class="muted sm">' + n + '</span></div>'; }
+  function goJobs(sc) { sc.addEventListener('click', function (e) { var b = e.target.closest('[data-gojobs]'); if (b) { var q = b.getAttribute('data-gojobs').split(':'); window.L2U.cTab(q[1]); location.hash = 'kb-' + q[0] + '-construction'; } }); }
+  function failedDrawer(S) {
+    U.modal({ drawer: true, title: 'Failed jobs · ' + S.failed.length, sub: 'Documents that failed during processing', body: S.failed.length ? kbGroups(S.failed).map(function (g) {
+      return '<section class="dsec">' + kbHead(g.k, g.xs.length) + '<div class="dsec-b">' + g.xs.map(function (x) { return '<div class="sm"><div class="trunc">' + esc(x.d.name) + '</div>' + (x.d.err ? '<div class="xs" style="color:var(--err)">' + esc(x.d.err) + '</div>' : '') + '</div>'; }).join('') +
+        '<div><button type="button" class="btn btn-sm" data-gojobs="' + g.k.id + ':history">' + I('layers') + 'View failed jobs</button></div></div></section>';
+    }).join('') : '<div class="empty"><b>No failed jobs</b><span class="sm">All documents were processed successfully.</span></div>', mount: goJobs });
   }
-  function statusDrawer(st) {
-    var S = stats(), list = S.docs.filter(function (x) { return x.b === st; }), by = {};
-    list.forEach(function (x) { (by[x.k.id] = by[x.k.id] || { k: x.k, ds: [] }).ds.push(x.d); });
-    var groups = Object.keys(by).map(function (id) { return by[id]; }).sort(function (a, b) { return b.ds.length - a.ds.length; });
-    U.modal({ drawer: true, title: (st === 'Failed' ? 'Failed documents' : st + ' documents') + ' · ' + list.length, sub: 'Across the Knowledge Bases you can access', body: groups.length ? groups.map(function (g) {
-      return '<section style="padding:12px 0;border-top:1px solid var(--line)"><div class="row"><span class="kb-ico ' + g.k.tone + '">' + I(g.k.icon) + '</span><b class="grow trunc">' + esc(g.k.name) + '</b><span class="muted sm">' + g.ds.length + '</span></div>' +
-        (st === 'Processed' ? '' : '<div style="margin:8px 0 0 38px;display:flex;flex-direction:column;gap:6px">' + g.ds.map(function (d) { return '<div class="sm"><div class="trunc">' + esc(d.name) + '</div>' + (d.err ? '<div class="xs" style="color:var(--err)">' + esc(d.err) + '</div>' : '<div class="xs faint">Updated ' + U.rel(d.updated) + '</div>') + '</div>'; }).join('') + '</div>') +
-        '<div class="row" style="margin:10px 0 0 38px;gap:6px"><button type="button" class="btn btn-sm" data-godocs="' + g.k.id + ':' + st + '">' + I('file') + 'View in Sources</button>' + (st === 'Processed' ? '' : '<button type="button" class="btn btn-sm btn-g" data-gojobs="' + g.k.id + ':' + (st === 'Failed' ? 'history' : 'running') + '">' + I('layers') + 'View jobs</button>') + '</div></section>';
-    }).join('') : '<div class="empty"><b>No ' + st.toLowerCase() + ' documents</b><span class="sm">Nothing to show right now.</span></div>',
-      mount: function (sc) {
-        sc.addEventListener('click', function (e) {
-          var b = e.target.closest('[data-godocs]'), j = e.target.closest('[data-gojobs]');
-          if (b) { var p = b.getAttribute('data-godocs').split(':'); window.L2U.srcFilter(p[1] === 'Processed' ? 'Published' : p[1]); location.hash = 'kb-' + p[0] + '-sources'; }
-          if (j) { var q = j.getAttribute('data-gojobs').split(':'); window.L2U.cTab(q[1]); location.hash = 'kb-' + q[0] + '-construction'; }
-        });
-      } });
+  function slaDrawer(S) {
+    U.modal({ drawer: true, title: 'Jobs exceeding SLA · ' + S.late.length, sub: 'Queue wait or run time above the SLA set on ' + S.slaKbs.length + ' of ' + S.kbs.length + ' Knowledge Bases', body: S.late.length ? kbGroups(S.late.map(function (x) { return { k: APP.kb(x.j.kb), x: x }; })).map(function (g) {
+      return '<section class="dsec">' + kbHead(g.k, g.xs.length) + '<div class="dsec-b">' + g.xs.map(function (y) { return '<div class="sm"><div class="trunc"><span class="mono xs faint">' + y.x.j.id + '</span> ' + esc(y.x.j.name) + '</div><div class="xs" style="color:var(--warn)">' + y.x.why + ' · ' + y.x.lim + '</div></div>'; }).join('') +
+        '<div><button type="button" class="btn btn-sm" data-gojobs="' + g.k.id + ':running">' + I('layers') + 'View running jobs</button></div></div></section>';
+    }).join('') : '<div class="empty"><b>All jobs are within SLA</b></div>', mount: goJobs });
   }
-  function dayDrawer(b) {
-    var kbs = D.KBS.filter(function (k) { return k.docs; }), share = [], left = b.p;
-    /* split the bucket's processed documents over the KBs with sources, largest first */
-    ['credit', 'kyc', 'core', 'digital', 'deposit', 'hr'].forEach(function (id, i) { var n = i === 5 ? left : Math.min(left, Math.ceil(left / 2)); if (n > 0) { share.push([id, n]); left -= n; } });
-    var fails = b.f ? D.KBS.map(function (k) { return (D.DOCS[k.id] || []).filter(function (d) { return d.status === 'Failed' && new Date(d.updated) >= new Date(+b.from - DAY) && new Date(d.updated) <= new Date(+b.to + DAY); }).map(function (d) { return [k, d]; }); }).reduce(function (a, x) { return a.concat(x); }, []) : [];
-    U.modal({ drawer: true, title: blabel(b, true), sub: b.p + ' processed · ' + b.f + ' failed', body: (b.p ? '<h3 class="sub" style="margin-bottom:6px">Processed by Knowledge Base</h3><div class="list" style="border:1px solid var(--line);border-radius:10px">' + share.map(function (s) { var k = APP.kb(s[0]); return '<a class="li" style="padding:9px 12px" href="#kb-' + k.id + '-construction" data-hist><span class="grow sm trunc">' + esc(k.name) + '</span><span class="sm">' + s[1] + '</span><span class="faint">' + I('chevr') + '</span></a>'; }).join('') + '</div>' : '<p class="muted sm">No documents were processed in this period.</p>') +
-      (b.f ? '<h3 class="sub" style="margin:16px 0 6px">Failed</h3><div class="list" style="border:1px solid var(--line);border-radius:10px">' + (fails.length ? fails.map(function (x) { return '<a class="li" style="padding:9px 12px;align-items:flex-start" href="#kb-' + x[0].id + '-construction" data-hist><span class="st err"></span><div class="grow"><div class="sm trunc">' + esc(x[1].name) + '</div><div class="xs faint">' + esc(x[0].name) + '</div></div></a>'; }).join('') : '<div class="li sm muted" style="padding:9px 12px">' + b.f + ' document' + (b.f > 1 ? 's' : '') + ' failed and ' + (b.f > 1 ? 'were' : 'was') + ' later reprocessed.</div>') + '</div>' : ''),
-      mount: function (sc) { sc.addEventListener('click', function (e) { if (e.target.closest('[data-hist]')) window.L2U.cTab('history'); }); } });
+  function issueDrawer(S) {
+    var open = sum(S.iss, function (x) { return x.n; });
+    U.modal({ drawer: true, title: 'Open quality issues · ' + open, sub: 'Unresolved AI Issues by Knowledge Base', body: S.iss.length ? '<div class="list qlist">' + S.iss.map(function (x) {
+      var top = x.a[0] ? 'high' : x.a[1] ? 'medium' : 'low';
+      return '<a class="li" href="#kb-' + x.k.id + '-issues" data-sev="' + top + '"><span class="kb-ico ' + x.k.tone + '">' + I(x.k.icon) + '</span><div class="grow"><div class="sm trunc">' + esc(x.k.name) + '</div><div class="row xs" style="gap:10px;margin-top:2px">' + ['high', 'medium', 'low'].map(function (s, i) { return x.a[i] ? '<span class="sev ' + s + '">' + x.a[i] + ' ' + s + '</span>' : ''; }).join('') + '</div></div><b class="sm">' + x.n + '</b><span class="faint">' + I('chevr') + '</span></a>';
+    }).join('') + '</div>' : '<div class="empty"><b>No open issues</b></div>',
+      mount: function (sc) { sc.addEventListener('click', function (e) { var a = e.target.closest('[data-sev]'); if (a && window.ISSEV) window.ISSEV(a.getAttribute('data-sev')); }); } });
   }
   function overview() {
-    var S = stats(), total = S.docs.length;
+    var S = stats();
     if (!S.kbs.length) return { title: 'Overview', crumbs: [['Overview']], html: '<div class="page-h"><div><h1>Overview</h1></div></div><div class="panel empty" style="padding:48px"><span class="ico-sq acc" style="width:40px;height:40px">' + I('db') + '</span><b>No Knowledge Bases yet</b><span class="sm">Create a Knowledge Base or ask a colleague to share one with you.</span><button type="button" class="btn btn-p btn-sm" data-create style="margin-top:6px">' + I('plus') + 'Create Knowledge Base</button></div>', mount: function (root) { root.querySelector('[data-create]').onclick = KBACT.create; } };
-    var ser = D.SERIES.slice(0, PER), addP = sum(ser, function (x) { return x.p; }), newKb = S.kbs.filter(function (k) { return (D.NOW - new Date(k.created)) / DAY <= PER; }).length, per = 'in last ' + PER + ' days';
-    function kpi(icon, label, val, trend, href) { return '<a class="panel kpi" href="#' + href + '"><span class="ico-sq acc">' + I(icon) + '</span><span class="l">' + label + '</span><span class="v">' + U.num(val) + '</span><span class="s">' + trend + '</span></a>'; }
-    var up = function (n, w) { return n ? '<b class="up">+' + U.num(n) + '</b> ' + w + ' ' + per : '<span class="faint">No change ' + per + '</span>'; };
-    var h = '<div class="page-h"><div><h1>Overview</h1><p>Knowledge you can access across ' + S.kbs.length + ' Knowledge Bases.</p></div><div class="acts"><div class="seg" role="group" aria-label="Period">' + [7, 30, 90].map(function (n) { return '<button type="button" data-per="' + n + '" aria-pressed="' + (PER === n) + '">' + n + ' days</button>'; }).join('') + '</div></div></div>' +
-      '<div class="kpis">' + kpi('db', 'Knowledge Bases', S.kbs.length, newKb ? up(newKb, 'new') : '<span class="faint">' + S.kbs.filter(function (k) { return k.role === 'Owner'; }).length + ' owned by you</span>', 'knowledge-bases') + kpi('file', 'Documents', total, up(addP, 'processed'), 'knowledge-bases') + kpi('graph', 'Entities', S.ents, up(Math.round(addP * 5.4), 'extracted'), 'knowledge-bases') + kpi('link', 'Relationships', S.rels, up(Math.round(addP * 3.1), 'extracted'), 'knowledge-bases') + '</div>' +
-      '<div class="grid-32">' +
-        '<section class="panel"><div class="panel-h"><div class="grow"><h2 class="sec">Document processing</h2><div class="xs faint">Current status of all ' + U.num(total) + ' documents</div></div></div><div class="panel-b" style="display:flex;flex-direction:column;gap:16px">' +
-          '<div class="segbar" role="img" aria-label="' + Object.keys(S.c).map(function (k) { return S.c[k] + ' ' + k.toLowerCase(); }).join(', ') + '">' + Object.keys(S.c).map(function (k) { return S.c[k] ? '<i style="flex:' + S.c[k] + ';background:' + STC[k][1] + '"></i>' : ''; }).join('') + '</div>' +
-          '<div class="stcells">' + Object.keys(S.c).map(function (k) { return '<button type="button" class="stcell" data-pst="' + k + '"><span class="st ' + STC[k][0] + '">' + k + '</span><span class="v">' + U.num(S.c[k]) + '</span><span class="xs faint">' + (total ? Math.round(S.c[k] / total * 1000) / 10 : 0) + '%</span></button>'; }).join('') + '</div>' +
-          '<div><div class="row" style="margin-bottom:6px"><h3 class="sub grow">Processed ' + (PER === 90 ? 'per week' : 'per day') + ' · last ' + PER + ' days</h3><span class="glegend"><span><i style="background:var(--ok);border-color:var(--ok)"></i>Processed ' + addP + '</span><span><i style="background:var(--err);border-color:var(--err)"></i>Failed ' + sum(ser, function (x) { return x.f; }) + '</span></span></div>' +
-          (addP + sum(ser, function (x) { return x.f; }) ? '<div class="chart" data-chart>' + chart(buckets(PER)) + '<div class="ctip" data-ctip hidden></div></div>' : '<div class="empty sm">No documents were processed in this period.</div>') + '</div></div></section>' +
-        '<section class="panel"><div class="panel-h"><h2 class="sec grow">Knowledge quality</h2></div>' + quality(S) + '</section>' +
-      '</div>' +
-      '<div class="grid-32"><section class="panel"><div class="panel-h"><h2 class="sec grow">Recent activities</h2><a class="btn btn-g btn-sm" href="#activities">View all</a></div><div class="list">' + feed() + '</div></section>' +
-        '<section class="panel" style="align-self:start"><div class="panel-h"><h2 class="sec grow">Quick actions</h2></div><div class="list">' +
-          '<button type="button" class="li" data-create><span class="faint">' + I('plus') + '</span><span class="grow">Create Knowledge Base</span><span class="faint">' + I('chevr') + '</span></button>' +
-          '<a class="li" href="#knowledge-bases"><span class="faint">' + I('db') + '</span><span class="grow">View Knowledge Base list</span><span class="faint">' + I('chevr') + '</span></a>' +
-          '<button type="button" class="li" data-pst="Failed"><span class="faint">' + I('alert') + '</span><span class="grow">View failed jobs</span>' + (S.c.Failed ? '<span class="pill err">' + S.c.Failed + '</span>' : '') + '<span class="faint">' + I('chevr') + '</span></button>' +
-        '</div></section></div>';
+    var addP = sum(D.SERIES.slice(0, PER), function (x) { return x.p; }), newKb = S.kbs.filter(function (k) { return (D.NOW - new Date(k.created)) / DAY <= PER; }).length, per = 'in last ' + PER + ' days';
+    function kpi(icon, label, val, n, w) { return '<a class="panel kpi" href="#knowledge-bases"><span class="ico-sq acc">' + I(icon) + '</span><span class="l">' + label + '</span><span class="v">' + U.num(val) + '</span><span class="s">' + (n ? '<b class="up">+' + U.num(n) + '</b> ' + w + ' ' + per : '<span class="faint">No change ' + per + '</span>') + '</span></a>'; }
+    var open = sum(S.iss, function (x) { return x.n; }), high = sum(S.iss, function (x) { return x.a[0]; });
+    function att(key, tone, icon, title, desc, n, note) { return '<button type="button" class="att" data-att="' + key + '"><span class="ico-sq ' + (n ? tone : 'ok') + '">' + I(n ? icon : 'check') + '</span><span class="att-t"><b>' + title + '</b><span class="xs muted">' + desc + '</span>' + (note ? '<span class="xs faint">' + note + '</span>' : '') + '</span><span class="att-n' + (n ? ' ' + tone : '') + '">' + U.num(n) + '</span><span class="faint">' + I('chevr') + '</span></button>'; }
+    var atts = [att('failed', 'err', 'alert', 'Failed jobs', 'Documents failed during processing', S.failed.length)];
+    if (S.slaKbs.length) atts.push(att('sla', 'warn', 'clock', 'Jobs exceeding SLA', 'Queue wait or run time over the SLA', S.late.length, 'SLA set on ' + S.slaKbs.length + ' of ' + S.kbs.length + ' KBs'));
+    atts.push(att('issues', high ? 'err' : 'warn', 'shieldc', 'Open quality issues', 'Unresolved issues to review', open, high ? high + ' high severity' : ''));
+    var h = '<div class="page-h"><div><h1>Overview</h1><p>Knowledge you can access across ' + S.kbs.length + ' Knowledge Bases.</p></div><div class="acts"><label class="per-sel"><span class="sr">Period</span>' + I('clock') + '<select class="sel" data-per aria-label="Period">' + [7, 30, 90].map(function (n) { return '<option value="' + n + '"' + (PER === n ? ' selected' : '') + '>Last ' + n + ' days</option>'; }).join('') + '</select></label><button type="button" class="btn btn-p" data-create>' + I('plus') + 'Create Knowledge Base</button></div></div>' +
+      '<div class="kpis">' + kpi('db', 'Knowledge Bases', S.kbs.length, newKb, 'new') + kpi('file', 'Documents', S.docs, addP, 'processed') + kpi('graph', 'Entities', S.ents, Math.round(addP * 5.4), 'extracted') + kpi('link', 'Relationships', S.rels, Math.round(addP * 3.1), 'extracted') + '</div>' +
+      '<section class="panel attn"><div class="panel-h"><div class="grow"><h2 class="sec">Needs attention</h2><div class="xs faint">Current state, not affected by the period</div></div></div><div class="att-row c' + atts.length + '">' + atts.join('') + '</div></section>' +
+      '<div class="grid-11">' +
+        '<section class="panel"><div class="panel-h"><h2 class="sec grow">Knowledge quality</h2>' + (S.ev.length ? '<a class="btn btn-g btn-sm" href="#kb-' + S.ev.slice().sort(function (a, b) { return a.e.at < b.e.at ? 1 : -1; })[0].k.id + '-results">View evaluation' + I('arrowr') + '</a>' : '') + '</div>' + quality(S) + '</section>' +
+        '<section class="panel"><div class="panel-h"><h2 class="sec grow">Recent activities</h2><a class="btn btn-g btn-sm" href="#activities">View all' + I('arrowr') + '</a></div><div class="list">' + feed() + '</div></section>' +
+      '</div>';
     return { title: 'Overview', crumbs: [['Overview']], html: h, mount: function (root) {
-      var bs = buckets(PER), tip = root.querySelector('[data-ctip]'), ch = root.querySelector('[data-chart]');
+      root.querySelector('[data-per]').addEventListener('change', function (e) { PER = +e.target.value; APP.rerender(); });
       root.addEventListener('click', function (e) {
         var b;
-        if ((b = e.target.closest('[data-per]'))) { PER = +b.getAttribute('data-per'); APP.rerender(); return; }
         if (e.target.closest('[data-create]')) return KBACT.create();
-        if ((b = e.target.closest('[data-pst]'))) return statusDrawer(b.getAttribute('data-pst'));
-        if ((b = e.target.closest('[data-bk]'))) return dayDrawer(bs[+b.getAttribute('data-bk')]);
+        if ((b = e.target.closest('[data-att]'))) { var t = b.getAttribute('data-att'); return t === 'failed' ? failedDrawer(S) : t === 'sla' ? slaDrawer(S) : issueDrawer(S); }
       });
-      if (ch) {
-        ch.addEventListener('mousemove', function (e) {
-          var r = e.target.closest('[data-bk]'); if (!r) { tip.hidden = true; return; }
-          var b = bs[+r.getAttribute('data-bk')], box = ch.getBoundingClientRect(), rr = r.getBoundingClientRect();
-          tip.innerHTML = '<b>' + esc(blabel(b, true)) + '</b><span><i style="background:var(--ok)"></i>Processed <b>' + b.p + '</b></span><span><i style="background:var(--err)"></i>Failed <b>' + b.f + '</b></span>';
-          tip.hidden = false; tip.style.left = Math.min(box.width - tip.offsetWidth, Math.max(0, rr.left - box.left + rr.width / 2 - tip.offsetWidth / 2)) + 'px';
-        });
-        ch.addEventListener('mouseleave', function () { tip.hidden = true; });
-      }
     } };
   }
+  var EVF = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
   function quality(S) {
-    var open = sum(S.iss, function (x) { return x.n; }), sev = [0, 1, 2].map(function (i) { return sum(S.iss, function (x) { return x.a[i]; }); });
     var ep = sum(S.ev, function (x) { return x.e.pass; }), et = sum(S.ev, function (x) { return x.e.total; }), rate = et ? Math.round(ep / et * 100) : null;
-    var a = '<div class="qblock"><div class="row"><span class="ico-sq ' + (sev[0] ? 'err' : open ? 'warn' : 'ok') + '">' + I('shieldc') + '</span><div class="grow"><div class="muted sm">Open quality issues</div><div class="v">' + open + '</div></div></div>' +
-      (open ? '<div class="segbar sm">' + sev.map(function (n, i) { return n ? '<i style="flex:' + n + ';background:' + ['var(--err)', '#E39B1A', 'var(--line-2)'][i] + '"></i>' : ''; }).join('') + '</div><div class="row wrap xs muted" style="gap:12px"><span class="sev high">' + sev[0] + ' high</span><span class="sev medium">' + sev[1] + ' medium</span><span class="sev low">' + sev[2] + ' low</span></div>' +
-        '<div class="list qlist">' + S.iss.slice(0, 3).map(function (x) { return '<a class="li" href="#kb-' + x.k.id + '-issues"><span class="grow sm trunc">' + esc(x.k.name) + '</span>' + (x.a[0] ? '<span class="sev high xs">' + x.a[0] + '</span>' : '') + '<span class="sm" style="min-width:20px;text-align:right">' + x.n + '</span><span class="faint">' + I('chevr') + '</span></a>'; }).join('') + '</div>' + (S.iss.length > 3 ? '<span class="xs faint">+ ' + (S.iss.length - 3) + ' more Knowledge Bases</span>' : '')
-      : '<p class="sm muted">No unresolved issues in your Knowledge Bases.</p>') + '</div>';
-    var b = '<div class="qblock"><div class="row"><span class="ico-sq ' + (rate == null ? '' : rate >= 70 ? 'ok' : 'warn') + '">' + I('flask') + '</span><div class="grow"><div class="muted sm">Evaluation pass rate</div><div class="v">' + (rate == null ? '<span style="font-size:17px">Not evaluated</span>' : rate + '%') + '</div></div></div>' +
-      (rate == null ? '<p class="sm muted">None of your Knowledge Bases has been evaluated yet. Run an evaluation from a KB\'s Evaluation module.</p>' :
-        '<div class="bar ' + (rate >= 70 ? 'ok' : '') + '" style="height:8px"><i style="width:' + rate + '%"></i></div><div class="xs muted">' + ep + ' of ' + et + ' questions passed in the latest run · ' + S.ev.length + ' of ' + S.kbs.length + ' KBs evaluated</div>' +
-        '<div class="list qlist">' + S.ev.map(function (x) { return '<a class="li" href="#kb-' + x.k.id + '-results"><span class="grow sm trunc">' + esc(x.k.name) + '</span><span class="xs faint">' + x.e.run + '</span><span class="sm" style="min-width:42px;text-align:right">' + x.e.pass + '/' + x.e.total + '</span><span class="faint">' + I('chevr') + '</span></a>'; }).join('') + '</div>') + '</div>';
-    return '<div class="panel-b" style="display:flex;flex-direction:column;gap:18px">' + a + '<hr style="border:0;border-top:1px solid var(--line);margin:0">' + b + '</div>';
+    if (rate == null) return '<div class="panel-b"><div class="empty"><span class="ico-sq">' + I('flask') + '</span><b>Not evaluated</b><span class="sm">None of your Knowledge Bases has been evaluated yet. Run an evaluation from a Knowledge Base\'s Evaluation module.</span></div></div>';
+    var last = S.ev.reduce(function (m, x) { return !m || x.e.at > m ? x.e.at : m; }, null), r = 46, c = 2 * Math.PI * r, tone = rate >= 70 ? 'var(--ok)' : 'var(--warn)';
+    return '<div class="panel-b evq"><div class="evq-top"><div class="ring" role="img" aria-label="Pass rate ' + rate + '%"><svg viewBox="0 0 108 108"><circle cx="54" cy="54" r="' + r + '" fill="none" stroke="var(--sunken)" stroke-width="9"/><circle cx="54" cy="54" r="' + r + '" fill="none" stroke="' + tone + '" stroke-width="9" stroke-linecap="round" stroke-dasharray="' + (c * rate / 100) + ' ' + c + '" transform="rotate(-90 54 54)"/></svg><span><b>' + rate + '%</b><span class="xs muted">Pass rate</span></span></div>' +
+      '<div class="evq-s"><div class="evq-n">' + ep + ' / ' + et + '</div><div class="sm muted">Questions passed</div><div class="xs faint row" style="gap:6px;margin-top:10px">' + I('clock') + 'Last evaluation: ' + EVF.format(new Date(last)) + '</div><div class="xs faint" style="margin-top:4px">Latest run of ' + S.ev.length + ' of ' + S.kbs.length + ' Knowledge Bases</div></div></div>' +
+      '<div class="list qlist">' + S.ev.map(function (x) { return '<a class="li" href="#kb-' + x.k.id + '-results"><span class="grow sm trunc">' + esc(x.k.name) + '</span><span class="xs faint">' + x.e.run + '</span><span class="sm" style="min-width:42px;text-align:right">' + x.e.pass + '/' + x.e.total + '</span><span class="faint">' + I('chevr') + '</span></a>'; }).join('') + '</div></div>';
   }
-  var FICON = { 'Job failed': 'alert', 'Job completed': 'layers', 'Document uploaded': 'upload', 'Issue detected': 'shieldc', 'Issue resolved': 'check', 'Evaluation completed': 'flask', 'KB updated': 'edit', 'KB created': 'db' };
+  var FICON = { 'Job failed': 'alert', 'Job completed': 'refresh', 'Construction completed': 'layers', 'Document uploaded': 'upload', 'Issue detected': 'shieldc', 'Issue resolved': 'check', 'Evaluation completed': 'flask' };
   function feed() {
     var ids = {}; D.KBS.forEach(function (k) { ids[k.id] = 1; });
-    var list = D.FEED.filter(function (a) { return ids[a.kb]; }).sort(function (a, b) { return a.at < b.at ? 1 : -1; }).slice(0, 8);
+    var list = D.FEED.filter(function (a) { return ids[a.kb] && FICON[a.type]; }).sort(function (a, b) { return a.at < b.at ? 1 : -1; }).slice(0, 5);
     if (!list.length) return '<div class="empty sm"><b>No recent activity</b><span>Activity in your Knowledge Bases will appear here.</span></div>';
     return list.map(function (a) {
-      return '<a class="li" href="#kb-' + a.kb + '-' + a.go + '"' + (a.go === 'construction' ? ' data-hist' : '') + '><span class="ico-sq ' + a.st + '">' + I(FICON[a.type] || 'activity') + '</span><div class="grow"><div class="sm trunc">' + esc(a.t) + '</div><div class="xs faint trunc">' + esc(kbName(a.kb)) + ' · ' + a.type + '</div></div><span class="when" style="min-width:92px;text-align:right">' + U.rel(a.at) + '</span></a>';
+      return '<a class="li act" href="#kb-' + a.kb + '-' + a.go + '"' + (a.go === 'construction' ? ' data-hist' : '') + '><span class="ico-sq ' + a.pill[0] + '">' + I(FICON[a.type]) + '</span><div class="grow"><div class="sm trunc">' + esc(a.t) + '</div><div class="xs faint trunc">' + esc(kbName(a.kb)) + ' · ' + U.rel(a.at) + '</div></div><span class="pill ' + a.pill[0] + '">' + a.pill[1] + '</span></a>';
     }).join('');
   }
   document.addEventListener('click', function (e) { var a = e.target.closest('a[data-hist]'); if (a && window.L2U) window.L2U.cTab('history'); });

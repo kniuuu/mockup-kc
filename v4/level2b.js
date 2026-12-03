@@ -229,6 +229,7 @@
 
   /* =================== Quality › AI Issues =================== */
   var SEV = 'high', ISSEL = null, ITYPE = '';
+  window.ISSEV = function (s) { SEV = s; ISSEL = null; ITYPE = ''; };
   function issues(r) {
     var k = r.kb, edit = L.canEdit(k), open = D.ISSUES.filter(function (x) { return !x.done; });
     var c = { high: 0, medium: 0, low: 0 }; open.forEach(function (x) { c[x.sev]++; });

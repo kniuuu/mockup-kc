@@ -277,21 +277,33 @@
   var ISSUE_KB = { kyc: [2, 4, 3], digital: [0, 3, 1], core: [1, 2, 3], deposit: [0, 1, 1] };
   /* latest evaluation per KB (credit comes from its own Criteria & Results) */
   var EVAL_KB = { digital: { pass: 8, total: 10, run: 'RUN-6', at: ago(260) } };
-  /* documents processed / failed per day, newest first (day 0 = today), 90 days */
+  /* documents processed per day, newest first (day 0 = today), 90 days; drives the KPI period changes */
   var SERIES = [];
-  for (var di = 0; di < 90; di++) { var p = [1, 3, 0, 1, 0, 0, 2, 1, 0, 2, 0, 0, 0, 1][di % 14] + (di % 23 === 4 ? 6 : 0); SERIES.push({ day: di, p: di === 0 ? 2 : di === 1 ? 6 : p, f: di === 0 || di === 2 || di === 5 || di === 33 || di === 61 ? 1 : 0 }); }
+  for (var di = 0; di < 90; di++) { var p = [1, 3, 0, 1, 0, 0, 2, 1, 0, 2, 0, 0, 0, 1][di % 14] + (di % 23 === 4 ? 6 : 0); SERIES.push({ day: di, p: di === 0 ? 2 : di === 1 ? 6 : p }); }
+  /* processing SLA (minutes) configured per KB; KBs without an entry have no SLA */
+  var SLA = { credit: { wait: 30, run: 45 }, kyc: { wait: 60, run: 120 } };
+  /* jobs not finished yet: minutes since queued, and since started (null = still waiting) */
+  var INFLIGHT = [
+    { kb: 'credit', id: 'JOB-1288', name: 'Incremental sync · ECM /Tín dụng/KHDN', queued: 16, started: 14 },
+    { kb: 'credit', id: 'JOB-1289', name: 'Re-extract knowledge · 2 documents', queued: 5, started: 4 },
+    { kb: 'credit', id: 'JOB-1290', name: 'Upload · 1 document', queued: 52, started: null },
+    { kb: 'kyc', id: 'JOB-0417', name: 'Re-extract knowledge · 2 documents', queued: 158, started: 150 },
+    { kb: 'kyc', id: 'JOB-0418', name: 'Upload · 3 documents', queued: 40, started: null },
+    { kb: 'core', id: 'JOB-0733', name: 'Incremental sync · ECM /Core', queued: 300, started: 290 }
+  ];
+  /* platform activity; the Overview shows the latest 5 of the dashboard types */
   var FEED = [
-    { at: ago(95), kb: 'credit', st: 'err', type: 'Job failed', t: 'Processing failed: “Quyết định sửa đổi hạn mức SME 2026”', go: 'construction' },
-    { at: ago(96), kb: 'credit', st: '', type: 'Document uploaded', by: 'nl', t: 'Nguyễn Lan uploaded “Quyết định sửa đổi hạn mức SME 2026”', go: 'sources' },
-    { at: ago(150), kb: 'credit', st: 'warn', type: 'Issue detected', t: '4 new AI Issues detected, 1 high severity', go: 'issues' },
-    { at: ago(260), kb: 'digital', st: 'ok', type: 'Evaluation completed', t: 'Evaluation RUN-6 completed: 8 of 10 questions passed', go: 'results' },
-    { at: ago(300), kb: 'kyc', st: '', type: 'KB updated', by: 'lh', t: 'Lê Hoa added metadata field “Risk level”', go: 'metadata' },
-    { at: ago(1440), kb: 'credit', st: 'ok', type: 'Job completed', t: 'Sync completed: 6 documents processed', go: 'construction' },
-    { at: ago(1500), kb: 'kyc', st: 'ok', type: 'Issue resolved', by: 'nl', t: 'Nguyễn Lan resolved ISS-212 · duplicate watchlist entry', go: 'issues' },
-    { at: ago(2900), kb: 'core', st: 'err', type: 'Job failed', t: 'Processing failed: “Tham số sản phẩm vay” (extraction timed out)', go: 'construction' },
-    { at: ago(4380), kb: 'credit', st: 'ok', type: 'KB updated', by: 'nl', t: 'Nguyễn Lan published version v2.3', go: 'versions' },
-    { at: ago(21600), kb: 'card', st: '', type: 'KB created', by: 'pm', t: 'Phạm Mai created Knowledge Base “Sản phẩm thẻ tín dụng”', go: 'overview' }
+    { at: ago(95), kb: 'credit', type: 'Job failed', pill: ['err', 'Failed'], t: 'Upload job failed: “Quyết định sửa đổi hạn mức SME 2026”', go: 'construction' },
+    { at: ago(96), kb: 'credit', type: 'Document uploaded', pill: ['info', 'Uploaded'], t: 'Nguyễn Lan uploaded 1 document', go: 'sources' },
+    { at: ago(150), kb: 'credit', type: 'Issue detected', pill: ['warn', 'Attention'], t: '4 quality issues detected, 1 high severity', go: 'issues' },
+    { at: ago(260), kb: 'digital', type: 'Evaluation completed', pill: ['ok', 'Completed'], t: 'Evaluation RUN-6 completed: 8 of 10 passed', go: 'results' },
+    { at: ago(300), kb: 'kyc', type: 'KB updated', t: 'Lê Hoa added metadata field “Risk level”', go: 'metadata' },
+    { at: ago(610), kb: 'kyc', type: 'Construction completed', pill: ['ok', 'Completed'], t: 'Construction completed: 18 entities, 11 relationships added', go: 'construction' },
+    { at: ago(1450), kb: 'credit', type: 'Job completed', pill: ['ok', 'Success'], t: 'Sync job completed: 6 documents processed', go: 'construction' },
+    { at: ago(1500), kb: 'kyc', type: 'Issue resolved', pill: ['ok', 'Resolved'], t: 'Nguyễn Lan resolved ISS-212 (duplicate watchlist entry)', go: 'issues' },
+    { at: ago(2900), kb: 'core', type: 'Job failed', pill: ['err', 'Failed'], t: 'Sync job failed: “Tham số sản phẩm vay” timed out', go: 'construction' },
+    { at: ago(21600), kb: 'card', type: 'KB created', t: 'Phạm Mai created Knowledge Base “Sản phẩm thẻ tín dụng”', go: 'overview' }
   ];
 
-  window.ECP = { ISSUE_KB: ISSUE_KB, EVAL_KB: EVAL_KB, SERIES: SERIES, FEED: FEED, NOW: NOW, USERS: USERS, ME: 'nl', KBS: KBS, DOCS: DOCS, CHUNKS: CHUNKS, TYPES: TYPES, NODES: NODES, EDGES: EDGES, ONT: ONT, META: META, DOCMETA: DOCMETA, ISSUES: ISSUES, JOBS: JOBS, HIST: HIST, VERS: VERS, CLOG: CLOG, ACCESS: ACCESS, ROLES: ROLES, APIS: APIS, CRIT: CRIT, QS: QS, GOLDEN: GOLDEN, ACT: ACT, NOTI: NOTI, ago: ago };
+  window.ECP = { ISSUE_KB: ISSUE_KB, EVAL_KB: EVAL_KB, SERIES: SERIES, SLA: SLA, INFLIGHT: INFLIGHT, FEED: FEED, NOW: NOW, USERS: USERS, ME: 'nl', KBS: KBS, DOCS: DOCS, CHUNKS: CHUNKS, TYPES: TYPES, NODES: NODES, EDGES: EDGES, ONT: ONT, META: META, DOCMETA: DOCMETA, ISSUES: ISSUES, JOBS: JOBS, HIST: HIST, VERS: VERS, CLOG: CLOG, ACCESS: ACCESS, ROLES: ROLES, APIS: APIS, CRIT: CRIT, QS: QS, GOLDEN: GOLDEN, ACT: ACT, NOTI: NOTI, ago: ago };
 })();
