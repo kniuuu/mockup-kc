@@ -154,30 +154,38 @@
   }
 
   /* =================== Quality › Metadata Definition =================== */
+  var MTAB = 'doc';
   function metadata(r) {
     var k = r.kb, edit = L.canEdit(k);
-    var h = L.head('Metadata Definition', 'Fields every document in this Knowledge Base carries. Required fields must be filled before a document is published.', edit ? '<button type="button" class="btn btn-p" data-fadd>' + I('plus') + 'Add field</button>' : '') + '<div class="panel" data-mt></div>';
+    var h = L.head('Metadata Definition', 'Fields that documents and the Knowledge Base itself carry. Required fields must be filled before publishing.', edit ? '<button type="button" class="btn btn-p" data-fadd>' + I('plus') + 'Add field</button>' : '') +
+      '<div class="tabs" role="tablist">' + [['doc', 'Document fields', D.META.length], ['kb', 'Knowledge Base fields', D.KBFIELDS.length]].map(function (t) { return '<button type="button" role="tab" data-mtab="' + t[0] + '" aria-selected="' + (MTAB === t[0]) + '">' + t[1] + ' <span class="cnt-chip">' + t[2] + '</span></button>'; }).join('') + '</div><p class="sm muted" data-mtd></p><div class="panel" data-mt></div>';
     return { html: h, mount: function (root) {
       function draw() {
-        root.querySelector('[data-mt]').innerHTML = '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Field name</th><th>Key</th><th>Data type</th><th>Required</th><th>Description</th><th>Origin</th><th><span class="sr">Actions</span></th></tr></thead><tbody>' + D.META.map(function (m, i) {
+        var LIST = MTAB === 'kb' ? D.KBFIELDS : D.META;
+        root.querySelector('[data-mtd]').textContent = MTAB === 'kb' ? 'Information every Knowledge Base fills in on its Overview. System fields are common to all Knowledge Bases and cannot be deleted.' : 'Fields every document in this Knowledge Base carries.';
+        root.querySelectorAll('[data-mtab]').forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-mtab') === MTAB); b.querySelector('.cnt-chip').textContent = (b.getAttribute('data-mtab') === 'kb' ? D.KBFIELDS : D.META).length; });
+        root.querySelector('[data-mt]').innerHTML = '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Field name</th><th>Key</th><th>Data type</th><th>Required</th><th>Description</th><th>Origin</th><th><span class="sr">Actions</span></th></tr></thead><tbody>' + LIST.map(function (m, i) {
           return '<tr class="' + (edit ? 'click' : '') + '" data-fe="' + i + '"><td class="ttl" style="white-space:nowrap">' + esc(m.n) + '</td><td><span class="mono faint">' + m.k + '</span></td><td>' + m.t + (m.opts ? ' <span class="xs faint">· ' + m.opts.length + ' options</span>' : '') + '</td><td>' + (m.req ? '<span class="pill acc">Required</span>' : '<span class="muted sm">Optional</span>') + '</td><td class="muted sm" style="min-width:240px">' + esc(m.d) + '</td><td class="muted sm">' + (m.sys ? 'System' : 'Custom') + '</td><td class="act">' + (edit ? '<button type="button" class="btn btn-g btn-i btn-sm" data-fm="' + i + '" aria-label="Field actions">' + I('more') + '</button>' : '') + '</td></tr>';
         }).join('') + '</tbody></table></div>';
       }
       draw();
       root.addEventListener('click', function (e) {
-        var b;
-        if (e.target.closest('[data-fadd]')) return fieldDlg(null, draw);
+        var b, LIST = MTAB === 'kb' ? D.KBFIELDS : D.META;
+        if ((b = e.target.closest('[data-mtab]'))) { MTAB = b.getAttribute('data-mtab'); draw(); return; }
+        if (e.target.closest('[data-fadd]')) return fieldDlg(null, draw, LIST);
         if ((b = e.target.closest('[data-fm]'))) {
-          e.stopPropagation(); var i = +b.getAttribute('data-fm'), m = D.META[i], items = [{ label: 'Edit', icon: 'edit', fn: function () { fieldDlg(i, draw); } }];
-          if (!m.sys) items.push('-', { label: 'Delete', icon: 'trash', danger: true, fn: function () { U.confirm({ title: 'Delete field?', text: '"' + esc(m.n) + '" and its values on every document will be removed.', ok: 'Delete', danger: true, fn: function () { D.META.splice(i, 1); log('Deleted', 'Metadata', m.n); U.toast('Field deleted'); draw(); } }); } });
+          e.stopPropagation(); var i = +b.getAttribute('data-fm'), m = LIST[i], items = [{ label: 'Edit', icon: 'edit', fn: function () { fieldDlg(i, draw, LIST); } }];
+          if (!m.sys) items.push('-', { label: 'Delete', icon: 'trash', danger: true, fn: function () { U.confirm({ title: 'Delete field?', text: '"' + esc(m.n) + '" and its values on every ' + (MTAB === 'kb' ? 'Knowledge Base' : 'document') + ' will be removed.', ok: 'Delete', danger: true, fn: function () {
+            LIST.splice(i, 1); if (LIST === D.KBFIELDS) D.KBS.forEach(function (x) { if (x.kmeta) x.kmeta = x.kmeta.filter(function (v) { return v[0] !== m.k; }); });
+            log('Deleted', 'Metadata', m.n); U.toast('Field deleted'); draw(); } }); } });
           U.menu(b, items); return;
         }
-        if ((b = e.target.closest('[data-fe]')) && edit) fieldDlg(+b.getAttribute('data-fe'), draw);
+        if ((b = e.target.closest('[data-fe]')) && edit) fieldDlg(+b.getAttribute('data-fe'), draw, LIST);
       });
     } };
   }
-  function fieldDlg(i, redraw) {
-    var m = i == null ? { n: '', k: '', t: 'Text', req: false, d: '' } : D.META[i], sys = !!m.sys;
+  function fieldDlg(i, redraw, LIST) {
+    var m = i == null ? { n: '', k: '', t: 'Text', req: false, d: '' } : LIST[i], sys = !!m.sys;
     U.modal({ drawer: true, title: i == null ? 'Add field' : 'Edit field', sub: sys ? 'System field: the key and data type are fixed.' : '', body:
       '<div class="form"><label class="fld">Field name<input class="inp" id="fd-n" value="' + esc(m.n) + '" placeholder="e.g. Approval level"></label><label class="fld">Key<span class="hint">Used in APIs and filters</span><input class="inp mono" id="fd-k" value="' + esc(m.k) + '" placeholder="approval_level"' + (sys ? ' disabled' : '') + '></label>' +
       '<label class="fld">Data type<select class="sel" id="fd-t"' + (sys ? ' disabled' : '') + '>' + opts(DT, m.t) + '</select></label><label class="fld" data-fo' + (m.t === 'Enum' ? '' : ' hidden') + '>Options<span class="hint">One per line</span><textarea class="ta" id="fd-o">' + esc((m.opts || []).join('\n')) + '</textarea></label>' +
@@ -188,7 +196,7 @@
         var n = sc.querySelector('#fd-n').value.trim(), key = sc.querySelector('#fd-k').value.trim() || norm(n).replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
         var x = i == null ? {} : m; x.n = n; x.k = key; x.t = sc.querySelector('#fd-t').value; x.req = sc.querySelector('#fd-r').getAttribute('aria-checked') === 'true'; x.d = sc.querySelector('#fd-d').value.trim(); x.sys = sys;
         if (x.t === 'Enum') x.opts = sc.querySelector('#fd-o').value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean); else delete x.opts;
-        if (i == null) D.META.push(x); log(i == null ? 'Added' : 'Edited', 'Metadata', 'Field ' + n); U.toast(i == null ? 'Field added' : 'Field saved'); redraw();
+        if (i == null) LIST.push(x); log(i == null ? 'Added' : 'Edited', 'Metadata', 'Field ' + n); U.toast(i == null ? 'Field added' : 'Field saved'); redraw();
       } }],
       mount: function (sc) {
         var nIn = sc.querySelector('#fd-n'), kIn = sc.querySelector('#fd-k'), auto = !m.k;

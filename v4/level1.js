@@ -26,21 +26,73 @@
       U.menu(btn, items);
     },
     edit: function (k, after) {
-      var mt = (k.kmeta || []).map(function (m) { return m.slice(); });
-      function mrows() { return mt.map(function (m, i) { return '<div class="row mrow"><input class="inp" data-ml="' + i + '" value="' + esc(m[0]) + '" placeholder="Field name" aria-label="Field name"><input class="inp grow" data-mv="' + i + '" value="' + esc(m[1]) + '" placeholder="Value" aria-label="Value of ' + esc(m[0]) + '"><button type="button" class="btn btn-g btn-i btn-sm" data-mrm="' + i + '" aria-label="Remove field">' + I('x') + '</button></div>'; }).join(''); }
-      U.modal({ title: 'Edit information', sub: esc(k.name), body: '<div class="form"><label class="fld">Name<input class="inp" id="ke-n" value="' + esc(k.name) + '"></label><label class="fld">Description<textarea class="ta" id="ke-d">' + esc(k.desc) + '</textarea></label>' +
+      /* metadata rows are [field key, value]; fields and formats come from D.KBFIELDS (Metadata Definition › Knowledge Base fields) */
+      var mt = (k.kmeta || []).map(function (m) { return m.slice(); }), newFor = null, DT = ['Text', 'Number', 'Date', 'Boolean', 'Enum', 'List'];
+      D.KBFIELDS.forEach(function (f) { if (f.sys && !mt.some(function (m) { return m[0] === f.k; })) mt.push([f.k, '']); });
+      function fld(key) { return D.KBFIELDS.filter(function (f) { return f.k === key; })[0]; }
+      function ctl(f, v, i) {
+        var a = ' data-mv="' + i + '" aria-label="Value of ' + esc(f ? f.n : 'field') + '"';
+        if (!f) return '<input class="inp" disabled placeholder="Select a field first"' + a + '>';
+        if (f.t === 'Enum' || f.t === 'Boolean') return '<select class="sel"' + a + '><option value="">Select…</option>' + (f.t === 'Enum' ? f.opts.map(function (o) { return [o, o]; }) : [['true', 'Yes'], ['false', 'No']]).map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>';
+        return '<input class="inp"' + a + ' type="' + (f.t === 'Date' ? 'date' : f.t === 'Number' ? 'number' : 'text') + '" value="' + esc(v) + '" placeholder="' + (f.t === 'List' ? 'Separate values with commas' : 'Enter value') + '">';
+      }
+      function mrows() {
+        return '<div class="mtbl-r h"><span>Field name</span><span>Value</span><span></span></div>' + mt.map(function (m, i) {
+          var f = fld(m[0]), used = mt.map(function (x, j) { return j === i ? '' : x[0]; });
+          var list = D.KBFIELDS.filter(function (x) { return x.k === m[0] || (!x.sys && used.indexOf(x.k) === -1); });
+          return '<div class="mtbl-r"><div><select class="sel" data-mf="' + i + '" aria-label="Field name"' + (f && f.sys ? ' disabled' : '') + '>' + (f ? '' : '<option value="">Select a field</option>') + list.map(function (x) { return '<option value="' + x.k + '"' + (x.k === m[0] ? ' selected' : '') + '>' + esc(x.n) + (x.req ? ' *' : '') + '</option>'; }).join('') + (f && f.sys ? '' : '<option value="__new">+ New field…</option>') + '</select>' +
+            (f ? '<span class="xs faint">' + f.t + (f.req ? ' · Required' : ' · Optional') + (f.sys ? ' · Common' : '') + '</span>' : '') + '</div>' +
+            '<div>' + ctl(f, m[1], i) + '<span class="ferr" data-merr="' + i + '"></span></div>' +
+            '<div>' + (f && f.sys ? '<span class="lockb" title="Common field. It cannot be removed.">' + I('lock') + '</span>' : '<button type="button" class="btn btn-g btn-i btn-sm" data-mrm="' + i + '" aria-label="Remove field">' + I('x') + '</button>') + '</div></div>';
+        }).join('');
+      }
+      function nform() {
+        return newFor == null ? '' : '<div class="mnew"><div><b>New metadata field</b><div class="xs muted">Added to Metadata Definition › Knowledge Base fields, so other Knowledge Bases can use it too.</div></div>' +
+          '<div class="form-2"><label class="fld">Field name<input class="inp" id="nf-n" placeholder="e.g. Approval level"></label><label class="fld">Key<span class="hint">Used in APIs and filters</span><input class="inp mono" id="nf-k" placeholder="approval_level"></label></div>' +
+          '<div class="form-2"><label class="fld">Data type<select class="sel" id="nf-t">' + DT.map(function (t) { return '<option>' + t + '</option>'; }).join('') + '</select></label><div class="fld"><span>Required</span><div class="row" style="height:36px"><button type="button" class="switch" role="switch" id="nf-r" aria-checked="false" aria-label="Required"></button><span class="xs faint">Every Knowledge Base must fill it</span></div></div></div>' +
+          '<label class="fld" data-nfo hidden>Options<span class="hint">One per line</span><textarea class="ta" id="nf-o"></textarea></label>' +
+          '<label class="fld">Description<textarea class="ta" id="nf-d" placeholder="Explain what to enter"></textarea></label>' +
+          '<div class="row" style="justify-content:flex-end;gap:8px"><button type="button" class="btn btn-sm" data-nfx>Cancel</button><button type="button" class="btn btn-p btn-sm" data-nfok>Add field</button></div></div>';
+      }
+      function key(n) { return n.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''); }
+      U.modal({ wide: true, title: 'Edit information', sub: esc(k.name), body: '<div class="form"><label class="fld">Name<input class="inp" id="ke-n" value="' + esc(k.name) + '"></label><label class="fld">Description<textarea class="ta" id="ke-d">' + esc(k.desc) + '</textarea></label>' +
         '<div class="form-2"><label class="fld">Knowledge domain<input class="inp" id="ke-dm" value="' + esc(k.domain || '') + '"></label><label class="fld">Tags<span class="hint">Separate tags with commas</span><input class="inp" id="ke-t" value="' + esc(k.tags.join(', ')) + '"></label></div>' +
-        '<div class="fld fcol"><span>Custom metadata</span><span class="hint">Fields without a value are not shown on the Overview.</span><div data-mrows style="display:flex;flex-direction:column;gap:6px">' + mrows() + '</div><button type="button" class="btn btn-sm" data-madd style="align-self:flex-start">' + I('plus') + 'Add field</button></div></div>',
+        '<div class="fld fcol"><span>Metadata</span><span class="hint">Fields and formats come from Metadata Definition › Knowledge Base fields. Common fields are required for every Knowledge Base and cannot be removed.</span><div class="mtbl" data-mrows>' + mrows() + '</div><div data-mnew></div><button type="button" class="btn btn-sm" data-madd style="align-self:flex-start">' + I('plus') + 'Add field</button></div></div>',
         buttons: [{ label: 'Cancel' }, { label: 'Save', cls: 'btn-p', fn: function (sc) {
           if (!U.need(sc, '#ke-n', 'Name is required.')) return false;
+          var bad = null;
+          mt.forEach(function (m, i) { var f = fld(m[0]), el = sc.querySelector('[data-mv="' + i + '"]'), e = sc.querySelector('[data-merr="' + i + '"]'), miss = f && f.req && !String(m[1]).trim(); e.textContent = miss ? f.n + ' is required.' : ''; el.classList.toggle('is-err', !!miss); if (miss && bad == null) bad = el; });
+          if (bad) { bad.focus(); return false; }
           k.name = sc.querySelector('#ke-n').value.trim(); k.desc = sc.querySelector('#ke-d').value.trim(); k.domain = sc.querySelector('#ke-dm').value.trim(); k.tags = sc.querySelector('#ke-t').value.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
-          k.kmeta = mt.filter(function (m) { return m[0].trim(); }).map(function (m) { return [m[0].trim(), m[1].trim()]; });
+          k.kmeta = mt.filter(function (m) { return m[0]; }).map(function (m) { return [m[0], String(m[1]).trim()]; });
           k.updated = D.NOW.toISOString(); U.toast('Information saved'); (after || APP.rerender)();
         } }],
         mount: function (sc) {
-          var box = sc.querySelector('[data-mrows]');
-          sc.addEventListener('input', function (e) { var t = e.target; if (t.dataset.ml) mt[+t.dataset.ml][0] = t.value; if (t.dataset.mv) mt[+t.dataset.mv][1] = t.value; });
-          sc.addEventListener('click', function (e) { var b; if (e.target.closest('[data-madd]')) { mt.push(['', '']); box.innerHTML = mrows(); box.querySelector('[data-ml="' + (mt.length - 1) + '"]').focus(); } if ((b = e.target.closest('[data-mrm]'))) { mt.splice(+b.getAttribute('data-mrm'), 1); box.innerHTML = mrows(); } });
+          var box = sc.querySelector('[data-mrows]'), nb = sc.querySelector('[data-mnew]'), auto = true;
+          function draw() { box.innerHTML = mrows(); nb.innerHTML = nform(); auto = true; }
+          sc.addEventListener('input', function (e) { var t = e.target; if (t.dataset.mv) { mt[+t.dataset.mv][1] = t.value; t.classList.remove('is-err'); sc.querySelector('[data-merr="' + t.dataset.mv + '"]').textContent = ''; } if (t.id === 'nf-n' && auto) sc.querySelector('#nf-k').value = key(t.value); if (t.id === 'nf-k') auto = false; });
+          sc.addEventListener('change', function (e) {
+            var t = e.target;
+            if (t.dataset.mv) mt[+t.dataset.mv][1] = t.value;
+            if (t.dataset.mf) { var i = +t.dataset.mf; if (t.value === '__new') { newFor = i; draw(); sc.querySelector('#nf-n').focus(); } else { mt[i] = [t.value, '']; draw(); } }
+            if (t.id === 'nf-t') sc.querySelector('[data-nfo]').hidden = t.value !== 'Enum';
+          });
+          sc.addEventListener('click', function (e) {
+            var b;
+            if (e.target.closest('[data-madd]')) { mt.push(['', '']); draw(); box.querySelector('[data-mf="' + (mt.length - 1) + '"]').focus(); }
+            if ((b = e.target.closest('[data-mrm]'))) { var i = +b.getAttribute('data-mrm'); mt.splice(i, 1); if (newFor === i) newFor = null; else if (newFor > i) newFor--; draw(); }
+            if ((b = e.target.closest('#nf-r'))) b.setAttribute('aria-checked', b.getAttribute('aria-checked') !== 'true');
+            if (e.target.closest('[data-nfx]')) { newFor = null; draw(); }
+            if (e.target.closest('[data-nfok]')) {
+              if (!U.need(sc, '#nf-n', 'Field name is required.')) return;
+              var n = sc.querySelector('#nf-n').value.trim(), kk = sc.querySelector('#nf-k').value.trim() || key(n), t = sc.querySelector('#nf-t').value;
+              if (fld(kk)) { var ki = sc.querySelector('#nf-k'); ki.value = kk; ki.classList.add('is-err'); ki.focus(); U.toast('A field with the key "' + kk + '" already exists'); return; }
+              var f = { n: n, k: kk, t: t, req: sc.querySelector('#nf-r').getAttribute('aria-checked') === 'true', d: sc.querySelector('#nf-d').value.trim() };
+              if (t === 'Enum') { f.opts = sc.querySelector('#nf-o').value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean); if (!f.opts.length) return U.need(sc, '#nf-o', 'Add at least one option.'); }
+              D.KBFIELDS.push(f); D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, act: 'Added', obj: 'Metadata', target: 'KB field ' + n, v: 'Unpublished' });
+              mt[newFor] = [kk, '']; newFor = null; draw(); U.toast('Field "' + n + '" added to Metadata Definition');
+            }
+          });
         } });
     },
     create: function () {

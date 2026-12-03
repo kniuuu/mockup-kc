@@ -327,19 +327,34 @@
   ];
 
   DOCS.digital[0].restrict = true;
-  /* KB-level information: knowledge domain and custom metadata fields (label → value), configured per KB */
+  /* Knowledge Base metadata definition (same format as document fields). sys = common field every KB must fill; it cannot be deleted. */
+  var KBFIELDS = [
+    { n: 'Business unit', k: 'business_unit', t: 'Text', req: true, sys: true, d: 'Unit that owns and maintains this knowledge.' },
+    { n: 'Data classification', k: 'data_class', t: 'Enum', req: true, sys: true, d: 'Sensitivity of the knowledge in this KB.', opts: ['Public', 'Internal', 'Confidential', 'Restricted'] },
+    { n: 'Review cycle', k: 'review_cycle', t: 'Enum', req: true, sys: true, d: 'How often the owner reviews the content.', opts: ['3 months', '6 months', '12 months'] },
+    { n: 'Approval authority', k: 'approval_authority', t: 'Text', req: false, d: 'Body that approves changes to the source documents.' },
+    { n: 'Regulatory reference', k: 'reg_ref', t: 'Text', req: false, d: 'Law or circular the knowledge is based on.' },
+    { n: 'Channel', k: 'channel', t: 'List', req: false, d: 'Channels the knowledge applies to, separated by commas.' },
+    { n: 'Product line', k: 'product_line', t: 'Text', req: false, d: 'Product line the knowledge covers.' },
+    { n: 'System', k: 'system', t: 'Text', req: false, d: 'Core system the knowledge describes.' },
+    { n: 'Support team', k: 'support_team', t: 'Text', req: false, d: 'Team to contact about this knowledge.' },
+    { n: 'Applies to', k: 'applies_to', t: 'Text', req: false, d: 'Staff groups the knowledge applies to.' },
+    { n: 'Launch date', k: 'launch_date', t: 'Date', req: false, d: 'Date the product or process goes live.' },
+    { n: 'Contact point', k: 'contact_point', t: 'Text', req: false, d: 'Person to ask about this knowledge.' }
+  ];
+  /* KB-level information: knowledge domain and metadata values ([field key, value]) */
   var KBINFO = {
-    credit: ['Tín dụng doanh nghiệp', [['Business unit', 'Khối Tín dụng'], ['Approval authority', 'Hội đồng tín dụng Hội sở'], ['Regulatory reference', 'Thông tư 39/2016/TT-NHNN'], ['Review cycle', '6 months'], ['Data classification', 'Internal'], ['Contact point', '']]],
-    digital: ['Tín dụng bán lẻ', [['Business unit', 'Ngân hàng số'], ['Channel', 'mBank, Website'], ['Data classification', 'Internal']]],
-    kyc: ['Tuân thủ', [['Owner unit', 'Pháp chế & Tuân thủ'], ['Regulatory reference', 'Luật Phòng, chống rửa tiền 2022'], ['Review cycle', '12 months'], ['Data classification', 'Confidential']]],
-    deposit: ['Bán lẻ', [['Product line', 'Tiền gửi KHCN'], ['Data classification', 'Internal']]],
-    card: ['Bán lẻ', [['Product line', 'Thẻ tín dụng'], ['Launch date', '']]],
-    core: ['Vận hành', [['System', 'Temenos T24'], ['Support team', 'IT Operations']]],
+    credit: ['Tín dụng doanh nghiệp', [['business_unit', 'Khối Tín dụng'], ['approval_authority', 'Hội đồng tín dụng Hội sở'], ['reg_ref', 'Thông tư 39/2016/TT-NHNN'], ['review_cycle', '6 months'], ['data_class', 'Internal'], ['contact_point', '']]],
+    digital: ['Tín dụng bán lẻ', [['business_unit', 'Ngân hàng số'], ['channel', 'mBank, Website'], ['data_class', 'Internal'], ['review_cycle', '6 months']]],
+    kyc: ['Tuân thủ', [['business_unit', 'Pháp chế & Tuân thủ'], ['reg_ref', 'Luật Phòng, chống rửa tiền 2022'], ['review_cycle', '12 months'], ['data_class', 'Confidential']]],
+    deposit: ['Bán lẻ', [['product_line', 'Tiền gửi KHCN'], ['data_class', 'Internal']]],
+    card: ['Bán lẻ', [['product_line', 'Thẻ tín dụng'], ['launch_date', '']]],
+    core: ['Vận hành', [['system', 'Temenos T24'], ['support_team', 'IT Operations']]],
     faq: ['Ngân hàng số', []],
-    hr: ['Nhân sự', [['Applies to', 'All staff'], ['Data classification', 'Internal']]]
+    hr: ['Nhân sự', [['applies_to', 'All staff'], ['data_class', 'Internal']]]
   };
   KBS.forEach(function (k, i) { var x = KBINFO[k.id] || ['', []]; k.domain = x[0]; k.kmeta = x[1]; k.code = 'KB_' + String(1234 + i).padStart(6, '0'); });
   /* Knowledge quality bands (pass rate %, configured): >= good is Good, >= fair is Needs improvement, below is Poor */
   var QUALITY = { good: 80, fair: 60 };
-  window.ECP = { QUALITY: QUALITY, ISSUE_KB: ISSUE_KB, EVAL_KB: EVAL_KB, SERIES: SERIES, SLA: SLA, INFLIGHT: INFLIGHT, FEED: FEED, NOW: NOW, USERS: USERS, ME: 'nl', KBS: KBS, DOCS: DOCS, CHUNKS: CHUNKS, TYPES: TYPES, NODES: NODES, EDGES: EDGES, ONT: ONT, META: META, DOCMETA: DOCMETA, ISSUES: ISSUES, JOBS: JOBS, HIST: HIST, VERS: VERS, CLOG: CLOG, WS: WS, AGENT_REG: AGENT_REG, GRANTS: GRANTS, APIS: APIS, CRIT: CRIT, QS: QS, GOLDEN: GOLDEN, ACT: ACT, NOTI: NOTI, ago: ago };
+  window.ECP = { KBFIELDS: KBFIELDS, QUALITY: QUALITY, ISSUE_KB: ISSUE_KB, EVAL_KB: EVAL_KB, SERIES: SERIES, SLA: SLA, INFLIGHT: INFLIGHT, FEED: FEED, NOW: NOW, USERS: USERS, ME: 'nl', KBS: KBS, DOCS: DOCS, CHUNKS: CHUNKS, TYPES: TYPES, NODES: NODES, EDGES: EDGES, ONT: ONT, META: META, DOCMETA: DOCMETA, ISSUES: ISSUES, JOBS: JOBS, HIST: HIST, VERS: VERS, CLOG: CLOG, WS: WS, AGENT_REG: AGENT_REG, GRANTS: GRANTS, APIS: APIS, CRIT: CRIT, QS: QS, GOLDEN: GOLDEN, ACT: ACT, NOTI: NOTI, ago: ago };
 })();

@@ -117,8 +117,7 @@
   function kbHeader(k) {
     var canPub = k.role === 'Owner' || k.role === 'Collaborator';
     return '<div class="kbh"><div class="kbh-in"><span class="kb-ico lg ' + k.tone + '">' + I(k.icon) + '</span><div class="grow"><div class="row wrap" style="gap:10px"><h1 class="trunc">' + esc(k.name) + '</h1>' + U.st(k.status) + '</div>' +
-      '<div class="kbid"><span>KB ID: ' + esc(k.code) + '</span><button type="button" class="kbid-c" data-kbcopy="' + esc(k.code) + '" title="Copy KB ID" aria-label="Copy KB ID">' + I('copy') + '</button></div>' +
-      '<div class="meta"><span>' + I('branch') + 'Published <b style="font-weight:600;color:var(--fg)">' + k.ver + '</b></span><span>' + I('clock') + 'Updated ' + U.rel(k.updated) + '</span><span>' + I('user') + 'Owner: ' + esc(U.user(k.owner).name) + '</span></div></div>' +
+      '<div class="meta"><span class="kbid">KB ID: ' + esc(k.code) + '<button type="button" class="kbid-c" data-kbcopy="' + esc(k.code) + '" title="Copy KB ID" aria-label="Copy KB ID">' + I('copy') + '</button></span><span>' + I('branch') + 'Published <b style="font-weight:600;color:var(--fg)">' + k.ver + '</b></span><span>' + I('clock') + 'Updated ' + U.rel(k.updated) + '</span><span>' + I('user') + 'Owner: ' + esc(U.user(k.owner).name) + '</span></div></div>' +
       '<div class="acts row"><button type="button" class="btn" data-kbshare>' + I('share') + '<span class="lbl">Share</span></button>' + (canPub ? '<button type="button" class="btn btn-p" data-kbpublish>' + I('send') + '<span class="lbl">Publish</span></button>' : '') + '<button type="button" class="btn btn-i" data-kbmore aria-label="More actions">' + I('more') + '</button></div></div></div>';
   }
 

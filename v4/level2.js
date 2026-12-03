@@ -51,8 +51,12 @@
   }
   /* KB information and KB-level custom metadata; only fields with a value are shown. Fields fill a 2-column grid row by row. */
   function info(k, stats) {
-    var meta = (k.kmeta || []).filter(function (m) { return m[1]; });
-    var rows = [['Owner', U.av(k.owner, true) + ' ' + esc(U.user(k.owner).name)], ['Knowledge domain', esc(k.domain || '')], ['Tags', k.tags.map(function (t) { return '<span class="tag kvtag">' + esc(t) + '</span>'; }).join('')]].concat(meta.map(function (m) { return [esc(m[0]), esc(m[1])]; })).filter(function (r) { return r[1]; });
+    function chips(a) { return a.map(function (t) { return '<span class="tag kvtag">' + esc(t) + '</span>'; }).join(''); }
+    var meta = (k.kmeta || []).filter(function (m) { return m[1]; }).map(function (m) {
+      var f = D.KBFIELDS.filter(function (x) { return x.k === m[0]; })[0] || { n: m[0], t: 'Text' };
+      return [esc(f.n), f.t === 'List' ? chips(m[1].split(',').map(function (x) { return x.trim(); }).filter(Boolean)) : f.t === 'Date' ? U.date(m[1]) : f.t === 'Boolean' ? (m[1] === 'true' ? 'Yes' : 'No') : esc(m[1])];
+    });
+    var rows = [['Owner', U.av(k.owner, true) + ' ' + esc(U.user(k.owner).name)], ['Knowledge domain', esc(k.domain || '')], ['Tags', chips(k.tags)]].concat(meta).filter(function (r) { return r[1]; });
     return '<section class="panel"><div class="panel-h"><h2 class="sec grow">Information &amp; metadata</h2>' + (canEdit(k) ? '<button type="button" class="btn btn-g btn-sm" data-kbedit>' + I('edit') + 'Edit</button>' : '') + '</div><div class="panel-b kbinfo">' +
       (stats ? '<div class="kstats">' + stats + '</div>' : '') +
       '<div><h3 class="kbinfo-h">Description</h3><p class="kbinfo-d">' + (k.desc ? esc(k.desc) : '<span class="faint">No description yet.</span>') + '</p></div><dl class="kv">' + rows.map(function (r) { return '<div><dt>' + r[0] + '</dt><dd>' + r[1] + '</dd></div>'; }).join('') + '</dl></div></section>';

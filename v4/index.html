@@ -389,9 +389,9 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 2px; border-radi
 .kbpop-i.is-on { background: var(--accent-soft); color: var(--accent-ink); font-weight: 500; }
 .kbpop-i > svg { width: 16px; height: 16px; flex: none; }
 .kbpop-f { padding: 10px; border-top: 1px solid var(--line); } .kbpop-f .btn { width: 100%; justify-content: center; }
-.kbid { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--fg-3); margin-top: 1px; font-variant-numeric: tabular-nums; }
+.kbh .meta .kbid { gap: 2px; font-variant-numeric: tabular-nums; }
 .kbid-c { display: inline-grid; place-items: center; width: 22px; height: 22px; border: 0; border-radius: 5px; background: none; color: var(--fg-3); cursor: pointer; padding: 0; }
-.kbid-c:hover { background: var(--hover); color: var(--fg); } .kbid-c svg.i { width: 13px; height: 13px; }
+.kbid-c:hover { background: var(--hover); color: var(--fg); } .kbh .meta .kbid-c svg.i { width: 13px; height: 13px; color: inherit; }
 .kstats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .kst { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; color: inherit; transition: border-color .15s, background .15s; min-width: 0; }
 .kst:hover { border-color: var(--line-2); background: var(--hover); }
@@ -413,7 +413,15 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 2px; border-radi
 .kv > div { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 12px; align-items: baseline; min-width: 0; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 .kv dt { font-size: 12.5px; color: var(--fg-3); }
 .kv dd { margin: 0; font-size: 13.5px; min-width: 0; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-.mrow { gap: 6px; } .mrow .inp:first-child { width: 38%; flex: none; }
+.mtbl { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.mtbl-r { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 32px; gap: 8px; align-items: start; padding: 8px 10px; border-top: 1px solid var(--line); }
+.mtbl-r:first-child { border-top: 0; }
+.mtbl-r.h { padding-block: 7px; background: var(--sunken); font-size: 12px; font-weight: 500; color: var(--fg-2); align-items: center; }
+.mtbl-r .xs { display: block; margin-top: 3px; }
+.mtbl-r .lockb { display: inline-grid; place-items: center; width: 32px; height: 32px; color: var(--fg-3); }
+.mnew { border: 1px solid var(--accent); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 12px; background: var(--accent-soft); }
+.mnew .inp, .mnew .sel, .mnew .ta { background-color: var(--surface); }
+.mtbl-r .sel, .mtbl-r .inp { width: 100%; }
 .ro-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 24px; }
 .ro { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .ro > span:last-child { font-size: 14px; }
@@ -424,7 +432,7 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 2px; border-radi
 .req { color: var(--err); font-weight: 600; }
 .fcol > .hint { font-size: 12px; color: var(--fg-3); font-weight: 400; }
 .ferr { font-size: 12px; color: var(--err); font-weight: 400; } .ferr:empty { display: none; }
-.inp.is-err { border-color: var(--err); box-shadow: 0 0 0 3px var(--err-soft); }
+.inp.is-err, .sel.is-err { border-color: var(--err); box-shadow: 0 0 0 3px var(--err-soft); }
 .ac { position: relative; }
 .ac .search { width: 100%; }
 .ac-list { margin-top: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; max-height: 240px; overflow-y: auto; padding: 4px; }
@@ -525,6 +533,7 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 2px; border-radi
   .stats, .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stat:nth-child(3) { border-left: 0; } .stat:nth-child(n+3) { border-top: 1px solid var(--line); }
   .grid-2, .form-2, .set, .ro-grid, .idt { grid-template-columns: minmax(0, 1fr); }
+  .mtbl-r { grid-template-columns: minmax(0, 1fr) 32px; } .mtbl-r > :nth-child(2) { grid-column: 1; } .mtbl-r > :nth-child(3) { grid-row: 1; grid-column: 2; } .mtbl-r.h { display: none; }
   .kstats, .kv { grid-template-columns: minmax(0, 1fr); } .kv > div { grid-template-columns: 120px minmax(0, 1fr); }
   .gi-h { flex-wrap: wrap; } .gi-h .seg { order: 3; width: 100%; } .gi-h .seg button { flex: 1; justify-content: center; }
   .set-nav { position: static; flex-direction: row; overflow-x: auto; }
