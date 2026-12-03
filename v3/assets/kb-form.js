@@ -65,7 +65,7 @@
             return '<button type="button" role="radio" class="kf-dom-opt kf-ga-opt" data-ga="' + g[0] + '" aria-checked="' + (i === 0) + '">' + (i ? ICO.lock : ICO.people) + '<span>' + g[1] + '</span><span class="kf-info" data-ecp-tip tabindex="0" title="' + g[2] + '" aria-label="' + g[2] + '">' + ICO.info + '</span></button>';
           }).join('') + '</div><span class="field-hint">Có thể đổi sau bằng nút Share.</span>'
           : '<div class="kf-owner" aria-readonly="true"><b>' + (window.ECP_Share && ECP_Share.kbAccess(kb.id).general === 'restricted' ? 'Restricted' : 'Workspace') + '</b></div><span class="field-hint">Đổi bằng nút Share ở trang Knowledge Base.</span>') + '</div></div></section>' +
-      '<section class="kf-sec"><div class="kf-sechead"><div><h3>' + ICO.meta + 'Metadata</h3><p class="muted text-sm">Các trường metadata của KB: kiểu dữ liệu, bắt buộc với tài liệu và giá trị của KB (tài liệu tự kế thừa). Bấm "+ Thêm trường" để thêm dòng mới. Lưu vào Quality › Metadata Definition khi ' + (create ? 'tạo' : 'lưu') + ' KB.</p></div></div>' +
+      '<section class="kf-sec"><div class="kf-sechead"><div><h3>' + ICO.meta + 'Metadata</h3><p class="muted text-sm">Các trường metadata của KB: kiểu dữ liệu, bắt buộc với tài liệu và giá trị của KB (tài liệu tự kế thừa). KB mới có sẵn các trường mặc định: trường có biểu tượng khóa là bắt buộc, các trường còn lại có thể xóa. Bấm "+ Thêm trường" để thêm dòng mới. Lưu vào Quality › Metadata Definition khi ' + (create ? 'tạo' : 'lưu') + ' KB.</p></div></div>' +
         '<div data-md-box></div></section>' +
       '<p class="kf-alert" role="alert" data-kf-err="form" hidden></p>';
   }
@@ -74,7 +74,7 @@
     var create = mode === 'create', owner = create ? KB.me() || 'nl' : (kb.owners || [])[0], n = 0;
     var tags = tagInput(root.querySelector('[data-tagbox]'), ((kb && kb.tags) || []).map(function (t) { return typeof t === 'string' ? t : t[1]; }));
     /* Metadata Definition: a working copy, saved by the caller (create: new KB state; edit: the KB's state) */
-    var defs = kb ? JSON.parse(JSON.stringify(KBMD.state(kb).meta)) : [], ed = KBMD.editor(root.querySelector('[data-md-box]'), defs);
+    var defs = kb ? JSON.parse(JSON.stringify(KBMD.state(kb).meta)) : KBMD.defaults(), ed = KBMD.editor(root.querySelector('[data-md-box]'), defs);
     var ga = 'workspace';
     root.addEventListener('click', function (e) {
       var o = e.target.closest('[data-ga]'); if (!o) return;

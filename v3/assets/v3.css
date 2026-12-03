@@ -432,7 +432,6 @@ a.chip.ws-miss { text-decoration: none; }
 .md-ie .md-iereq input { margin-top: 8px; }
 .md-ie .mi, .md-ie .mi-pick, .md-ie .mi-multi { width: 100%; }
 .md-ie [aria-invalid="true"] { border-color: var(--chip-error-fg); }
-.md-iecat { width: auto; max-width: 300px; }
 [data-ie-err] { margin-top: var(--sp-2); }
 .md-hint { display: block; max-width: 280px; }
 /* upload: error under the file name, missing required fields */
@@ -500,3 +499,7 @@ button.kd-verchip { border: 0; cursor: pointer; font: inherit; }
 .kc-table th:nth-child(3) { width: 21%; }
 .kc-table th:nth-child(5) { width: 104px; } .kc-table th:nth-child(6) { width: 40px; }
 .kc-table .kc-add td:nth-child(5) { white-space: nowrap; }
+.md-ie tr.is-sys .input:disabled { background: var(--surface-2); color: var(--text); opacity: 1; }
+.md-ielock { display: inline-flex; width: 28px; height: 28px; align-items: center; justify-content: center; color: var(--muted); }
+.md-ielock .ico, .md-ielegend .ico { width: 14px; height: 14px; }
+.md-ielegend { display: inline-flex; align-items: center; gap: 4px; }

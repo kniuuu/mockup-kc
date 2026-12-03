@@ -45,9 +45,12 @@
     ['Quy trình giải ngân khoản vay mua nhà.pdf', 3.1], ['Mẫu hợp đồng thế chấp quyền sử dụng đất.docx', 0.9], ['Đào tạo - Sản phẩm vay mua nhà 2026.pptx', 5.8],
     ['Bộ hồ sơ scan khoản vay mẫu.pdf', 236], ['Bieu_mau_dinh_kem.zip', 3.2]];
   /* values the sample files get when "Dùng bộ tệp mẫu" fills them, by field key (two files leave Đơn vị ban hành to the user) */
-  var SAMPLE_META = [{ loai_van_ban: 'Quy định', don_vi_ban_hanh: 'Khối Ngân hàng bán lẻ', ngay_hieu_luc: '2026-08-01', muc_do_bao_mat: 'Nội bộ' },
-    { loai_van_ban: 'Hướng dẫn', don_vi_ban_hanh: 'Trung tâm Định giá', muc_do_bao_mat: 'Nội bộ' }, { loai_van_ban: 'Biểu mẫu', muc_do_bao_mat: 'Công khai' },
-    { loai_van_ban: 'Quy trình', don_vi_ban_hanh: 'Khối Vận hành', muc_do_bao_mat: 'Nội bộ' }, { loai_van_ban: 'Biểu mẫu', muc_do_bao_mat: 'Nội bộ' }, { loai_van_ban: 'Tài liệu đào tạo', don_vi_ban_hanh: 'Trung tâm Đào tạo', muc_do_bao_mat: 'Nội bộ' }, {}, {}];
+  var SAMPLE_META = [{ loai_van_ban: 'Quy định', so_van_ban: '1205/2026/QĐ-TGĐ', don_vi_ban_hanh: 'Khối Ngân hàng bán lẻ', ngay_ban_hanh: '2026-07-15', ngay_hieu_luc: '2026-08-01', muc_do_bao_mat: 'Thường' },
+    { loai_van_ban: 'Hướng dẫn', so_van_ban: '88/2026/HD-ĐG', don_vi_ban_hanh: 'Trung tâm Định giá', ngay_ban_hanh: '2026-06-02', ngay_hieu_luc: '2026-06-10', muc_do_bao_mat: 'Thường' },
+    { loai_van_ban: 'Biểu mẫu', so_van_ban: 'BM-07', ngay_ban_hanh: '2026-05-20', ngay_hieu_luc: '2026-06-01', muc_do_bao_mat: 'Thường' },
+    { loai_van_ban: 'Quy trình', so_van_ban: '342/2026/QT-VH', don_vi_ban_hanh: 'Khối Vận hành', ngay_ban_hanh: '2026-04-11', ngay_hieu_luc: '2026-05-01', muc_do_bao_mat: 'Hạn chế truy cập' },
+    { loai_van_ban: 'Biểu mẫu', so_van_ban: 'BM-12', don_vi_ban_hanh: 'Khối Ngân hàng bán lẻ', ngay_ban_hanh: '2026-05-20', ngay_hieu_luc: '2026-06-01', muc_do_bao_mat: 'Thường' },
+    { loai_van_ban: 'Tài liệu đào tạo', so_van_ban: 'ĐT-2026-03', don_vi_ban_hanh: 'Trung tâm Đào tạo', ngay_ban_hanh: '2026-03-01', ngay_hieu_luc: '2026-03-01', muc_do_bao_mat: 'Thường' }, {}, {}];
 
   /* ---------- state (kb-metadef.js keeps the store; documents: sub = uploaded, built = processed by Construction) ---------- */
   var MD = window.KBMD, MI = window.ECP_MI;
