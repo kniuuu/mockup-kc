@@ -398,6 +398,45 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 2px; border-radi
 .tbl .cb { width: 36px; padding-right: 0; } .tbl .cb input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
 .tbl tr.is-sel td { background: var(--accent-soft); }
 .tnum { font-variant-numeric: tabular-nums; }
+.lnk { color: var(--accent-ink); } .lnk:hover { text-decoration: underline; }
+.bar.err > i { background: var(--err); }
+/* document viewer */
+.dv-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--surface); z-index: 2; }
+.dv-bar .ftype { width: 26px; height: 28px; }
+.dv-q { width: 220px; } .dv-n { min-width: 56px; }
+.dv-sep { width: 1px; height: 20px; background: var(--line); margin: 0 4px; }
+.dv-pages { background: var(--sunken); padding: 20px; display: flex; flex-direction: column; align-items: center; gap: 16px; overflow-x: auto; }
+.dv-page { width: 100%; max-width: calc(760px * var(--z)); flex: none; background: #fff; color: #1a1a1a; border: 1px solid var(--line); border-radius: 4px; box-shadow: var(--shadow); padding: calc(40px * var(--z)) calc(48px * var(--z)) calc(24px * var(--z)); font-family: "Times New Roman", Times, serif; font-size: calc(14px * var(--z)); line-height: 1.65; }
+.dv-page h2 { text-align: center; font-size: 1.15em; margin: 0 0 .3em; } .dv-page .dv-sub { text-align: center; color: #555; font-size: .9em; margin: 0 0 1.2em; }
+.dv-page h3 { font-size: 1em; margin: 1.1em 0 .4em; } .dv-page p { margin: 0 0 .8em; text-align: justify; }
+.dv-pno { text-align: center; font-size: .8em; color: #777; margin-top: 1.6em; font-family: var(--f); }
+.dv-hit { background: #FFE58A; color: inherit; border-radius: 2px; } .dv-hit.is-cur { background: #F7A600; box-shadow: 0 0 0 2px #F7A600; }
+/* document metadata */
+.mgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
+.mrow2 { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); min-height: 46px; }
+.mrow2 .ml { font-size: 12.5px; color: var(--fg-3); } .mrow2 .ml .xs { display: block; } .mrow2 .ml .req-dot { color: var(--accent); }
+.mrow2 .mv { font-size: 13.5px; min-width: 0; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.mrow2 .ma { display: flex; gap: 2px; align-items: center; opacity: .35; transition: opacity .12s; }
+.mrow2:hover .ma, .mrow2 .ma:focus-within, .mrow2.is-edit .ma { opacity: 1; }
+.mrow2.is-edit { grid-column: 1 / -1; background: var(--accent-soft); margin: 0 -10px; padding: 10px; border-radius: 8px; }
+.mrow2.is-edit .mv { flex-direction: column; align-items: stretch; } .mrow2.is-edit .inp, .mrow2.is-edit .sel { background-color: var(--surface); }
+.lockb { display: inline-grid; place-items: center; width: 28px; height: 28px; color: var(--fg-3); } .lockb svg.i { width: 14px; height: 14px; }
+.vsplit { grid-template-columns: 360px minmax(0, 1fr); }
+.vsplit .tl li > button .sm { color: var(--fg-2); margin-top: 2px; }
+/* construction */
+.jtbl td { vertical-align: middle; } .jtbl .jrow.is-open td { background: var(--hover); }
+.jtbl .jsub td { padding: 0; background: var(--bg); }
+.jfiles { display: flex; flex-direction: column; padding: 4px 14px 8px 48px; }
+.jfiles.in-drawer { padding: 0; border: 1px solid var(--line); border-radius: 10px; }
+.jfiles.in-drawer .jf { padding: 10px 12px; grid-template-columns: 30px minmax(0, 1fr) auto; } .jfiles.in-drawer .jf-c, .jfiles.in-drawer .jf-b { display: none; }
+.jf { display: grid; grid-template-columns: 30px minmax(0, 2.2fr) 70px minmax(80px, 1fr) minmax(0, 1.6fr) 96px; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.jf:first-child { border-top: 0; } .jf-n { min-width: 0; } .jf-a { text-align: right; }
+.jfiles.in-drawer .jf-s { text-align: right; }
+/* explorer: result and focused graph side by side */
+.pg-res { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.pg-graph .gwrap svg { max-height: 460px; }
+.pg-res .tabs { overflow-x: auto; scrollbar-width: none; } .pg-res .tabs button { white-space: nowrap; }
+.g-node.is-ctx { opacity: .55; }
 .sfl .search { width: 260px; }
 .drange { display: inline-flex; align-items: center; gap: 6px; } .drange .inp { width: 140px; }
 .fchip { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 4px 0 10px; border-radius: 14px; background: var(--err-soft); color: var(--err); font-size: 12.5px; }
@@ -531,6 +570,7 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 2px; border-radi
 
 .menu-btn { display: none; }
 @media (max-width: 1080px) {
+  .pg-res, .vsplit { grid-template-columns: minmax(0, 1fr); }
   .split, .grid-32, .grid-11, .att-row.c2, .att-row.c3 { grid-template-columns: minmax(0, 1fr); }
   .att { border-left: 0; border-top: 1px solid var(--line); } .att:first-child { border-top: 0; }
   .split.l { grid-template-columns: minmax(0, 1fr); }
@@ -554,6 +594,9 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 2px; border-radi
   .stat:nth-child(3) { border-left: 0; } .stat:nth-child(n+3) { border-top: 1px solid var(--line); }
   .grid-2, .form-2, .set, .ro-grid, .idt { grid-template-columns: minmax(0, 1fr); }
   .mtbl-r { grid-template-columns: minmax(0, 1fr) 32px; } .mtbl-r > :nth-child(2) { grid-column: 1; } .mtbl-r > :nth-child(3) { grid-row: 1; grid-column: 2; } .mtbl-r.h { display: none; }
+  .mgrid { grid-template-columns: minmax(0, 1fr); } .mrow2 { grid-template-columns: 110px minmax(0, 1fr) auto; } .mrow2 .ma { opacity: 1; }
+  .jf { grid-template-columns: 30px minmax(0, 1fr) auto; } .jf-c, .jf-b { display: none; } .jfiles { padding-left: 14px; }
+  .dv-q { width: 100%; } .dv-pages { padding: 10px; }
   .kstats, .kv { grid-template-columns: minmax(0, 1fr); } .kv > div { grid-template-columns: 120px minmax(0, 1fr); }
   .gi-h { flex-wrap: wrap; } .gi-h .seg { order: 3; width: 100%; } .gi-h .seg button { flex: 1; justify-content: center; }
   .set-nav { position: static; flex-direction: row; overflow-x: auto; }

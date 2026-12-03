@@ -278,7 +278,7 @@
     } };
   }
 
-  /* =================== Explorer › API Playground =================== */
+  /* =================== Explorer (API Playground with the published graph focused on the result) =================== */
   var API = 'generate', PQ = {}, PK = 5, PHOP = 2, PGRAPH = true, PRES = {}, PTAB = 'response';
   var STOP = ['la', 'gi', 'nao', 'bao', 'nhieu', 'cho', 'cua', 'do', 'cap', 'co', 'khong', 'va', 'voi', 'nhu', 'duoc', 'trong', 've', 'mot', 'cac', 'nhung', 'ai', 'tu', 'khi'];
   function keys(q) { return norm(q).split(/[^a-z0-9%]+/).filter(function (w) { return w.length > 1 && STOP.indexOf(w) === -1; }); }
@@ -337,7 +337,7 @@
   function playground(r) {
     var k = r.kb, groups = {};
     Object.keys(D.APIS).forEach(function (id) { var a = D.APIS[id]; (groups[a.g] = groups[a.g] || []).push(id); });
-    var h = L.head('API Playground', 'Try the Knowledge Base APIs on published content. Pick an API, enter a question and see each step the system takes.') +
+    var h = L.head('Explorer', 'Try the Knowledge Base APIs on the published version. Run an API to see its answer and the part of the published graph it used.') +
       '<div class="split l"><nav class="panel api-list" style="padding:6px" aria-label="APIs">' + Object.keys(groups).map(function (g) { return '<div class="h">' + esc(g) + '</div>' + groups[g].map(function (id) { return '<button type="button" data-api="' + id + '" aria-pressed="' + (API === id) + '"><b>' + D.APIS[id].n + '</b><span>' + D.APIS[id].path.split(' ')[0] + ' /' + D.APIS[id].path.split('/').pop() + '</span></button>'; }).join(''); }).join('') + '</nav><div data-pgx style="display:flex;flex-direction:column;gap:16px;min-width:0"></div></div>';
     return { html: h, mount: function (root) {
       var box = root.querySelector("[data-pgx]");
@@ -369,7 +369,26 @@
         if (PTAB === 'steps') b = '<ol class="steps">' + res.steps.map(function (s) { return '<li><span class="dot">' + I('check') + '</span><div><b style="font-weight:500">' + esc(s[0]) + '</b><div class="sm muted">' + esc(s[1]) + '</div></div><span class="xs faint num">' + s[2] + ' ms</span></li>'; }).join('') + '</ol><p class="xs faint" style="margin-top:8px">Total ' + res.steps.reduce(function (a, s) { return a + s[2]; }, 0) + ' ms</p>';
         if (PTAB === 'citations') b = res.cites.length ? res.cites.map(function (c) { return '<div class="cite"><span class="n">' + c.n + '</span><div><div class="row"><b class="sm" style="font-weight:500">' + esc(L.docName('d1')) + '</b><span class="xs faint">· ' + esc(c.c.h) + ' · page ' + c.c.p + '</span><span class="grow"></span><a class="btn btn-g btn-sm" href="#kb-' + k.id + '-doc-d1">Open</a></div><p class="sm muted" style="margin-top:2px">' + esc(c.c.t) + '</p></div></div>'; }).join('') : '<div class="empty sm">No citations for this response.</div>';
         if (PTAB === 'raw') b = '<div class="grid-2"><div><div class="xs faint" style="margin-bottom:6px">Request</div><pre class="code">' + esc(D.APIS[res.api].path.replace('{kb}', k.id) + '\n' + JSON.stringify(payload(k, res.api, res.q), null, 2)) + '</pre></div><div><div class="xs faint" style="margin-bottom:6px">Response · 200 OK</div><pre class="code">' + esc(JSON.stringify(respJson(res), null, 2)) + '</pre></div></div>';
-        return '<section class="panel"><div class="tabs" role="tablist" style="padding:0 18px">' + tabs.map(function (t) { return '<button type="button" role="tab" data-pt="' + t[0] + '" aria-selected="' + (PTAB === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div><div class="panel-b">' + b + '</div></section>';
+        var out = '<section class="panel" style="min-width:0"><div class="tabs" role="tablist" style="padding:0 18px">' + tabs.map(function (t) { return '<button type="button" role="tab" data-pt="' + t[0] + '" aria-selected="' + (PTAB === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div><div class="panel-b">' + b + '</div></section>';
+        var fg = res.empty || res.hops ? null : focusGraph(res);
+        return fg ? '<div class="pg-res">' + out + fg + '</div>' : out;
+      }
+      /* the published graph around the nodes the answer or retrieval used, zoomed to them */
+      function focusGraph(res) {
+        var f = {};
+        if (res.rels) res.rels.forEach(function (e) { f[e.s] = f[e.o] = 1; });
+        else if (res.node) { f[res.node.id] = 1; }
+        else (res.cites || []).forEach(function (c) { D.NODES.forEach(function (n) { if (c.c && n.ch === c.c.id) f[n.id] = 1; }); });
+        var fids = Object.keys(f); if (!fids.length) return '<section class="panel pg-graph"><div class="panel-h"><h2 class="sec grow">Published graph</h2></div><div class="empty sm"><b>No graph nodes for this result</b><span>The passages used have no extracted entities.</span></div></section>';
+        var ctx = {}; D.EDGES.forEach(function (e) { if (f[e.s] && !f[e.o]) ctx[e.o] = 1; if (f[e.o] && !f[e.s]) ctx[e.s] = 1; });
+        var ids = fids.concat(Object.keys(ctx)), ns0 = ids.map(node).filter(Boolean);
+        var S = 0.6, xs = ns0.map(function (n) { return n.x * S; }), ys = ns0.map(function (n) { return n.y * S; });
+        var x0 = Math.min.apply(null, xs) - 90, y0 = Math.min.apply(null, ys) - 30;
+        var w = Math.max(380, Math.max.apply(null, xs) - x0 + 90), hh = Math.max(260, Math.max.apply(null, ys) - y0 + 50);
+        var ns = ns0.map(function (n) { return { id: n.id, n: n.n, k: f[n.id] ? 'k1' : 'k5 is-ctx', x: n.x * S - x0, y: n.y * S - y0, r: f[n.id] ? 11 : 8 }; });
+        var es = D.EDGES.filter(function (e) { return (f[e.s] || f[e.o]) && ids.indexOf(e.s) !== -1 && ids.indexOf(e.o) !== -1; });
+        var g = U.graph({ nodes: ns, edges: es, w: w, h: hh });
+        return '<section class="panel pg-graph"><div class="panel-h"><div class="grow"><h2 class="sec">Published graph</h2><div class="xs faint">' + k.ver + ' · focused on ' + fids.length + ' node' + (fids.length > 1 ? 's' : '') + ' used by this ' + (res.answer ? 'answer' : 'result') + '</div></div></div><div class="panel-b">' + g.html + '<div class="glegend" style="margin-top:8px"><span><i style="border-color:var(--accent)"></i>Used by the result</span><span><i style="border-color:var(--fg-3)"></i>Connected context</span></div></div></section>';
       }
       draw();
       root.addEventListener('click', function (e) {
@@ -382,48 +401,6 @@
       });
       root.addEventListener('change', function (e) { if (e.target.id === 'pp-k') PK = +e.target.value; if (e.target.id === 'pp-h') PHOP = +e.target.value; });
       root.addEventListener('keydown', function (e) { if (e.target.id === 'pp-q' && e.key === 'Enter' && (e.ctrlKey || e.metaKey || e.target.tagName === 'INPUT')) { e.preventDefault(); box.querySelector('[data-run]').click(); } });
-    } };
-  }
-
-  /* =================== Explorer › Published Graph =================== */
-  var GLAYER = 'semantic', GDOC = '', GSEL = null;
-  function lexical() {
-    var ns = [{ id: 'L0', n: L.docName('d1'), k: 'k5', x: 90, y: 260, r: 13, kind: 'Document', t: 'Quy định cấp tín dụng đối với KHDN · 48 pages' }], es = [], hs = D.CHUNKS.slice(0, 7);
-    hs.forEach(function (c, i) {
-      var y = 40 + i * 70;
-      ns.push({ id: 'H' + i, n: c.h, k: 'k1', x: 300, y: y, kind: 'Heading', t: c.h }); es.push({ id: 'lh' + i, s: 'L0', o: 'H' + i });
-      ns.push({ id: 'C' + i, n: c.id, k: 'k2', x: 560, y: y, kind: 'Chunk', t: c.t }); es.push({ id: 'lc' + i, s: 'H' + i, o: 'C' + i });
-      var pts = c.t.split('. ').filter(function (s) { return s.length > 10; }).slice(0, i % 2 ? 1 : 2);
-      pts.forEach(function (p, j) { var id = 'P' + i + j; ns.push({ id: id, n: 'Point ' + (i + 1) + '.' + (j + 1), k: 'k3', x: 790 + j * 90, y: y + (j ? 18 : -10), r: 7, kind: 'Point', t: p.replace(/\.$/, '') + '.' }); es.push({ id: 'lp' + i + j, s: 'C' + i, o: id }); });
-    });
-    return { nodes: ns, edges: es };
-  }
-  function pgraph(r) {
-    var k = r.kb, docsWith = {}; D.NODES.forEach(function (n) { docsWith[n.doc] = 1; });
-    var h = L.head('Published Graph', 'The knowledge served by APIs in version ' + k.ver + '. Semantic shows entities and relationships; Lexical shows how documents are structured.') +
-      '<div class="toolbar"><select class="sel" id="pgd" aria-label="Filter by document"><option value="">All documents</option>' + opts(Object.keys(docsWith).map(function (d) { return [d, L.docName(d)]; }), GDOC) + '</select><div class="seg" role="group" aria-label="Layer"><button type="button" data-layer="semantic" aria-pressed="' + (GLAYER === 'semantic') + '">Semantic</button><button type="button" data-layer="lexical" aria-pressed="' + (GLAYER === 'lexical') + '">Lexical</button></div><span class="grow"></span><span class="muted sm" data-gn-count></span></div><div data-pgb></div>';
-    return { html: h, mount: function (root) {
-      var box = root.querySelector('[data-pgb]');
-      function draw() {
-        var g, side, cnt;
-        if (GLAYER === 'semantic') {
-          var es = D.EDGES.filter(function (e) { return !GDOC || e.doc === GDOC; }), ids = {}; es.forEach(function (e) { ids[e.s] = ids[e.o] = 1; });
-          var ns = D.NODES.filter(function (n) { return !GDOC ? true : ids[n.id] || n.doc === GDOC; }).map(function (n) { return { id: n.id, n: n.n, k: D.TYPES[n.type].k, x: n.x, y: n.y }; });
-          g = U.graph({ nodes: ns, edges: es, w: 920, h: 450, sel: GSEL, onSelect: function (t, id) { GSEL = { t: t, id: id }; draw(); } });
-          side = L.detail(GSEL && (GSEL.t === 'e' ? es.some(function (e) { return e.id === GSEL.id; }) : ns.some(function (n) { return n.id === GSEL.id; })) ? GSEL : null, k); cnt = ns.length + ' entities · ' + es.length + ' relationships';
-          box.innerHTML = '<div class="split"><div style="display:flex;flex-direction:column;gap:10px;min-width:0">' + g.html + L.legend() + '</div>' + side + '</div>';
-        } else {
-          var lx = lexical(), sel = GSEL && lx.nodes.filter(function (n) { return n.id === GSEL.id; })[0];
-          g = U.graph({ nodes: lx.nodes, edges: lx.edges, w: 960, h: 520, sel: sel ? GSEL : null, onSelect: function (t, id) { if (t === 'n') { GSEL = { t: t, id: id }; draw(); } } });
-          cnt = 'Document · ' + lx.nodes.filter(function (n) { return n.kind === 'Heading'; }).length + ' headings · ' + lx.nodes.filter(function (n) { return n.kind === 'Chunk'; }).length + ' chunks · ' + lx.nodes.filter(function (n) { return n.kind === 'Point'; }).length + ' points';
-          side = sel ? '<aside class="panel sticky"><div class="panel-h"><div class="grow"><div class="xs faint">' + sel.kind + '</div><b>' + esc(sel.n) + '</b></div></div><div class="panel-b"><p class="sm">' + esc(sel.t) + '</p>' + (sel.kind === 'Chunk' ? '<a class="btn btn-sm" style="margin-top:12px" href="#kb-' + k.id + '-content">Open in Content &amp; Chunks</a>' : '') + '</div></aside>' : L.detail(null, k);
-          box.innerHTML = (GDOC && GDOC !== 'd1' ? '<p class="sm muted" style="margin-bottom:8px">Lexical structure is shown for the sample document “' + esc(L.docName('d1')) + '”.</p>' : '') + '<div class="split"><div style="display:flex;flex-direction:column;gap:10px;min-width:0">' + g.html + '<div class="glegend"><span><i style="border-color:var(--fg-3)"></i>Document</span><span><i style="border-color:var(--accent)"></i>Heading</span><span><i style="border-color:var(--info)"></i>Chunk</span><span><i style="border-color:var(--ok)"></i>Point</span></div></div>' + side + '</div>';
-        }
-        g.mount(box); root.querySelector('[data-gn-count]').textContent = cnt;
-      }
-      draw();
-      root.querySelector('#pgd').onchange = function (e) { GDOC = e.target.value; GSEL = null; draw(); };
-      root.addEventListener('click', function (e) { var b = e.target.closest('[data-layer]'); if (b) { GLAYER = b.getAttribute('data-layer'); GSEL = null; root.querySelectorAll('[data-layer]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); draw(); } });
     } };
   }
 
@@ -569,5 +546,5 @@
     } };
   }
 
-  Object.assign(window.L2P, { correction: correction, metadata: metadata, content: content, issues: issues, playground: playground, graph: pgraph, dataset: dataset, golden: golden, results: results });
+  Object.assign(window.L2P, { correction: correction, metadata: metadata, content: content, issues: issues, playground: playground, dataset: dataset, golden: golden, results: results });
 })();

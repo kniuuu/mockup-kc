@@ -179,12 +179,12 @@
 
   /* ---------- versions ---------- */
   var VERS = [
-    { v: 'v2.3', at: ago(4380), by: 'nl', st: 'Current', note: 'Thêm Quy trình phê duyệt cấp Hội đồng, hiệu chỉnh 6 quan hệ phê duyệt.', ch: { docs: '+1 / ~2', ents: '+18', rels: '+11 / −3' } },
-    { v: 'v2.2', at: ago(39600), by: 'nl', st: 'Archived', note: 'Cập nhật hướng dẫn thẩm định vốn lưu động.', ch: { docs: '~1', ents: '+6', rels: '+4' } },
-    { v: 'v2.1', at: ago(68400), by: 'bt', st: 'Archived', note: 'Hiệu chỉnh hạn mức SME theo AI Issues.', ch: { docs: '~1', ents: '+2 / −1', rels: '+3 / −2' } },
-    { v: 'v2.0', at: ago(98000), by: 'nl', st: 'Archived', note: 'Bổ sung ontology Tín dụng doanh nghiệp v2.', ch: { docs: '+4', ents: '+212', rels: '+140' } },
-    { v: 'v1.1', at: ago(126000), by: 'nl', st: 'Archived', note: 'Thêm Thông tư 39/2016/TT-NHNN.', ch: { docs: '+1', ents: '+41', rels: '+22' } },
-    { v: 'v1.0', at: ago(155000), by: 'nl', st: 'Archived', note: 'Phiên bản đầu tiên.', ch: { docs: '+15', ents: '+574', rels: '+312' } }
+    { v: 'v2.3', at: ago(4380), by: 'nl', st: 'Current', note: 'Thêm Quy trình phê duyệt cấp Hội đồng, hiệu chỉnh 6 quan hệ phê duyệt.', chg: [['Add', 'Quy trình phê duyệt tín dụng cấp Hội đồng', 'Document'], ['Add', 'Điều 15 – Hạn mức cấp tín dụng SME', 'Entity'], ['Edit', 'Hồ sơ vay vốn — thuộc → Quy trình thẩm định', 'Relationship'], ['Add', 'Hội đồng tín dụng — phê duyệt → Khoản vay > 50 tỷ', 'Relationship'], ['Delete', 'Phụ lục 03 (bản cũ)', 'Entity'], ['Edit', 'Tài sản bảo đảm: thêm thuộc tính Tỷ lệ cho vay', 'Entity']], ch: { docs: '+1 / ~2', ents: '+18', rels: '+11 / −3' } },
+    { v: 'v2.2', at: ago(39600), by: 'nl', st: 'Archived', note: 'Cập nhật hướng dẫn thẩm định vốn lưu động.', chg: [['Edit', 'Hướng dẫn thẩm định hồ sơ vay vốn lưu động', 'Document'], ['Add', 'Vòng quay vốn lưu động', 'Entity'], ['Add', 'Vốn lưu động — tính theo → Vòng quay vốn', 'Relationship']], ch: { docs: '~1', ents: '+6', rels: '+4' } },
+    { v: 'v2.1', at: ago(68400), by: 'bt', st: 'Archived', note: 'Hiệu chỉnh hạn mức SME theo AI Issues.', chg: [['Edit', 'Hạn mức tín dụng SME: 15% → 12% vốn tự có', 'Entity'], ['Delete', 'SME — áp dụng → Hạn mức cũ', 'Relationship'], ['Add', 'Điều 8 — quy định → Hạn mức SME', 'Relationship']], ch: { docs: '~1', ents: '+2 / −1', rels: '+3 / −2' } },
+    { v: 'v2.0', at: ago(98000), by: 'nl', st: 'Archived', note: 'Bổ sung ontology Tín dụng doanh nghiệp v2.', chg: [['Add', 'Ontology Tín dụng doanh nghiệp v2', 'Ontology'], ['Add', '4 tài liệu sửa đổi', 'Document'], ['Edit', 'Quan hệ thay thế giữa các văn bản', 'Relationship']], ch: { docs: '+4', ents: '+212', rels: '+140' } },
+    { v: 'v1.1', at: ago(126000), by: 'nl', st: 'Archived', note: 'Thêm Thông tư 39/2016/TT-NHNN.', chg: [['Add', 'Thông tư 39/2016/TT-NHNN', 'Document'], ['Add', 'Thông tư 39 — quy định → Cho vay', 'Relationship']], ch: { docs: '+1', ents: '+41', rels: '+22' } },
+    { v: 'v1.0', at: ago(155000), by: 'nl', st: 'Archived', note: 'Phiên bản đầu tiên.', chg: [['Add', '15 tài liệu ban đầu', 'Document'], ['Add', '574 entities và 312 relationships', 'Graph']], ch: { docs: '+15', ents: '+574', rels: '+312' } }
   ];
   var CLOG = [
     { at: ago(130), by: 'nl', act: 'Edited', obj: 'Relationship', target: 'Điều 12 — Phê duyệt bởi → Hội đồng tín dụng Hội sở', v: 'Unpublished' },

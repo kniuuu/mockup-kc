@@ -5,9 +5,9 @@
   function docs(k) { return D.DOCS[k.id] || (D.DOCS[k.id] = []); }
   function canEdit(k) { return k.role === 'Owner' || k.role === 'Collaborator'; }
   function head(t, p, acts) { return '<div class="page-h"><div><h1 style="font-size:19px">' + t + '</h1>' + (p ? '<p>' + p + '</p>' : '') + '</div>' + (acts ? '<div class="acts">' + acts + '</div>' : '') + '</div>'; }
-  function unpub(k) { return k.id === 'credit' ? D.CLOG.filter(function (c) { return c.v === 'Unpublished'; }) : []; }
+  function unpub(k) { return D.CLOG.filter(function (c) { return c.v === 'Unpublished' && (c.kb ? c.kb === k.id : k.id === 'credit'); }); }
   function bump(v) { var m = /v(\d+)(?:\.(\d+))?/.exec(v || 'v0'); return +m[1] === 0 ? 'v1.0' : 'v' + m[1] + '.' + ((+m[2] || 0) + 1); }
-  window.L2U = { docs: docs, canEdit: canEdit, head: head, srcFilter: function (st) { SF.q = SF.st = SF.by = SF.from = SF.to = ''; SF.proc = st; PAGER.src = 1; }, cTab: function (t) { CTAB = t; } };
+  window.L2U = { unpub: unpub, upload: function (k) { upload(k); }, docs: docs, canEdit: canEdit, head: head, srcFilter: function (st) { SF.q = SF.st = SF.by = SF.from = SF.to = ''; SF.proc = st; PAGER.src = 1; }, cTab: function (t) { CTAB = t; } };
 
   /* ---------- publish (header action) ---------- */
   KBACT.publish = function (k) {
@@ -17,7 +17,8 @@
       '<label class="fld">Release note<textarea class="ta" id="pb-n" placeholder="What changed in this version?"></textarea></label>',
       buttons: [{ label: 'Cancel' }, { label: 'Publish ' + next, cls: 'btn-p', fn: function (sc) {
         var note = sc.querySelector('#pb-n').value.trim() || 'Published ' + ch.length + ' changes.';
-        if (k.id === 'credit') { D.VERS.forEach(function (v) { if (v.st === 'Current') v.st = 'Archived'; }); D.VERS.unshift({ v: next, at: D.NOW.toISOString(), by: D.ME, st: 'Current', note: note, ch: { docs: '~' + ch.filter(function (c) { return c.obj === 'Document'; }).length, ents: '~1', rels: '~' + ch.filter(function (c) { return c.obj === 'Relationship'; }).length } }); ch.forEach(function (c) { c.v = next; }); D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, act: 'Published', obj: 'Version', target: next, v: next }); }
+        if (k.id === 'credit') { D.VERS.forEach(function (v) { if (v.st === 'Current') v.st = 'Archived'; }); D.VERS.unshift({ v: next, at: D.NOW.toISOString(), by: D.ME, st: 'Current', note: note, ch: { docs: '~' + ch.filter(function (c) { return c.obj === 'Document'; }).length, ents: '~1', rels: '~' + ch.filter(function (c) { return c.obj === 'Relationship'; }).length } }); D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, act: 'Published', obj: 'Version', target: next, v: next }); }
+        ch.forEach(function (c) { c.v = next; });
         k.ver = next; k.updated = D.NOW.toISOString(); if (k.status === 'Draft') k.status = 'Active';
         D.ACT.unshift({ at: D.NOW.toISOString(), kb: k.id, by: D.ME, type: 'Publish', t: 'Published version ' + next });
         U.toast(next + ' published'); location.hash = 'kb-' + k.id + '-versions'; APP.rerender();
@@ -36,7 +37,7 @@
     var issues = k.id === 'credit' ? ['high', 'medium', 'low'].map(function (sv) { return D.ISSUES.filter(function (x) { return !x.done && x.sev === sv; }).length; }) : D.ISSUE_KB[k.id] || [0, 0, 0], open = issues[0] + issues[1] + issues[2];
     function kpi(icon, label, val, page) { return '<a class="kst" href="#kb-' + k.id + '-' + page + '"><span class="ico-sq acc">' + I(icon) + '</span><span class="l">' + label + '</span><span class="v">' + U.num(val) + '</span></a>'; }
     function att(key, tone, icon, title, desc, n) { return '<button type="button" class="att" data-katt="' + key + '"><span class="ico-sq ' + tone + '">' + I(icon) + '</span><span class="att-t"><b>' + title + '</b><span class="xs muted">' + desc + '</span></span><span class="att-n ' + tone + '">' + n + '</span><span class="faint">' + I('chevr') + '</span></button>'; }
-    var h = info(k, kpi('file', 'Documents', k.docs || ds.length, 'sources') + kpi('graph', 'Entities', k.ents, 'graph') + kpi('link', 'Relationships', k.rels, 'graph')) +
+    var h = info(k, kpi('file', 'Documents', k.docs || ds.length, 'sources') + kpi('graph', 'Entities', k.ents, 'correction') + kpi('link', 'Relationships', k.rels, 'correction')) +
       '<section class="panel attn"><div class="panel-h"><div class="grow"><h2 class="sec">Needs attention</h2><div class="xs faint">Current state of this Knowledge Base</div></div></div>' +
         (fail || open ? '<div class="att-row c2">' + att('failed', fail ? 'err' : 'ok', fail ? 'alert' : 'check', 'Failed documents', 'Documents that failed during processing', fail) + att('issues', open ? 'warn' : 'ok', open ? 'shieldc' : 'check', 'Open quality issues', open ? (issues[0] ? issues[0] + ' high severity · ' : '') + 'Issues to review' : 'Nothing to review', open) + '</div>'
           : '<div class="allclear"><span class="ico-sq ok">' + I('check') + '</span><div><b>All clear</b><div class="sm muted">No failed documents and no open quality issues.</div></div></div>') + '</section>' +
@@ -84,7 +85,7 @@
     var k = r.kb, ds = docs(k), ups = {}, sel = {}, ed = canEdit(k);
     ds.forEach(function (d) { ups[d.by] = 1; });
     function vb(d) { return d.active ? '<span class="pill ok">Hiệu lực</span>' : '<span class="pill">Hết hiệu lực</span>'; }
-    var h = head('Sources', 'Documents in this Knowledge Base. Open a document to see its content, chunks, knowledge and history.', ed ? '<button type="button" class="btn btn-p" data-upload>' + I('upload') + 'Upload documents</button>' : '') +
+    var h = head('Sources', 'Documents in this Knowledge Base. Open a document to see the original file, its metadata and history.') +
       '<div class="toolbar sfl"><label class="search"><span class="sr">Document name</span>' + I('search') + '<input class="inp" id="sr-q" placeholder="Search document name" value="' + esc(SF.q) + '"></label>' +
       '<select class="sel" id="sr-st" aria-label="Status"><option value="">All statuses</option><option value="on"' + (SF.st === 'on' ? ' selected' : '') + '>Hiệu lực</option><option value="off"' + (SF.st === 'off' ? ' selected' : '') + '>Hết hiệu lực</option></select>' +
       '<select class="sel" id="sr-by" aria-label="Uploaded by"><option value="">Uploaded by: anyone</option>' + Object.keys(ups).map(function (u) { return '<option value="' + u + '"' + (SF.by === u ? ' selected' : '') + '>' + esc(U.user(u).name) + '</option>'; }).join('') + '</select>' +
@@ -136,7 +137,7 @@
         if ((b = e.target.closest('[data-act]'))) {
           e.stopPropagation(); if (b.disabled) return; var d = ds.filter(function (x) { return x.id === b.getAttribute('data-act'); })[0], on = !d.active;
           U.confirm({ title: on ? 'Set document to Hiệu lực?' : 'Set document to Hết hiệu lực?', text: on ? '"' + esc(d.name) + '" will be used again for search, Q&amp;A and APIs in this Knowledge Base.' : '"' + esc(d.name) + '" will no longer be used for search, Q&amp;A and APIs in this Knowledge Base. Its content and history are kept, and you can turn it back on at any time.', ok: on ? 'Set Hiệu lực' : 'Set Hết hiệu lực', danger: !on, fn: function () {
-            d.active = on; D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, act: 'Updated', obj: 'Document', target: d.name + ': ' + (on ? 'Hiệu lực' : 'Hết hiệu lực'), v: 'Unpublished' }); U.toast('"' + d.name + '" is now ' + (on ? 'Hiệu lực' : 'Hết hiệu lực')); draw(); } });
+            d.active = on; D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Updated', obj: 'Document', target: d.name + ': ' + (on ? 'Hiệu lực' : 'Hết hiệu lực'), v: 'Unpublished' }); U.toast('"' + d.name + '" is now ' + (on ? 'Hiệu lực' : 'Hết hiệu lực')); draw(); } });
           return;
         }
         if ((b = e.target.closest('[data-ba]'))) {
@@ -146,7 +147,7 @@
           if (a === 'history') return go(d0, 'history');
           if (a === 'share') return KBACT.shareDoc(k, d0);
           if (a === 'reprocess') { p.forEach(function (d) { d.status = 'Processing'; }); startJob(k, 'Reprocess · ' + p.length + ' document' + (p.length > 1 ? 's' : ''), p.map(function (d) { return d.name; }), 'Manual'); U.toast('Reprocessing ' + p.length + ' document' + (p.length > 1 ? 's' : '')); sel = {}; draw(); return; }
-          if (a === 'remove') { U.confirm({ title: 'Remove ' + (p.length > 1 ? p.length + ' documents' : 'document') + '?', text: (p.length > 1 ? 'These documents' : '"' + esc(d0.name) + '"') + ' and the knowledge extracted from ' + (p.length > 1 ? 'them' : 'it') + ' will be removed when you publish the next version.', ok: 'Remove', danger: true, fn: function () { p.forEach(function (d) { ds.splice(ds.indexOf(d), 1); D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, act: 'Removed', obj: 'Document', target: d.name, v: 'Unpublished' }); }); k.docs = ds.length; sel = {}; U.toast(p.length > 1 ? p.length + ' documents removed' : 'Document removed'); draw(); } }); return; }
+          if (a === 'remove') { U.confirm({ title: 'Remove ' + (p.length > 1 ? p.length + ' documents' : 'document') + '?', text: (p.length > 1 ? 'These documents' : '"' + esc(d0.name) + '"') + ' and the knowledge extracted from ' + (p.length > 1 ? 'them' : 'it') + ' will be removed when you publish the next version.', ok: 'Remove', danger: true, fn: function () { p.forEach(function (d) { ds.splice(ds.indexOf(d), 1); D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Removed', obj: 'Document', target: d.name, v: 'Unpublished' }); }); k.docs = ds.length; sel = {}; U.toast(p.length > 1 ? p.length + ' documents removed' : 'Document removed'); draw(); } }); return; }
         }
         if (e.target.closest('.dlink')) { e.preventDefault(); }
         if ((b = e.target.closest('[data-doc]'))) go({ id: b.getAttribute('data-doc') }, 'preview');
@@ -163,7 +164,7 @@
         var ds = docs(k);
         files.forEach(function (f, i) { ds.unshift({ id: 'u' + Date.now() % 100000 + i, name: f.name.replace(/\.[^.]+$/, ''), type: (f.name.split('.').pop() || 'PDF').toUpperCase(), pages: 1 + Math.round(f.size / 40000), src: 'Upload', status: 'Processing', ver: 'v1', updated: D.NOW.toISOString(), by: D.ME, chunks: 0, size: Math.max(1, Math.round(f.size / 1024)) + ' KB' }); });
         k.docs = ds.length; k.fresh = false;
-        D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, act: 'Uploaded', obj: 'Document', target: files.length + ' files', v: 'Unpublished' });
+        D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Uploaded', obj: 'Document', target: files.length + ' files', v: 'Unpublished' });
         startJob(k, 'Upload · ' + files.length + ' document' + (files.length > 1 ? 's' : ''), files.map(function (f) { return f.name.replace(/\.[^.]+$/, ''); }), 'Manual');
         U.toast(files.length + ' document' + (files.length > 1 ? 's' : '') + ' uploaded. Processing started.'); APP.rerender();
       } }],
@@ -189,7 +190,7 @@
       j.docs.forEach(function (d, i) { var p = j.prog / 100 * n - i; d[1] = p >= 1 ? 'Done' : p > .66 ? 'Extracting' : p > .33 ? 'Chunking' : p > 0 ? 'Parsing' : 'Queued'; });
       if (j.prog >= 100) {
         D.JOBS.splice(D.JOBS.indexOf(j), 1);
-        D.HIST.unshift({ id: j.id, name: j.name, st: 'Completed', n: n, ok: n, start: j.start, dur: Math.round(n * 0.8) + 'm ' + (10 + n * 7) % 60 + 's', by: j.by, docs: j.docs });
+        D.HIST.unshift({ id: j.id, kb: j.kb, name: j.name, st: 'Completed', n: n, ok: n, start: j.start, dur: Math.round(n * 0.8) + 'm ' + (10 + n * 7) % 60 + 's', by: j.by, docs: j.docs });
         Object.keys(D.DOCS).forEach(function (kid) { D.DOCS[kid].forEach(function (d) { if (d.status === 'Processing' && j.docs.some(function (x) { return x[0] === d.name; })) { d.status = 'Published'; d.chunks = 20 + d.pages * 6; } }); });
         D.NOTI.unshift({ id: Date.now(), at: D.NOW.toISOString(), type: 'processing', ic: 'ok', unread: true, kb: j.kb || 'credit', t: 'Processing completed: ' + j.name, d: n + ' documents processed', go: 'construction' });
         if (APP.refreshChrome) APP.refreshChrome();
@@ -198,69 +199,149 @@
   }, 1500);
 
   /* ---------- Document Detail ---------- */
-  var DOCTAB = 'preview', DSEL = 'CH-003', DGSEL = null;
+  var DOCTAB = 'preview', PV = { q: '', i: 0, z: 100, p: 1 }, MEDIT = null, DVSEL = null;
+  /* sample original document: the chunks laid out on 3 pages */
+  var DPAGES = [['CH-001', 'CH-002'], ['CH-003', 'CH-004', 'CH-005'], ['CH-006', 'CH-007', 'CH-008']];
+  /* document version history (sample, derived from the document's version number) */
+  var DV_NOTE = ['Cập nhật ngưỡng điều chỉnh hạn mức theo bản gốc (Điều 9)', 'Sửa ngày hiệu lực bị OCR sai (Điều 11), thêm tag Thẩm định tín dụng', 'Tải bản gốc mới, parse và chunk tự động'];
+  var DV_COMP = [['Parsed Content', 'Chunk'], ['Metadata', 'Parsed Content'], ['Original file', 'Parsed Content', 'Chunk']];
+  var DV_PROC = ['Re-chunking 1 chunk, re-embedding 1 chunk, re-indexing', 'Re-indexing metadata and 1 chunk', 'Parsing, chunking, embedding and indexing'];
+  var DV_KG = [
+    [['Biến động doanh thu', 'Entity', 'Edit', 'ngưỡng: 25%', 'ngưỡng: 20%', 'CH-005'], ['Điều 9 — dựa trên → Biến động doanh thu', 'Relationship', 'Edit', 'ngưỡng: 25%', 'ngưỡng: 20%', 'CH-005']],
+    [['Điều 11. Phân cấp phê duyệt', 'Entity', 'Edit', 'hiệu lực: 01/07/2025', 'hiệu lực: 01/07/2026', 'CH-006']],
+    [['Hạn mức tín dụng SME', 'Entity', 'Add', '—', 'tỷ lệ: 15% vốn tự có', 'CH-003'], ['Hội đồng tín dụng — phê duyệt → Khoản vay > 50 tỷ', 'Relationship', 'Add', '—', '—', 'CH-007']]
+  ];
+  function docVers(d) {
+    var n = parseInt((d.ver.match(/\d+/) || [1])[0], 10), cur = d.draft ? n - 1 : n, out = [];
+    if (d.draft) out.push({ v: 'v' + n, st: 'Draft', at: d.updated, by: d.by, note: 'Bản nháp: chỉnh sửa metadata và nội dung chưa publish', comp: ['Metadata'], proc: 'Waiting for Publish version', kg: [] });
+    for (var i = cur; i >= 1; i--) { var t = i === 1 ? 2 : i % 2; out.push({ v: 'v' + i, st: i === cur ? 'Current' : 'Archived', at: D.ago(4000 * (cur - i + 1) + 300), by: i % 2 ? d.by : 'lh', g: 'g' + (i + 2), note: DV_NOTE[t], comp: DV_COMP[t], proc: DV_PROC[t], kg: DV_KG[t] }); }
+    return out;
+  }
+  var CHG = { Add: 'ok', Edit: 'info', Delete: 'err' };
   function docDetail(r) {
-    var k = r.kb, d = docs(k).filter(function (x) { return x.id === r.doc; })[0];
+    var k = r.kb, d = docs(k).filter(function (x) { return x.id === r.doc; })[0], ed = canEdit(k);
     if (!d) return { crumb: 'Not found', html: '<div class="panel empty"><b>Document not found</b><span class="sm">It may have been removed.</span><a class="btn btn-sm" href="#kb-' + k.id + '-sources">Back to Sources</a></div>' };
-    var tabs = [['preview', 'Preview'], ['chunks', 'Chunks'], ['graph', 'Knowledge Graph'], ['metadata', 'Metadata'], ['history', 'History']];
-    var h = '' +
-      (d.draft ? '<div class="panel row" style="padding:10px 14px;background:var(--warn-soft);border-color:transparent;color:var(--warn)">' + I('edit') + '<span class="sm grow" style="color:var(--fg)">You are viewing a draft. Search and APIs still use the published version until you publish.</span></div>' : '') +
-      (d.err ? '<div class="panel row" style="padding:10px 14px;background:var(--err-soft);border-color:transparent;color:var(--err)">' + I('alert') + '<span class="sm grow" style="color:var(--fg)">' + esc(d.err) + '</span>' + (canEdit(k) ? '<button type="button" class="btn btn-sm" data-dre>Reprocess with OCR</button>' : '') + '</div>' : '') +
+    if (r.doc !== docDetail.last) { docDetail.last = r.doc; PV = { q: '', i: 0, z: 100, p: 1 }; MEDIT = null; DVSEL = null; }
+    var tabs = [['preview', 'Preview'], ['metadata', 'Metadata'], ['history', 'History']];
+    if (!tabs.some(function (t) { return t[0] === DOCTAB; })) DOCTAB = 'preview';
+    var h = (d.draft ? '<div class="panel row" style="padding:10px 14px;background:var(--warn-soft);border-color:transparent;color:var(--warn)">' + I('edit') + '<span class="sm grow" style="color:var(--fg)">You are viewing a draft. Search and APIs still use the published version until you publish.</span></div>' : '') +
+      (d.err ? '<div class="panel row" style="padding:10px 14px;background:var(--err-soft);border-color:transparent;color:var(--err)">' + I('alert') + '<span class="sm grow" style="color:var(--fg)">' + esc(d.err) + '</span>' + (ed ? '<button type="button" class="btn btn-sm" data-dre>Reprocess with OCR</button>' : '') + '</div>' : '') +
       '<div class="tabs" role="tablist">' + tabs.map(function (t) { return '<button type="button" role="tab" data-dt="' + t[0] + '" aria-selected="' + (DOCTAB === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div><div data-dbody></div>';
     return { crumb: d.name, doc: d, html: h, mount: function (root) {
-      var body = root.querySelector('[data-dbody]');
+      var body = root.querySelector('[data-dbody]'), scroller = document.getElementById('content');
+      /* ----- Preview: the original file, read only, with search, zoom, paging and download ----- */
+      function pagesHtml() {
+        var n = 0, q = PV.q.trim().toLowerCase();
+        function hl(t) {
+          if (!q) return esc(t);
+          var out = '', low = t.toLowerCase(), i = 0, j;
+          while ((j = low.indexOf(q, i)) !== -1) { out += esc(t.slice(i, j)) + '<mark class="dv-hit' + (n === PV.i ? ' is-cur' : '') + '" data-hit="' + n + '">' + esc(t.slice(j, j + q.length)) + '</mark>'; n++; i = j + q.length; }
+          return out + esc(t.slice(i));
+        }
+        var html = DPAGES.map(function (ids, pi) {
+          return '<div class="dv-page" data-page="' + (pi + 1) + '">' + (pi === 0 ? '<h2>' + hl(d.name.toUpperCase()) + '</h2><p class="dv-sub">' + hl('Số: 2045/2026/QĐ-TGĐ · Hà Nội, ngày 15 tháng 06 năm 2026') + '</p>' : '') +
+            ids.map(function (id) { var c = D.CHUNKS.filter(function (x) { return x.id === id; })[0]; return '<h3>' + hl(c.h) + '</h3><p>' + hl(c.t) + '</p>'; }).join('') + '<div class="dv-pno">Page ' + (pi + 1) + ' / ' + DPAGES.length + '</div></div>';
+        }).join('');
+        return { html: html, n: n };
+      }
+      function preview() {
+        var pg = pagesHtml();
+        if (PV.i >= pg.n) PV.i = 0;
+        body.innerHTML = '<section class="panel dv"><div class="dv-bar"><span class="ftype">' + I('file') + '<b>' + esc(d.type) + '</b></span><b class="sm">Original document</b><span class="pill">Read only</span><span class="grow"></span>' +
+          '<label class="search dv-q"><span class="sr">Search in document</span>' + I('search') + '<input class="inp inp-sm" id="dv-q" placeholder="Search in document" value="' + esc(PV.q) + '"></label><span class="xs muted dv-n" data-dvn>' + (PV.q.trim() ? (pg.n ? (PV.i + 1) + ' / ' + pg.n : 'No matches') : '') + '</span>' +
+          '<button type="button" class="btn btn-g btn-i btn-sm" data-dvhit="-1" aria-label="Previous match"' + (pg.n ? '' : ' disabled') + '>' + I('chevl') + '</button><button type="button" class="btn btn-g btn-i btn-sm" data-dvhit="1" aria-label="Next match"' + (pg.n ? '' : ' disabled') + '>' + I('chevr') + '</button><span class="dv-sep"></span>' +
+          '<button type="button" class="btn btn-g btn-i btn-sm" data-dvpg="-1" aria-label="Previous page">' + I('chevl') + '</button><span class="sm tnum" data-dvp>' + PV.p + ' / ' + DPAGES.length + '</span><button type="button" class="btn btn-g btn-i btn-sm" data-dvpg="1" aria-label="Next page">' + I('chevr') + '</button><span class="dv-sep"></span>' +
+          '<button type="button" class="btn btn-g btn-i btn-sm" data-dvz="-10" aria-label="Zoom out"' + (PV.z <= 50 ? ' disabled' : '') + '>' + I('minus') + '</button><span class="sm tnum" style="min-width:42px;text-align:center">' + PV.z + '%</span><button type="button" class="btn btn-g btn-i btn-sm" data-dvz="10" aria-label="Zoom in"' + (PV.z >= 200 ? ' disabled' : '') + '>' + I('plus') + '</button><span class="dv-sep"></span>' +
+          '<button type="button" class="btn btn-sm" data-dvdl>' + I('download') + 'Download</button></div>' +
+          '<div class="dv-pages" style="--z:' + (PV.z / 100) + '">' + pg.html + '</div></section>';
+        var cur = body.querySelector('.dv-hit.is-cur'); if (cur && PV.q.trim()) cur.scrollIntoView({ block: 'center' });
+      }
+      function pageNow() { var ps = body.querySelectorAll('[data-page]'), top = scroller.getBoundingClientRect().top + 140, p = 1; ps.forEach(function (x) { if (x.getBoundingClientRect().top <= top) p = +x.getAttribute('data-page'); }); return p; }
+      function onScroll() { if (!root.isConnected) { scroller.removeEventListener('scroll', onScroll); return; } if (DOCTAB !== 'preview') return; var p = pageNow(), el = body.querySelector('[data-dvp]'); if (el && p !== PV.p) { PV.p = p; el.textContent = p + ' / ' + DPAGES.length; } }
+      scroller.addEventListener('scroll', onScroll);
+      /* ----- Metadata: view, edit and remove values; formats come from Metadata Definition ----- */
+      function mval(m, v) { if (!v) return '<span class="faint">Not set</span>'; if (m.t === 'List') return v.split(',').map(function (x) { return '<span class="tag kvtag">' + esc(x.trim()) + '</span>'; }).join(''); if (m.t === 'Date') return U.date(v); return esc(v); }
+      function mctl(m, v) {
+        if (m.t === 'Enum') return '<select class="sel" id="me-v" aria-label="' + esc(m.n) + '"><option value="">Select…</option>' + m.opts.map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>';
+        return '<input class="inp" id="me-v" aria-label="' + esc(m.n) + '" type="' + (m.t === 'Date' ? 'date' : m.t === 'Number' ? 'number' : 'text') + '" value="' + esc(v) + '"' + (m.t === 'List' ? ' placeholder="Separate values with commas"' : '') + '>';
+      }
+      function metadata() {
+        var shown = D.META.filter(function (m) { return m.req || D.DOCMETA[m.k] || MEDIT === m.k; }), free = D.META.filter(function (m) { return !m.req && !D.DOCMETA[m.k] && MEDIT !== m.k; });
+        var sys = [['Document ID', '<span class="mono">DOC-' + String(1020 + parseInt(d.id.replace(/\D/g, ''), 10)).padStart(5, '0') + '</span>'], ['Version', '<span class="ver">' + esc(d.ver) + '</span>'], ['Knowledge Base', esc(k.name)], ['Source', esc(d.src)], ['Pages', d.pages], ['File size', esc(d.size)], ['Updated', window.UPF(d.updated)], ['Updated by', esc(U.user(d.by).name)]];
+        body.innerHTML = '<section class="panel"><div class="panel-h"><div class="grow"><h2 class="sec">Document metadata</h2><div class="xs faint">' + shown.length + ' fields · formats from <a class="lnk" href="#kb-' + k.id + '-metadata">Metadata Definition</a></div></div>' + (ed ? '<button type="button" class="btn btn-sm" data-madd2' + (free.length ? '' : ' disabled') + '>' + I('plus') + 'Add metadata</button>' : '') + '</div>' +
+          '<div class="panel-b"><div class="mgrid">' + shown.map(function (m) {
+            var v = D.DOCMETA[m.k] || '';
+            if (MEDIT === m.k) return '<div class="mrow2 is-edit"><div class="ml">' + esc(m.n) + (m.req ? ' <span class="req-dot" title="Required">*</span>' : '') + '<span class="xs faint">' + m.t + '</span></div><div class="mv">' + mctl(m, v) + '<span class="ferr" data-merr2></span></div><div class="ma"><button type="button" class="btn btn-g btn-sm" data-mcancel>Cancel</button><button type="button" class="btn btn-p btn-sm" data-msave2="' + m.k + '">Save</button></div></div>';
+            return '<div class="mrow2"><div class="ml">' + esc(m.n) + (m.req ? ' <span class="req-dot" title="Required">*</span>' : '') + '</div><div class="mv">' + mval(m, v) + '</div><div class="ma">' + (ed ? '<button type="button" class="btn btn-g btn-i btn-sm" data-medit="' + m.k + '" aria-label="Edit ' + esc(m.n) + '" title="Edit">' + I('edit') + '</button>' + (m.req ? '<span class="lockb" title="Required field. It can be edited but not removed.">' + I('lock') + '</span>' : '<button type="button" class="btn btn-g btn-i btn-sm" data-mrm2="' + m.k + '" aria-label="Remove ' + esc(m.n) + '" title="Remove">' + I('trash') + '</button>') : '') + '</div></div>';
+          }).join('') + '</div></div></section>' +
+          '<section class="panel"><div class="panel-h"><div class="grow"><h2 class="sec">System information</h2><div class="xs faint">Set by ECP. Read only.</div></div></div><div class="panel-b"><dl class="kv">' + sys.map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + x[1] + '</dd></div>'; }).join('') + '</dl></div></section>';
+        var inp = body.querySelector('#me-v'); if (inp) inp.focus();
+      }
+      /* ----- History: version timeline and what changed in each version ----- */
+      function history() {
+        var vs = docVers(d), sel = vs.filter(function (v) { return v.v === DVSEL; })[0] || vs[0];
+        var stl = function (v) { return v.st === 'Draft' ? U.st('Draft') : U.st('Published') + (v.st === 'Current' ? '<span class="xs muted">Current</span>' : ''); };
+        var act = [['Publish ' + sel.v + ': ' + sel.comp.join(', '), 'Version', sel.at]].concat(sel.comp.map(function (c, i) { return [c === 'Metadata' ? 'Edited metadata fields' : c === 'Original file' ? 'Uploaded a new original file' : c === 'Chunk' ? 'Edited content of 1 chunk' : 'Updated parsed content', c, new Date(new Date(sel.at).getTime() - (i + 1) * 9 * 60000).toISOString()]; }));
+        if (sel.st === 'Draft') act.shift();
+        body.innerHTML = '<div class="split l vsplit"><section class="panel" style="padding:8px"><div class="panel-h" style="padding:6px 8px 10px"><h2 class="sec grow">Version history</h2></div><ol class="tl">' + vs.map(function (v) {
+            return '<li class="' + (v === sel ? 'is-sel ' : '') + (v.st === 'Current' ? 'is-cur' : '') + '"><span class="pt"></span><button type="button" data-dvs="' + v.v + '"><span class="row wrap" style="gap:6px"><b class="mono" style="font-size:13px">' + v.v + '</b>' + (v.g ? '<span class="xs faint">· ' + v.g + '</span>' : '') + stl(v) + '</span><span class="xs faint">' + window.UPF(v.at) + ' · ' + esc(U.user(v.by).name) + '</span><span class="sm">' + esc(v.note) + '</span></button></li>';
+          }).join('') + '</ol></section>' +
+          '<section class="panel"><div class="panel-h" style="flex-wrap:wrap"><div class="grow"><h2 class="sec">Version ' + sel.v + '</h2><div class="xs faint">' + window.UPF(sel.at) + ' · ' + esc(U.user(sel.by).name) + '</div></div>' + (sel.st === 'Draft' ? U.st('Draft') : U.st('Published', sel.st === 'Current' ? 'Published · Current' : 'Published')) + '</div>' +
+          '<div class="panel-b" style="display:flex;flex-direction:column;gap:16px"><p style="margin:0">' + esc(sel.note) + '</p>' +
+          '<dl class="dl" style="grid-template-columns:150px 1fr"><dt>Changed components</dt><dd>' + sel.comp.join(', ') + '</dd><dt>Processed</dt><dd>' + esc(sel.proc) + '</dd><dt>Knowledge Graph</dt><dd>' + (sel.g ? '<span class="mono">' + sel.g + '</span>' : '<span class="faint">Built when the draft is published</span>') + '</dd></dl>' +
+          (sel.st !== 'Draft' ? '<p class="xs faint" style="margin:-6px 0 0">Published versions are read only. Edit the document to create a new draft.</p>' : '') +
+          (sel.kg.length ? '<div><h3 class="sub" style="margin-bottom:8px">Knowledge Graph changes · ' + sel.v + ' · ' + sel.g + '</h3><div class="tbl-wrap" style="border:1px solid var(--line);border-radius:10px"><table class="tbl"><thead><tr><th>Object</th><th>Change</th><th>Before</th><th>After</th><th>Evidence</th></tr></thead><tbody>' + sel.kg.map(function (x) {
+            return '<tr><td style="min-width:200px"><div>' + esc(x[0]) + '</div><div class="xs faint">' + x[1] + '</div></td><td><span class="pill ' + CHG[x[2]] + '">' + x[2] + '</span></td><td class="sm muted">' + esc(x[3]) + '</td><td class="sm">' + esc(x[4]) + '</td><td><span class="mono">' + x[5] + '</span></td></tr>';
+          }).join('') + '</tbody></table></div></div>' : '') +
+          (vs.length > 1 ? '<div class="row wrap" style="gap:8px"><span class="sm muted">Compare with</span><select class="sel sel-sm" id="dv-cmp" aria-label="Compare with version"><option value="">Choose a version…</option>' + vs.filter(function (v) { return v !== sel; }).map(function (v) { return '<option>' + v.v + '</option>'; }).join('') + '</select></div>' : '') +
+          '<div><h3 class="sub" style="margin-bottom:6px">Changes in this version (' + act.length + ')</h3><div class="list" style="border:1px solid var(--line);border-radius:10px">' + act.map(function (a) { return '<div class="li" style="padding:9px 12px;flex-direction:column;align-items:flex-start;gap:2px"><span class="sm">' + esc(a[0]) + '</span><span class="xs faint">' + a[1] + ' · ' + esc(U.user(sel.by).name) + ' · ' + window.UPF(a[2]) + '</span></div>'; }).join('') + '</div><a class="lnk sm" style="display:inline-block;margin-top:8px" href="#kb-' + k.id + '-versions" data-gologs>Open in change log</a></div></div></section></div>';
+      }
       function draw() {
         root.querySelectorAll('[data-dt]').forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-dt') === DOCTAB); });
-        if (!d.chunks && DOCTAB !== 'metadata' && DOCTAB !== 'history') { body.innerHTML = '<div class="panel empty"><b>' + (d.status === 'Failed' ? 'No content: processing failed' : 'Content is being processed') + '</b><span class="sm">' + (d.status === 'Failed' ? 'Reprocess the document to extract its content.' : 'Preview, chunks and knowledge appear when processing finishes.') + '</span></div>'; return; }
-        if (DOCTAB === 'preview') body.innerHTML = '<div class="doc"><h2>' + esc(d.name) + '</h2><p class="muted sm">Số: 2045/2026/QĐ-TGĐ · Hà Nội, ngày 15 tháng 06 năm 2026</p>' + D.CHUNKS.map(function (c, i) { return (i === 0 || c.h.indexOf('Chương') === 0 ? '<h3>' + esc(c.h) + '</h3>' : '<h3>' + esc(c.h) + '</h3>') + '<p class="chunk" data-pc="' + c.id + '" title="' + c.id + ' · page ' + c.p + '">' + esc(c.t) + '</p>'; }).join('') + '</div>';
-        if (DOCTAB === 'chunks') {
-          var c = D.CHUNKS.filter(function (x) { return x.id === DSEL; })[0] || D.CHUNKS[0], ents = D.NODES.filter(function (n) { return n.ch === c.id; });
-          body.innerHTML = '<div class="split l"><div class="panel"><div class="panel-h"><b class="grow">' + D.CHUNKS.length + ' chunks</b><span class="xs faint">of ' + d.chunks + ' · sample</span></div><div class="list" style="max-height:560px;overflow:auto">' + D.CHUNKS.map(function (x) { return '<button type="button" class="li" data-cs="' + x.id + '" style="' + (x.id === c.id ? 'background:var(--accent-soft)' : '') + '"><div class="grow"><div class="row"><span class="mono">' + x.id + '</span><span class="xs faint">p.' + x.p + ' · ' + x.tok + ' tokens</span></div><div class="sm trunc">' + esc(x.h) + '</div></div></button>'; }).join('') + '</div></div>' +
-            '<div class="panel"><div class="panel-h"><div class="grow"><b class="mono" style="font-size:13px">' + c.id + '</b> <span class="muted sm">· ' + esc(c.h) + '</span></div><span class="xs faint">Page ' + c.p + ' · ' + c.tok + ' tokens</span></div><div class="panel-b" style="display:flex;flex-direction:column;gap:16px"><p class="answer">' + esc(c.t) + '</p>' +
-            '<div><div class="xs faint" style="margin-bottom:6px">Entities found in this chunk</div><div class="row wrap" style="gap:6px">' + (ents.length ? ents.map(function (n) { return '<span class="pill">' + esc(n.n) + ' <span class="faint">· ' + D.TYPES[n.type].label + '</span></span>'; }).join('') : '<span class="sm muted">None</span>') + '</div></div>' +
-            '<div class="row" style="padding-top:12px;border-top:1px solid var(--line)"><span class="grow sm muted">Include this chunk in search and Q&amp;A</span><button type="button" class="switch" role="switch" aria-checked="' + !c.ex + '" data-cex aria-label="Include in search"></button></div></div></div></div>';
-        }
-        if (DOCTAB === 'graph') {
-          var ids = {}; D.NODES.forEach(function (n) { if (n.doc === d.id || d.id !== 'd1' && n.doc === 'd1') ids[n.id] = 1; });
-          D.EDGES.forEach(function (e) { if (ids[e.s] || ids[e.o]) { ids[e.s] = ids[e.o] = 1; } });
-          var ns = D.NODES.filter(function (n) { return ids[n.id]; }).map(function (n) { return { id: n.id, n: n.n, k: D.TYPES[n.type].k, x: n.x, y: n.y }; });
-          var es = D.EDGES.filter(function (e) { return ids[e.s] && ids[e.o]; });
-          var g = U.graph({ nodes: ns, edges: es, w: 920, h: 440, sel: DGSEL, onSelect: function (t, id) { DGSEL = { t: t, id: id }; draw(); } });
-          body.innerHTML = '<div class="split"><div style="display:flex;flex-direction:column;gap:10px;min-width:0">' + g.html + legend() + '</div>' + detail(DGSEL, k) + '</div>';
-          g.mount(body);
-        }
-        if (DOCTAB === 'metadata') {
-          body.innerHTML = '<div class="panel"><div class="panel-h"><div class="grow"><h2 class="sec">Metadata</h2><p class="sm muted">Fields come from this KB\'s Metadata Definition.</p></div>' + (canEdit(k) ? '<button type="button" class="btn btn-p btn-sm" data-msave>Save to draft</button>' : '') + '</div><div class="panel-b"><div class="form-2">' + D.META.map(function (m) {
-            var v = D.DOCMETA[m.k] || '', ctl = m.t === 'Enum' ? '<select class="sel" id="dm-' + m.k + '"' + (canEdit(k) ? '' : ' disabled') + '><option value="">—</option>' + (m.opts || []).map(function (o) { return '<option' + (v === o ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>' : '<input class="inp" id="dm-' + m.k + '" type="' + (m.t === 'Date' ? 'date' : 'text') + '" value="' + esc(v) + '"' + (canEdit(k) ? '' : ' disabled') + '>';
-            return '<label class="fld">' + esc(m.n) + (m.req ? ' <span style="color:var(--accent)">*</span>' : '') + ctl + '</label>';
-          }).join('') + '</div></div></div>';
-        }
-        if (DOCTAB === 'history') {
-          var n = parseInt((d.ver.match(/\d+/) || [1])[0], 10), rows = [];
-          if (d.draft) rows.push(['Draft', d.updated, d.by, 'Edited metadata and 2 relationships', 'Unpublished']);
-          for (var i = d.draft ? n - 1 : n; i >= 1; i--) rows.push(['v' + i, D.ago(4000 * (n - i + 1) + 300), i % 2 ? d.by : 'lh', i === 1 ? 'First version' : ['Updated Điều 8 and Điều 11', 'Added appendix tables', 'Corrected approval levels'][i % 3], i === (d.draft ? n - 1 : n) ? 'Current' : 'Archived']);
-          body.innerHTML = '<div class="panel"><div class="panel-h"><h2 class="sec grow">Version history</h2>' + (rows.length > 1 ? '<button type="button" class="btn btn-sm" data-cmp>' + I('compare') + 'Compare versions</button>' : '') + '</div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Version</th><th>Status</th><th>Changes</th><th>By</th><th>Date</th></tr></thead><tbody>' + rows.map(function (x) { return '<tr><td><span class="ver">' + x[0] + '</span></td><td>' + U.st(x[4]) + '</td><td>' + esc(x[3]) + '</td><td>' + U.who(x[2]) + '</td><td class="muted">' + U.dtime(x[1]) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
-        }
+        if (DOCTAB === 'preview') preview(); else if (DOCTAB === 'metadata') metadata(); else history();
       }
       draw();
+      root.addEventListener('input', function (e) {
+        if (e.target.id === 'dv-q') { var pos = e.target.selectionStart; PV.q = e.target.value; PV.i = 0; preview(); var qi = body.querySelector('#dv-q'); qi.focus(); qi.setSelectionRange(pos, pos); }
+      });
+      root.addEventListener('change', function (e) { if (e.target.id === 'dv-cmp' && e.target.value) compare(d); });
+      root.addEventListener('keydown', function (e) { if (e.target.id === 'dv-q' && e.key === 'Enter') { e.preventDefault(); var b = body.querySelector('[data-dvhit="' + (e.shiftKey ? -1 : 1) + '"]'); if (b && !b.disabled) b.click(); } if (e.target.id === 'me-v' && e.key === 'Enter') { var s = body.querySelector('[data-msave2]'); if (s) s.click(); } if (e.target.id === 'me-v' && e.key === 'Escape') { MEDIT = null; metadata(); } });
       root.addEventListener('click', function (e) {
         var b;
-        if ((b = e.target.closest('[data-dt]'))) { DOCTAB = b.getAttribute('data-dt'); draw(); return; }
-        if ((b = e.target.closest('[data-pc]'))) { DSEL = b.getAttribute('data-pc'); DOCTAB = 'chunks'; draw(); return; }
-        if ((b = e.target.closest('[data-cs]'))) { DSEL = b.getAttribute('data-cs'); draw(); return; }
-        if ((b = e.target.closest('[data-cex]'))) { var c = D.CHUNKS.filter(function (x) { return x.id === DSEL; })[0] || D.CHUNKS[0]; c.ex = !c.ex; b.setAttribute('aria-checked', !c.ex); U.toast(c.ex ? 'Chunk excluded from search' : 'Chunk included in search'); return; }
-        if (e.target.closest('[data-msave]')) { D.META.forEach(function (m) { var el = root.querySelector('#dm-' + m.k); if (el) D.DOCMETA[m.k] = el.value; }); markDraft(k, d, 'Metadata'); return; }
+        if ((b = e.target.closest('[data-dt]'))) { DOCTAB = b.getAttribute('data-dt'); MEDIT = null; draw(); return; }
+        if ((b = e.target.closest('[data-dvhit]'))) { var n = body.querySelectorAll('.dv-hit').length; PV.i = (PV.i + (+b.getAttribute('data-dvhit')) + n) % n; preview(); return; }
+        if ((b = e.target.closest('[data-dvpg]'))) { PV.p = Math.min(DPAGES.length, Math.max(1, PV.p + (+b.getAttribute('data-dvpg')))); body.querySelector('[data-page="' + PV.p + '"]').scrollIntoView({ block: 'start' }); body.querySelector('[data-dvp]').textContent = PV.p + ' / ' + DPAGES.length; return; }
+        if ((b = e.target.closest('[data-dvz]'))) { PV.z = Math.min(200, Math.max(50, PV.z + (+b.getAttribute('data-dvz')))); preview(); return; }
+        if (e.target.closest('[data-dvdl]')) { U.toast('Downloading ' + d.name + '.' + d.type.toLowerCase()); return; }
+        if (e.target.closest('[data-madd2]')) {
+          var free = D.META.filter(function (m) { return !m.req && !D.DOCMETA[m.k]; });
+          U.menu(e.target.closest('[data-madd2]'), [{ h: 'Fields from Metadata Definition' }].concat(free.map(function (m) { return { label: m.n + ' · ' + m.t, fn: function () { MEDIT = m.k; metadata(); } }; }), ['-', { label: 'Define a new field', icon: 'plus', fn: function () { location.hash = 'kb-' + k.id + '-metadata'; } }]));
+          return;
+        }
+        if ((b = e.target.closest('[data-medit]'))) { MEDIT = b.getAttribute('data-medit'); metadata(); return; }
+        if (e.target.closest('[data-mcancel]')) { MEDIT = null; metadata(); return; }
+        if ((b = e.target.closest('[data-msave2]'))) {
+          var key = b.getAttribute('data-msave2'), m = D.META.filter(function (x) { return x.k === key; })[0], v = body.querySelector('#me-v').value.trim();
+          if (m.req && !v) { body.querySelector('#me-v').classList.add('is-err'); body.querySelector('[data-merr2]').textContent = m.n + ' is required.'; return; }
+          D.DOCMETA[key] = v; MEDIT = null; markDraft(k, d, m.n); return;
+        }
+        if ((b = e.target.closest('[data-mrm2]'))) {
+          var key2 = b.getAttribute('data-mrm2'), m2 = D.META.filter(function (x) { return x.k === key2; })[0];
+          U.confirm({ title: 'Remove ' + esc(m2.n) + '?', text: 'The value is removed from this document in a new draft. You can add it again later.', ok: 'Remove', danger: true, fn: function () { D.DOCMETA[key2] = ''; markDraft(k, d, 'Removed ' + m2.n + ','); } });
+          return;
+        }
+        if (e.target.closest('[data-gologs]')) { VTAB = 'log'; return; }
+        if ((b = e.target.closest('[data-dvs]'))) { DVSEL = b.getAttribute('data-dvs'); history(); return; }
         if (e.target.closest('[data-dre]')) { d.status = 'Processing'; d.err = ''; startJob(k, 'Reprocess with OCR · 1 document', [d.name], 'Manual'); U.toast('Reprocessing started'); APP.rerender(); return; }
         if (e.target.closest('[data-dcancel]')) { U.confirm({ title: 'Cancel draft?', text: 'Your unpublished changes to this document will be discarded.', ok: 'Discard draft', danger: true, fn: function () { d.draft = false; d.status = 'Published'; d.ver = d.ver.replace(' draft', '').replace(/\d+/, function (x) { return +x - 1; }); U.toast('Draft discarded'); APP.rerender(); } }); return; }
-        if (e.target.closest('[data-dpub]')) { U.confirm({ title: 'Publish ' + d.ver.replace(' draft', '') + '?', text: 'This version of "' + esc(d.name) + '" will be used by search and APIs after the next KB publish.', ok: 'Publish version', fn: function () { d.draft = false; d.status = 'Published'; d.ver = d.ver.replace(' draft', ''); D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, act: 'Updated', obj: 'Document', target: d.name + ' ' + d.ver, v: 'Unpublished' }); U.toast('Document version published'); APP.rerender(); } }); return; }
-        if (e.target.closest('[data-cmp]')) return compare(d);
+        if (e.target.closest('[data-dpub]')) { U.confirm({ title: 'Publish ' + d.ver.replace(' draft', '') + '?', text: 'This version of "' + esc(d.name) + '" will be used by search and APIs after the next KB publish.', ok: 'Publish version', fn: function () { d.draft = false; d.status = 'Published'; d.ver = d.ver.replace(' draft', ''); D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Updated', obj: 'Document', target: d.name + ' ' + d.ver, v: 'Unpublished' }); U.toast('Document version published'); APP.rerender(); } }); return; }
       });
     } };
   }
   function markDraft(k, d, what) {
     if (!d.draft) { d.draft = true; d.status = 'Draft'; d.ver = 'v' + (parseInt(d.ver.match(/\d+/)[0], 10) + 1) + ' draft'; }
     d.updated = D.NOW.toISOString(); d.by = D.ME;
-    D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, act: 'Edited', obj: 'Metadata', target: d.name, v: 'Unpublished' });
+    D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Edited', obj: 'Metadata', target: d.name, v: 'Unpublished' });
     U.toast(what + ' saved to draft'); APP.rerender();
   }
   function compare(d) {
@@ -287,48 +368,89 @@
   }
   window.L2U.legend = legend; window.L2U.detail = detail; window.L2U.docName = docName; window.L2U.startJob = startJob;
 
-  /* ---------- Construction ---------- */
-  var CTAB = 'running';
+  /* ---------- Construction: processing runs (jobs) and the files in each run ---------- */
+  var CTAB = 'running', CF = { q: '', st: '', from: '', to: '' }, CEXP = {};
+  var CERR = ['Timed out while creating embeddings', 'OCR failed: blurry scan', 'File is corrupted', 'File is larger than 50 MB'];
+  var CST = { Completed: 'Completed', Failed: 'Failed', Partial: 'Partially failed', Cancelled: 'Cancelled', Running: 'Running' };
+  function trigOf(j) { var n = j.name.toLowerCase(); return n.indexOf('sync') !== -1 ? 'Sync' : n.indexOf('upload') !== -1 ? 'Upload' : n.indexOf('reprocess') !== -1 || n.indexOf('re-extract') !== -1 ? 'Reprocess' : j.trig || 'Manual'; }
+  function jobFiles(k, j, running) {
+    var ds = docs(k), list = j.docs || ds.slice(0, j.n).map(function (d, i) { return [d.name, i < j.ok ? 'Done' : j.st === 'Cancelled' ? 'Cancelled' : 'Failed']; });
+    return list.map(function (x, i) {
+      var d = ds.filter(function (y) { return y.name === x[0]; })[0], si = STEPS.indexOf(x[1]);
+      var st = x[1] === 'Done' ? 'Completed' : x[1] === 'Failed' ? 'Failed' : x[1] === 'Cancelled' ? 'Cancelled' : x[1] === 'Queued' ? 'Queued' : 'Processing';
+      return { name: x[0], type: d ? d.type : 'PDF', chg: i % 3 === 1 ? 'Modified' : 'New', st: st, err: st === 'Failed' ? (j.note && list.length === 1 ? j.note.split(': ').pop() : CERR[i % CERR.length]) : '', prog: st === 'Completed' ? 100 : st === 'Failed' ? 35 + (i * 17) % 40 : si > 0 ? Math.round(si / 4 * 100) : 0 };
+    });
+  }
+  function jobRow(k, j, running) {
+    var fs = jobFiles(k, j, running), done = fs.filter(function (f) { return f.st === 'Completed'; }).length, failed = fs.filter(function (f) { return f.st === 'Failed'; }).length;
+    var st = running ? 'Running' : j.st, prog = running ? j.prog : 100;
+    var mins = running ? Math.max(1, Math.round((D.NOW - new Date(j.start)) / 60000)) + ' min' : j.dur;
+    return { j: j, fs: fs, done: done, failed: failed, st: st, prog: prog, dur: mins, trig: trigOf(j), running: running };
+  }
+  function fileRows(k, x, ed) {
+    return x.fs.map(function (f) {
+      return '<div class="jf"><span class="ftype">' + I('file') + '<b>' + esc(f.type) + '</b></span><span class="jf-n trunc" title="' + esc(f.name) + '">' + esc(f.name) + '</span><span class="xs muted jf-c">' + f.chg + '</span>' +
+        '<div class="bar ' + (f.st === 'Failed' ? 'err' : f.st === 'Completed' ? 'ok' : 'info') + ' jf-b"><i style="width:' + f.prog + '%"></i></div>' +
+        '<div class="jf-s">' + U.st(f.st) + (f.err ? '<div class="xs" style="color:var(--err)">' + esc(f.err) + '</div>' : '') + '</div>' +
+        '<div class="jf-a">' + (ed && f.st === 'Failed' ? '<button type="button" class="btn btn-sm" data-jretry="' + esc(f.name) + '">' + I('refresh') + 'Retry</button>' : '') + '</div></div>';
+    }).join('');
+  }
   function construction(r) {
-    var k = r.kb;
-    var h = head('Construction', 'Document processing: parsing, chunking and knowledge extraction.', canEdit(k) ? '<button type="button" class="btn" data-cupload>' + I('upload') + 'Upload documents</button>' : '') +
-      '<div class="tabs" role="tablist"><button type="button" role="tab" data-ct="running" aria-selected="' + (CTAB === 'running') + '">Running <span class="cnt-chip" data-crn>' + D.JOBS.length + '</span></button><button type="button" role="tab" data-ct="history" aria-selected="' + (CTAB === 'history') + '">History <span class="cnt-chip">' + D.HIST.length + '</span></button></div><div data-cbody></div>';
+    var k = r.kb, ed = canEdit(k);
+    function lists() { return { run: D.JOBS.filter(function (j) { return (j.kb || 'credit') === k.id; }), hist: D.HIST.filter(function (j) { return (j.kb || 'credit') === k.id; }) }; }
+    var L0 = lists();
+    var h = head('Construction', 'Each run parses, chunks and extracts knowledge from documents. Follow running jobs and review past runs.') +
+      '<section class="panel"><div class="tabs" role="tablist" style="padding:0 18px"><button type="button" role="tab" data-ct="running" aria-selected="' + (CTAB === 'running') + '">Running <span class="cnt-chip" data-crn>' + L0.run.length + '</span></button><button type="button" role="tab" data-ct="history" aria-selected="' + (CTAB === 'history') + '">History <span class="cnt-chip" data-chn>' + L0.hist.length + '</span></button></div>' +
+      '<div class="toolbar" style="padding:12px 18px"><label class="search"><span class="sr">Job ID</span>' + I('search') + '<input class="inp" id="cj-q" placeholder="Search by Job ID" value="' + esc(CF.q) + '"></label>' +
+      '<select class="sel" id="cj-st" aria-label="Status"><option value="">All statuses</option>' + ['Running', 'Completed', 'Partial', 'Failed', 'Cancelled'].map(function (s) { return '<option value="' + s + '"' + (CF.st === s ? ' selected' : '') + '>' + CST[s] + '</option>'; }).join('') + '</select>' +
+      '<div class="drange" role="group" aria-label="Run time"><span class="xs muted">Run time</span><input class="inp" type="date" id="cj-from" aria-label="Started from" value="' + CF.from + '"><span class="faint">–</span><input class="inp" type="date" id="cj-to" aria-label="Started to" value="' + CF.to + '"></div>' +
+      '<button type="button" class="btn btn-g btn-sm" data-cjclear>Clear filters</button></div><div data-cbody></div></section>';
     return { html: h, mount: function (root) {
       var body = root.querySelector('[data-cbody]');
+      function day(iso) { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(iso)); }
       function draw() {
+        var Ls = lists(), src = CTAB === 'running' ? Ls.run : Ls.hist, q = CF.q.trim().toLowerCase();
         root.querySelectorAll('[data-ct]').forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-ct') === CTAB); });
-        root.querySelector('[data-crn]').textContent = D.JOBS.length;
-        if (CTAB === 'running') {
-          body.innerHTML = D.JOBS.length ? D.JOBS.map(function (j) {
-            var done = j.docs.filter(function (d) { return d[1] === 'Done'; }).length;
-            return '<section class="panel" style="margin-bottom:14px"><div class="panel-h" style="flex-wrap:wrap"><div class="grow"><div class="row wrap"><b>' + esc(j.name) + '</b>' + U.st('Running') + '</div><div class="xs faint">' + j.id + ' · ' + j.trig + ' · started ' + U.rel(j.start) + ' by ' + esc(U.user(j.by).name) + '</div></div>' + (canEdit(k) ? '<button type="button" class="btn btn-sm btn-d" data-jcancel="' + j.id + '">Cancel job</button>' : '') + '</div>' +
-              '<div class="panel-b" style="display:flex;flex-direction:column;gap:8px"><div class="row"><div class="bar grow info" style="height:8px"><i style="width:' + j.prog + '%"></i></div><b class="num" style="min-width:42px;text-align:right">' + j.prog + '%</b></div><span class="sm muted">' + done + ' of ' + j.docs.length + ' documents done</span></div>' +
-              '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Document</th><th>Step</th><th style="width:40%">Progress</th></tr></thead><tbody>' + j.docs.map(function (d) {
-                var i = STEPS.indexOf(d[1]);
-                return '<tr><td>' + esc(d[0]) + '</td><td>' + U.st(d[1]) + '</td><td><div class="row" style="gap:4px">' + STEPS.slice(1).map(function (s, x) { return '<span title="' + s + '" style="flex:1;height:4px;border-radius:2px;background:' + (x < i ? 'var(--ok)' : x === i ? 'var(--info)' : 'var(--sunken)') + '"></span>'; }).join('') + '</div><div class="xs faint" style="margin-top:3px">Parse · Chunk · Extract · Index</div></td></tr>';
-              }).join('') + '</tbody></table></div></section>';
-          }).join('') : '<div class="panel empty"><span class="ico-sq ok" style="width:40px;height:40px">' + I('check') + '</span><b>No jobs running</b><span class="sm">All documents are processed. New uploads and syncs appear here.</span></div>';
-        } else {
-          body.innerHTML = '<div class="panel"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Job</th><th>Status</th><th class="n">Documents</th><th>Started</th><th>Duration</th><th>Triggered by</th><th></th></tr></thead><tbody>' + D.HIST.map(function (j) {
-            return '<tr class="click" data-jh="' + j.id + '"><td><div class="ttl">' + esc(j.name) + '</div><div class="xs faint mono">' + j.id + '</div></td><td>' + U.st(j.st) + '</td><td class="n">' + j.ok + ' / ' + j.n + '</td><td class="muted" style="white-space:nowrap">' + U.dtime(j.start) + '</td><td class="num">' + j.dur + '</td><td>' + U.who(j.by) + '</td><td class="act"><button type="button" class="btn btn-sm">View details</button></td></tr>';
-          }).join('') + '</tbody></table></div></div>';
-        }
+        root.querySelector('[data-crn]').textContent = Ls.run.length; root.querySelector('[data-chn]').textContent = Ls.hist.length;
+        root.querySelector('[data-cjclear]').hidden = !(CF.q || CF.st || CF.from || CF.to);
+        var rows = src.map(function (j) { return jobRow(k, j, CTAB === 'running'); }).filter(function (x) { var dd = day(x.j.start); return (!q || x.j.id.toLowerCase().indexOf(q) !== -1) && (!CF.st || x.st === CF.st) && (!CF.from || dd >= CF.from) && (!CF.to || dd <= CF.to); });
+        if (!src.length) { body.innerHTML = '<div class="empty"><span class="ico-sq ok" style="width:40px;height:40px">' + I('check') + '</span><b>' + (CTAB === 'running' ? 'No jobs running' : 'No runs yet') + '</b><span class="sm">' + (CTAB === 'running' ? 'All documents are processed. New uploads and syncs appear here.' : 'Finished runs appear here.') + '</span></div>'; return; }
+        if (!rows.length) { body.innerHTML = '<div class="empty"><b>No runs match</b><button type="button" class="btn btn-sm" data-cjclear style="margin-top:6px">Clear filters</button></div>'; return; }
+        body.innerHTML = '<div class="tbl-wrap"><table class="tbl jtbl"><thead><tr><th>Run</th><th>Run info</th><th style="width:16%">Progress</th><th>Status</th><th>Volume</th><th>Time</th><th><span class="sr">Actions</span></th></tr></thead><tbody>' + rows.map(function (x) {
+          var open = CEXP[x.j.id];
+          return '<tr class="jrow' + (open ? ' is-open' : '') + '"><td style="white-space:nowrap"><button type="button" class="btn btn-g btn-i btn-sm" data-jx="' + x.j.id + '" aria-expanded="' + !!open + '" aria-label="Show files of ' + x.j.id + '">' + I(open ? 'chevd' : 'chevr') + '</button><a class="lnk mono" href="#" data-jd="' + x.j.id + '">#' + x.j.id.replace('JOB-', '') + '</a></td>' +
+            '<td><div>' + x.trig + '</div><div class="xs faint trunc" style="max-width:240px">' + esc(x.j.name) + '</div></td>' +
+            '<td><div class="bar ' + (x.running ? 'info' : x.failed ? 'err' : 'ok') + '"><i style="width:' + x.prog + '%"></i></div></td>' +
+            '<td>' + U.st(x.st, CST[x.st]) + (x.failed ? '<div class="xs" style="color:var(--err);margin-top:2px">' + x.failed + ' file' + (x.failed > 1 ? 's' : '') + ' failed</div>' : '') + '</td>' +
+            '<td class="tnum">' + x.done + ' / ' + x.fs.length + ' files</td><td class="tnum" style="white-space:nowrap"><div>' + window.UPF(x.j.start) + '</div><div class="xs faint">' + x.dur + '</div></td>' +
+            '<td class="act">' + (ed && x.running ? '<button type="button" class="btn btn-sm" data-jcancel="' + x.j.id + '">' + I('x') + 'Cancel</button>' : ed && x.failed ? '<button type="button" class="btn btn-sm" data-jrerun="' + x.j.id + '">' + I('refresh') + 'Rerun</button>' : '') + '</td></tr>' +
+            (open ? '<tr class="jsub"><td colspan="7"><div class="jfiles">' + fileRows(k, x, ed) + '</div></td></tr>' : '');
+        }).join('') + '</tbody></table></div>';
       }
       draw();
-      APP.every(function () { if (CTAB === 'running') draw(); }, 1500);
+      APP.every(function () { if (CTAB === 'running' && root.isConnected) draw(); }, 1500);
+      root.querySelector('#cj-q').addEventListener('input', function (e) { CF.q = e.target.value; draw(); });
+      [['#cj-st', 'st'], ['#cj-from', 'from'], ['#cj-to', 'to']].forEach(function (x) { root.querySelector(x[0]).onchange = function (e) { CF[x[1]] = e.target.value; draw(); }; });
+      function rerun(names, label) { startJob(k, 'Reprocess · ' + names.length + ' document' + (names.length > 1 ? 's' : ''), names, 'Manual'); CTAB = 'running'; U.toast(label); draw(); }
+      function findRow(id) { var Ls = lists(), j = Ls.run.filter(function (x) { return x.id === id; })[0]; return j ? jobRow(k, j, true) : jobRow(k, Ls.hist.filter(function (x) { return x.id === id; })[0], false); }
       root.addEventListener('click', function (e) {
         var b;
         if ((b = e.target.closest('[data-ct]'))) { CTAB = b.getAttribute('data-ct'); draw(); return; }
-        if (e.target.closest('[data-cupload]')) return upload(k);
+        if (e.target.closest('[data-cjclear]')) { CF = { q: '', st: '', from: '', to: '' }; APP.rerender(); return; }
+        if ((b = e.target.closest('[data-jx]'))) { var id = b.getAttribute('data-jx'); CEXP[id] = !CEXP[id]; draw(); return; }
+        if ((b = e.target.closest('[data-jretry]'))) { rerun([b.getAttribute('data-jretry')], 'Retry started for 1 file'); return; }
+        if ((b = e.target.closest('[data-jrerun]'))) { var x = findRow(b.getAttribute('data-jrerun')), names = x.fs.filter(function (f) { return f.st === 'Failed'; }).map(function (f) { return f.name; }); rerun(names, 'Rerun started for ' + names.length + ' failed file' + (names.length > 1 ? 's' : '')); return; }
         if ((b = e.target.closest('[data-jcancel]'))) {
           var j = D.JOBS.filter(function (x) { return x.id === b.getAttribute('data-jcancel'); })[0];
-          U.confirm({ title: 'Cancel job?', text: 'Documents already processed are kept. The others go back to their previous version.', ok: 'Cancel job', danger: true, fn: function () { if (D.JOBS.indexOf(j) < 0) return; D.JOBS.splice(D.JOBS.indexOf(j), 1); var ok = j.docs.filter(function (d) { return d[1] === 'Done'; }).length; D.HIST.unshift({ id: j.id, name: j.name, st: 'Cancelled', n: j.docs.length, ok: ok, start: j.start, dur: '—', by: j.by, docs: j.docs }); U.toast('Job cancelled'); draw(); } });
+          U.confirm({ title: 'Cancel job?', text: 'Documents already processed are kept. The others go back to their previous version.', ok: 'Cancel job', danger: true, fn: function () { if (D.JOBS.indexOf(j) < 0) return; D.JOBS.splice(D.JOBS.indexOf(j), 1); var ok = j.docs.filter(function (d) { return d[1] === 'Done'; }).length; D.HIST.unshift({ id: j.id, kb: j.kb, name: j.name, st: 'Cancelled', n: j.docs.length, ok: ok, start: j.start, dur: Math.max(1, Math.round((D.NOW - new Date(j.start)) / 60000)) + ' min', by: j.by, docs: j.docs.map(function (d) { return [d[0], d[1] === 'Done' ? 'Done' : 'Cancelled']; }) }); U.toast('Job cancelled'); draw(); } });
           return;
         }
-        if ((b = e.target.closest('[data-jh]'))) {
-          var h = D.HIST.filter(function (x) { return x.id === b.getAttribute('data-jh'); })[0], dl = h.docs || D.DOCS.credit.slice(0, h.n).map(function (d, i) { return [d.name, i < h.ok ? 'Done' : 'Failed']; });
-          U.modal({ drawer: true, title: h.name, sub: h.id, body: '<dl class="dl"><dt>Status</dt><dd>' + U.st(h.st) + '</dd><dt>Started</dt><dd>' + U.dtime(h.start) + '</dd><dt>Duration</dt><dd>' + h.dur + '</dd><dt>Triggered by</dt><dd>' + esc(U.user(h.by).name) + '</dd><dt>Documents</dt><dd>' + h.ok + ' of ' + h.n + ' succeeded</dd></dl>' + (h.note ? '<div class="panel" style="margin-top:14px;padding:10px 12px;background:var(--warn-soft);border-color:transparent" class="sm">' + esc(h.note) + '</div>' : '') +
-            '<h3 class="sub" style="margin:18px 0 6px">Documents</h3><div class="list" style="border:1px solid var(--line);border-radius:10px">' + dl.map(function (d) { return '<div class="li" style="padding:9px 12px"><span class="grow sm">' + esc(d[0]) + '</span>' + U.st(d[1] === 'Done' ? 'Completed' : d[1] === 'Queued' ? 'Cancelled' : d[1]) + '</div>'; }).join('') + '</div>' });
+        if ((b = e.target.closest('[data-jd]'))) {
+          e.preventDefault(); var y = findRow(b.getAttribute('data-jd'));
+          U.modal({ drawer: true, title: 'Job #' + y.j.id.replace('JOB-', ''), sub: esc(k.name), body: '<dl class="dl" style="grid-template-columns:120px 1fr"><dt>Job ID</dt><dd class="mono">' + y.j.id + '</dd><dt>Trigger</dt><dd>' + y.trig + ' · ' + esc(y.j.name) + '</dd><dt>Knowledge Base</dt><dd>' + esc(k.name) + '</dd><dt>Started</dt><dd>' + window.UPF(y.j.start) + ' · ' + esc(U.user(y.j.by).name) + '</dd><dt>Duration</dt><dd>' + y.dur + '</dd><dt>Progress</dt><dd>' + y.done + ' / ' + y.fs.length + ' files</dd><dt>Status</dt><dd>' + U.st(y.st, CST[y.st]) + '</dd></dl>' +
+            (y.j.note ? '<div class="panel sm" style="margin-top:14px;padding:10px 12px;background:var(--warn-soft);border-color:transparent">' + esc(y.j.note) + '</div>' : '') +
+            '<div class="row" style="margin:18px 0 8px"><h3 class="sub grow">Files in this run</h3>' + (ed && y.failed && !y.running ? '<button type="button" class="btn btn-sm" data-jrerun2>' + I('refresh') + 'Rerun ' + y.failed + ' failed</button>' : '') + '</div><div class="jfiles in-drawer">' + fileRows(k, y, ed) + '</div>',
+            mount: function (sc) { sc.addEventListener('click', function (ev) { var bb; if (ev.target.closest('[data-jrerun2]')) { U.closeAll(); rerun(y.fs.filter(function (f) { return f.st === 'Failed'; }).map(function (f) { return f.name; }), 'Rerun started for ' + y.failed + ' failed files'); } if ((bb = ev.target.closest('[data-jretry]'))) { U.closeAll(); rerun([bb.getAttribute('data-jretry')], 'Retry started for 1 file'); } }); } });
         }
       });
     } };
@@ -339,22 +461,29 @@
   function versions(r) {
     var k = r.kb, vs = k.id === 'credit' ? D.VERS : k.ver === 'v0' ? [] : [{ v: k.ver, at: k.updated, by: k.owner, st: 'Current', note: 'Current published version.', ch: { docs: '+' + k.docs, ents: '+' + k.ents, rels: '+' + k.rels } }];
     var un = unpub(k);
-    var h = head('Versions', 'Published versions of this Knowledge Base and every change made to it.', canEdit(k) ? '<button type="button" class="btn btn-p" data-kbpublish>' + I('send') + 'Publish new version</button>' : '') +
+    var h = head('Versions', 'Published versions of this Knowledge Base and every change made to it.', '') +
       (un.length ? '<div class="panel row" style="padding:10px 14px;background:var(--warn-soft);border-color:transparent">' + I('edit') + '<span class="sm grow"><b>' + un.length + ' unpublished changes.</b> Publish a new version to make them available in search and APIs.</span><button type="button" class="btn btn-sm" data-vlog>Review changes</button></div>' : '') +
-      '<div class="tabs" role="tablist"><button type="button" role="tab" data-vt="timeline" aria-selected="' + (VTAB === 'timeline') + '">Version timeline</button><button type="button" role="tab" data-vt="log" aria-selected="' + (VTAB === 'log') + '">Change log</button></div><div data-vbody></div>';
+      '<div class="tabs" role="tablist"><button type="button" role="tab" data-vt="timeline" aria-selected="' + (VTAB === 'timeline') + '">Versions</button><button type="button" role="tab" data-vt="log" aria-selected="' + (VTAB === 'log') + '">Change log</button></div><div data-vbody></div>';
     return { html: h, mount: function (root) {
       var body = root.querySelector('[data-vbody]');
       function draw() {
         root.querySelectorAll('[data-vt]').forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-vt') === VTAB); });
         if (VTAB === 'timeline') {
           if (!vs.length) { body.innerHTML = '<div class="panel empty"><b>No published versions yet</b><span class="sm">Publish the Knowledge Base to create v1.0.</span></div>'; return; }
-          var sel = vs.filter(function (v) { return v.v === VSEL; })[0] || vs[0];
-          body.innerHTML = '<div class="split l"><div class="panel" style="padding:8px"><ol class="tl">' + vs.map(function (v) {
-            return '<li class="' + (v === sel ? 'is-sel ' : '') + (v.st === 'Current' ? 'is-cur' : '') + '"><span class="pt"></span><button type="button" data-vs="' + v.v + '"><span class="row"><b class="mono" style="font-size:13px">' + v.v + '</b>' + (v.st === 'Current' ? '<span class="pill acc">Current</span>' : '') + '</span><span class="xs faint">' + U.date(v.at) + ' · ' + esc(U.user(v.by).name) + '</span></button></li>';
-          }).join('') + '</ol></div>' +
-            '<section class="panel"><div class="panel-h" style="flex-wrap:wrap"><div class="grow"><div class="row"><h2 class="sec">Version ' + sel.v + '</h2>' + U.st(sel.st) + '</div><div class="xs faint">Published ' + U.dtime(sel.at) + ' by ' + esc(U.user(sel.by).name) + '</div></div><a class="btn btn-sm" href="#kb-' + k.id + '-graph">' + I('graph') + 'View graph</a>' + (sel.st !== 'Current' && canEdit(k) ? '<button type="button" class="btn btn-sm" data-vrestore="' + sel.v + '">' + I('undo') + 'Restore</button>' : '') + '</div>' +
-            '<div class="panel-b" style="display:flex;flex-direction:column;gap:16px"><p>' + esc(sel.note) + '</p><div class="stats" style="border-radius:10px">' + [['Documents', sel.ch.docs], ['Entities', sel.ch.ents], ['Relationships', sel.ch.rels], ['Status', sel.st]].map(function (s) { return '<div class="stat"><span class="l">' + s[0] + '</span><span class="v" style="font-size:17px">' + esc(s[1]) + '</span></div>'; }).join('') + '</div>' +
-            '<div><h3 class="sub" style="margin-bottom:6px">Changes in this version</h3><div class="list" style="border:1px solid var(--line);border-radius:10px">' + (D.CLOG.filter(function (c) { return c.v === sel.v && c.obj !== 'Version'; }).map(function (c) { return '<div class="li" style="padding:9px 12px"><span class="pill">' + c.act + '</span><span class="sm muted">' + c.obj + '</span><span class="grow sm trunc">' + esc(c.target) + '</span><span class="when">' + esc(U.user(c.by).name) + '</span></div>'; }).join('') || '<div class="li sm muted" style="padding:9px 12px">Detailed changes are not recorded for this version.</div>') + '</div></div></div></section></div>';
+          var sel = vs.filter(function (v) { return v.v === VSEL; })[0] || vs[0], gi = function (v) { return 'g' + (vs.length - vs.indexOf(v)); };
+          var MAP = { Added: 'Add', Uploaded: 'Add', Created: 'Add', Edited: 'Edit', Updated: 'Edit', Corrected: 'Edit', Restored: 'Edit', Removed: 'Delete', Deleted: 'Delete' };
+          var chg = sel.chg || D.CLOG.filter(function (c) { return c.v === sel.v && c.obj !== 'Version'; }).map(function (c) { return [MAP[c.act] || 'Edit', c.target, c.obj]; });
+          var cnt = { Add: 0, Edit: 0, Delete: 0 }; chg.forEach(function (c) { cnt[c[0]] = (cnt[c[0]] || 0) + 1; });
+          var cur = sel.st === 'Current';
+          body.innerHTML = '<div class="split l vsplit"><section class="panel" style="padding:8px"><ol class="tl">' + vs.map(function (v) {
+            return '<li class="' + (v === sel ? 'is-sel ' : '') + (v.st === 'Current' ? 'is-cur' : '') + '"><span class="pt"></span><button type="button" data-vs="' + v.v + '"><span class="row wrap" style="gap:6px"><b class="mono" style="font-size:13px">' + v.v + '</b><span class="xs faint">· ' + gi(v) + '</span>' + U.st('Published') + (v.st === 'Current' ? '<span class="xs muted">Current</span>' : '') + '</span><span class="xs faint">' + window.UPF(v.at) + ' · ' + esc(U.user(v.by).name) + '</span><span class="sm">' + esc(v.note) + '</span></button></li>';
+          }).join('') + '</ol></section>' +
+            '<section class="panel"><div class="panel-h" style="flex-wrap:wrap"><div class="grow"><h2 class="sec">Version ' + sel.v + '</h2><div class="xs faint">' + window.UPF(sel.at) + ' · ' + esc(U.user(sel.by).name) + '</div></div>' + U.st('Published', cur ? 'Published · Current' : 'Published') + '</div>' +
+            '<div class="panel-b" style="display:flex;flex-direction:column;gap:16px"><p style="margin:0">' + esc(sel.note) + '</p>' +
+            '<dl class="dl" style="grid-template-columns:190px 1fr"><dt>Published Graph</dt><dd class="mono">' + gi(sel) + '</dd><dt>Changes vs previous</dt><dd><span style="color:var(--ok)">+' + cnt.Add + '</span> <span style="color:var(--info)">~' + cnt.Edit + '</span> <span style="color:var(--err)">−' + cnt.Delete + '</span> <span class="xs faint">(add · edit · delete)</span></dd><dt>Documents</dt><dd>' + esc(sel.ch.docs) + '</dd><dt>Entities</dt><dd>' + esc(sel.ch.ents) + '</dd><dt>Relationships</dt><dd>' + esc(sel.ch.rels) + '</dd></dl>' +
+            (cur ? '<div class="note info sm">This version is used by Explorer, API and Evaluation.</div>' : '') +
+            '<div class="row wrap" style="gap:8px"><a class="btn btn-sm" href="#kb-' + k.id + '-playground">' + I('compass') + 'Open Explorer</a>' + (!cur && canEdit(k) ? '<button type="button" class="btn btn-sm" data-vrestore="' + sel.v + '">' + I('undo') + 'Restore this version</button>' : '') + '</div>' +
+            '<div><h3 class="sub" style="margin-bottom:6px">Changes in this version (' + chg.length + ')</h3>' + (chg.length ? '<div class="list" style="border:1px solid var(--line);border-radius:10px">' + chg.map(function (c) { return '<div class="li" style="padding:9px 12px"><span class="pill ' + ({ Add: 'ok', Edit: 'info', Delete: 'err' }[c[0]] || '') + '">' + c[0] + '</span><span class="grow sm">' + esc(c[1]) + '</span><span class="xs faint">' + esc(c[2]) + '</span></div>'; }).join('') + '</div>' : '<p class="sm muted" style="margin:0">No itemised changes for this version.</p>') + '</div></div></section></div>';
         } else {
           var q = VF.q.toLowerCase(), list = D.CLOG.filter(function (c) { return k.id === 'credit' && (!q || c.target.toLowerCase().indexOf(q) !== -1) && (!VF.obj || c.obj === VF.obj) && (!VF.by || c.by === VF.by); });
           var objs = {}, bys = {}; D.CLOG.forEach(function (c) { objs[c.obj] = 1; bys[c.by] = 1; });
