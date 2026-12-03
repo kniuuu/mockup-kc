@@ -1,0 +1,160 @@
+/* Shell + router. Level 1 = ECP workspace, Level 2 = one Knowledge Base. Routes are plain hashes:
+   #overview #knowledge-bases #activities #notifications #account #help · #kb-<id>-<page> · #kb-<id>-doc-<docId> */
+(function () {
+  var D = window.ECP, U = window.UI, I = U.I, esc = U.esc;
+  var app = document.getElementById('app'), side = document.getElementById('side'), top = document.getElementById('top'), content = document.getElementById('content');
+  var S = { collapsed: U.load('collapsed', false), open: U.load('open', { quality: true }) };
+  var theme = U.load('theme', 'system');
+  function applyTheme() { if (theme === 'system') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', theme); }
+  applyTheme();
+
+  var L1 = [
+    { h: 'General' },
+    { id: 'overview', l: 'Overview', i: 'grid' }, { id: 'knowledge-bases', l: 'Knowledge Bases', i: 'db' },
+    { id: 'activities', l: 'My Activities', i: 'activity' }, { id: 'notifications', l: 'Notifications', i: 'bell', cnt: true },
+    { h: 'Personal' },
+    { id: 'account', l: 'Settings', i: 'gear' }, { id: 'help', l: 'Help & Support', i: 'help' }
+  ];
+  var L2 = [
+    { h: 'Workspace' },
+    { id: 'overview', l: 'Overview', i: 'grid' }, { id: 'sources', l: 'Sources', i: 'file' }, { id: 'construction', l: 'Construction', i: 'layers' },
+    { h: 'Knowledge management' },
+    { g: 'quality', l: 'Quality', i: 'shieldc', kids: [['correction', 'Knowledge Correction'], ['metadata', 'Metadata Definition'], ['content', 'Content & Chunks'], ['issues', 'AI Issues']] },
+    { h: 'Discovery & testing' },
+    { g: 'explorer', l: 'Explorer', i: 'compass', kids: [['playground', 'API Playground'], ['graph', 'Published Graph']] },
+    { g: 'evaluation', l: 'Evaluation', i: 'flask', kids: [['dataset', 'Dataset & Test Cases'], ['golden', 'Golden Set'], ['results', 'Criteria & Results']] },
+    { h: 'Governance' },
+    { id: 'versions', l: 'Versions', i: 'branch' }, { id: 'access', l: 'Settings', i: 'gear' }
+  ];
+  var PAGE_LABEL = {}; L2.forEach(function (x) { if (x.id) PAGE_LABEL[x.id] = [x.l]; if (x.kids) x.kids.forEach(function (k) { PAGE_LABEL[k[0]] = [x.l, k[1]]; }); });
+  PAGE_LABEL.access = ['Settings', 'People access'];
+
+  function kb(id) { for (var i = 0; i < D.KBS.length; i++) if (D.KBS[i].id === id) return D.KBS[i]; return null; }
+  function unread() { return D.NOTI.filter(function (n) { return n.unread; }).length; }
+  function parse() {
+    var h = (location.hash || '').slice(1) || 'overview', m;
+    if ((m = /^kb-([a-z0-9]+)-doc-([a-z0-9]+)$/.exec(h)) && kb(m[1])) return { lvl: 2, kb: kb(m[1]), page: 'doc', doc: m[2] };
+    if ((m = /^kb-([a-z0-9]+)-([a-z]+)$/.exec(h)) && kb(m[1]) && PAGE_LABEL[m[2]]) return { lvl: 2, kb: kb(m[1]), page: m[2] };
+    if ((m = /^kb-([a-z0-9]+)$/.exec(h)) && kb(m[1])) return { lvl: 2, kb: kb(m[1]), page: 'overview' };
+    if (window.L1P[h]) return { lvl: 1, page: h };
+    return { lvl: 1, page: 'overview' };
+  }
+
+  /* ---------- sidebar ---------- */
+  function brand() { return '<div class="brand"><span class="brand-mark" aria-hidden="true">ECP</span><span class="brand-name">Context Platform<small>Knowledge workspace</small></span></div>'; }
+  function navItem(href, label, icon, on, extra) { return '<a class="nav-i' + (on ? ' is-on' : '') + '" href="#' + href + '"' + (on ? ' aria-current="page"' : '') + ' title="' + esc(label) + '">' + I(icon) + '<span class="lbl">' + esc(label) + '</span>' + (extra || '') + '</a>'; }
+  function sideL1(r) {
+    var n = unread();
+    return brand() + '<nav class="side-scroll">' + L1.map(function (x) {
+      if (x.h) return '<div class="nav-h">' + x.h + '</div>';
+      return navItem(x.id, x.l, x.i, r.page === x.id, x.cnt && n ? '<span class="cnt">' + n + '</span>' : '');
+    }).join('') + '</nav>' + foot();
+  }
+  function sideL2(r) {
+    var k = r.kb, cur = r.page === 'doc' ? 'sources' : r.page;
+    return brand() + '<a class="back-link" href="#knowledge-bases" title="All Knowledge Bases">' + I('arrowl') + '<span class="lbl">All Knowledge Bases</span></a>' +
+      '<button type="button" class="kb-switch" data-kbswitch aria-label="Switch Knowledge Base" title="' + esc(k.name) + '"><span class="kb-ico ' + k.tone + '">' + I(k.icon) + '</span><span class="lbl grow trunc" style="font-weight:600">' + esc(k.name) + '</span><span class="lbl faint">' + I('chevd') + '</span></button>' +
+      '<nav class="side-scroll">' + L2.map(function (x) {
+        if (x.h) return '<div class="nav-h">' + x.h + '</div>';
+        if (x.id) return navItem('kb-' + k.id + '-' + x.id, x.l, x.i, cur === x.id);
+        var has = x.kids.some(function (c) { return c[0] === cur; }), open = S.open[x.g] || has;
+        return '<div class="nav-grp' + (open ? ' is-open' : '') + (has ? ' has-on' : '') + '"><button type="button" class="nav-i" data-grp="' + x.g + '" data-first="kb-' + k.id + '-' + x.kids[0][0] + '" aria-expanded="' + open + '" title="' + x.l + '">' + I(x.i) + '<span class="lbl">' + x.l + '</span><span class="chev">' + I('chevr') + '</span></button><div class="nav-sub">' +
+          x.kids.map(function (c) { return '<a class="nav-i' + (cur === c[0] ? ' is-on' : '') + '" href="#kb-' + k.id + '-' + c[0] + '"' + (cur === c[0] ? ' aria-current="page"' : '') + '><span class="lbl">' + c[1] + '</span></a>'; }).join('') + '</div></div>';
+      }).join('') + '</nav>' + foot();
+  }
+  function foot() { return '<div class="side-foot"><button type="button" class="nav-i collapse-btn" data-collapse title="' + (S.collapsed ? 'Expand sidebar' : 'Collapse sidebar') + '">' + I('panel') + '<span class="lbl">' + (S.collapsed ? 'Expand' : 'Collapse') + ' sidebar</span></button></div>'; }
+
+  /* ---------- top bar ---------- */
+  function topbar(crumbs) {
+    var n = unread();
+    return '<button type="button" class="btn btn-g btn-i menu-btn" data-mopen aria-label="Open navigation">' + I('menu') + '</button>' +
+      '<nav class="crumbs grow" aria-label="Breadcrumb">' + crumbs.map(function (c, i) {
+        var last = i === crumbs.length - 1;
+        return (i ? I('chevr') : '') + (last ? '<b class="trunc">' + esc(c[0]) + '</b>' : '<a class="trunc' + (i < crumbs.length - 2 ? ' hide-m' : '') + '" href="#' + c[1] + '">' + esc(c[0]) + '</a>');
+      }).join('') + '</nav>' +
+      '<a class="btn btn-g btn-i bell" href="#notifications" aria-label="Notifications' + (n ? ', ' + n + ' unread' : '') + '">' + I('bell') + (n ? '<span class="dot"></span>' : '') + '</a>' +
+      '<button type="button" class="avatar" data-me aria-label="Account menu">' + U.initials(U.user(D.ME).name) + '</button>';
+  }
+
+  /* ---------- render ---------- */
+  var timers = [];
+  window.APP = {
+    kb: kb, rerender: render,
+    every: function (fn, ms) { timers.push(setInterval(fn, ms)); },
+    go: function (h) { if (location.hash.slice(1) === h) render(); else location.hash = h; },
+    refreshChrome: function () { var r = parse(); side.innerHTML = r.lvl === 2 ? sideL2(r) : sideL1(r); var b = top.querySelector('.bell'); if (b) { var n = unread(); b.innerHTML = I('bell') + (n ? '<span class="dot"></span>' : ''); } },
+    setTheme: function (t) { theme = t; U.save('theme', t); applyTheme(); }, theme: function () { return theme; }
+  };
+  function render() {
+    timers.forEach(clearInterval); timers = []; U.closeMenu(); U.closeAll();
+    var r = parse(), out;
+    app.classList.toggle('is-collapsed', !!S.collapsed); app.classList.remove('is-mopen');
+    if (r.lvl === 1) {
+      out = window.L1P[r.page](r);
+      side.innerHTML = sideL1(r);
+      top.innerHTML = topbar(out.crumbs || [[out.title]]);
+      view('<div class="page">' + out.html + '</div>');
+      document.title = out.title + ' · ECP';
+    } else {
+      var k = r.kb, lab = r.page === 'doc' ? ['Sources'] : PAGE_LABEL[r.page];
+      out = (window.L2P[r.page] || window.L2P.overview)(r);
+      side.innerHTML = sideL2(r);
+      var cr = [['Knowledge Bases', 'knowledge-bases'], [k.name, 'kb-' + k.id + '-overview']];
+      if (r.page !== 'overview') { cr.push([lab[0], 'kb-' + k.id + '-' + (r.page === 'doc' ? 'sources' : r.page)]); if (lab[1] && r.page !== 'doc') cr.push([lab[1]]); if (out.crumb) cr.push([out.crumb]); }
+      if (r.page === 'overview') cr[1] = [k.name];
+      if (r.page !== 'doc' && !lab[1] && r.page !== 'overview') cr[cr.length - 1] = [lab[0]];
+      top.innerHTML = topbar(cr);
+      view(kbHeader(k) + '<div class="page">' + out.html + '</div>');
+      document.title = k.name + ' · ' + (lab[1] || lab[0]) + ' · ECP';
+      k.accessed = D.NOW.toISOString();
+    }
+    content.scrollTop = 0;
+    if (out.mount) out.mount(viewRoot);
+  }
+  /* each render gets a fresh root element, so listeners added by a page die with it */
+  var viewRoot = null;
+  function view(html) { content.innerHTML = ''; viewRoot = document.createElement('div'); viewRoot.innerHTML = html; content.appendChild(viewRoot); }
+  function kbHeader(k) {
+    var canPub = k.role === 'Owner' || k.role === 'Editor';
+    return '<div class="kbh"><div class="kbh-in"><span class="kb-ico lg ' + k.tone + '">' + I(k.icon) + '</span><div class="grow"><div class="row wrap" style="gap:10px"><h1 class="trunc">' + esc(k.name) + '</h1>' + U.st(k.status) + '</div>' +
+      '<div class="meta"><span>' + I('branch') + 'Published <b style="font-weight:600;color:var(--fg)">' + k.ver + '</b></span><span>' + I('user') + 'Owner: ' + esc(U.user(k.owner).name) + '</span><span>' + I('clock') + 'Updated ' + U.rel(k.updated) + '</span><span>' + I('lock') + 'Your role: ' + k.role + '</span></div></div>' +
+      '<div class="acts row"><button type="button" class="btn" data-kbshare>' + I('share') + '<span class="lbl">Share</span></button>' + (canPub ? '<button type="button" class="btn btn-p" data-kbpublish>' + I('send') + '<span class="lbl">Publish</span></button>' : '') + '<button type="button" class="btn btn-i" data-kbmore aria-label="More actions">' + I('more') + '</button></div></div></div>';
+  }
+
+  /* ---------- global events ---------- */
+  document.addEventListener('click', function (e) {
+    var t = e.target, b;
+    if ((b = t.closest('[data-collapse]'))) { S.collapsed = !S.collapsed; U.save('collapsed', S.collapsed); app.classList.toggle('is-collapsed', S.collapsed); APP.refreshChrome(); return; }
+    if (t.closest('[data-mopen]')) { app.classList.add('is-mopen'); return; }
+    if (app.classList.contains('is-mopen') && !t.closest('.side')) app.classList.remove('is-mopen');
+    if ((b = t.closest('[data-grp]'))) {
+      if (S.collapsed && window.innerWidth > 760) { location.hash = b.getAttribute('data-first'); return; }
+      var g = b.getAttribute('data-grp'), grp = b.parentNode, open = !grp.classList.contains('is-open');
+      grp.classList.toggle('is-open', open); b.setAttribute('aria-expanded', open); S.open[g] = open; U.save('open', S.open); return;
+    }
+    if ((b = t.closest('[data-kbswitch]'))) {
+      var r = parse();
+      U.menu(b, [{ h: 'Switch Knowledge Base' }].concat(D.KBS.slice().sort(function (a, c) { return c.accessed < a.accessed ? -1 : 1; }).slice(0, 6).map(function (k) { return { label: k.name, on: k.id === r.kb.id, fn: function () { location.hash = 'kb-' + k.id + '-' + (r.page === 'doc' ? 'sources' : r.page); } }; }), ['-', { label: 'All Knowledge Bases', icon: 'db', fn: function () { location.hash = 'knowledge-bases'; } }]));
+      return;
+    }
+    if ((b = t.closest('[data-me]'))) {
+      var u = U.user(D.ME);
+      U.menu(b, [{ h: u.name + ' · ' + u.email }, { label: 'Settings', icon: 'gear', fn: function () { location.hash = 'account'; } }, { label: 'My Activities', icon: 'activity', fn: function () { location.hash = 'activities'; } }, '-', { h: 'Theme' },
+        { label: 'System', icon: 'monitor', on: theme === 'system', fn: function () { APP.setTheme('system'); } }, { label: 'Light', icon: 'sun', on: theme === 'light', fn: function () { APP.setTheme('light'); } }, { label: 'Dark', icon: 'moon', on: theme === 'dark', fn: function () { APP.setTheme('dark'); } },
+        '-', { label: 'Help & Support', icon: 'help', fn: function () { location.hash = 'help'; } }, { label: 'Sign out', icon: 'logout', fn: signOut }]);
+      return;
+    }
+    if (t.closest('[data-kbshare]')) return window.KBACT.share(parse().kb);
+    if (t.closest('[data-kbpublish]')) return window.KBACT.publish(parse().kb);
+    if ((b = t.closest('[data-kbmore]'))) return window.KBACT.more(b, parse().kb);
+    if ((b = t.closest('[data-pg]')) && window.PAGER) { var p = b.getAttribute('data-pg').split(':'); window.PAGER[p[0]] = +p[1]; render(); return; }
+  });
+  function signOut() {
+    U.confirm({ title: 'Sign out?', text: 'You will need to sign in again to access your Knowledge Bases.', ok: 'Sign out', fn: function () {
+      content.innerHTML = '<div class="page"><div class="panel empty" style="max-width:420px;margin:60px auto"><span class="brand-mark">ECP</span><b style="font-size:16px;margin-top:8px">You are signed out</b><p>Sign in with your MSB account to continue.</p><button type="button" class="btn btn-p" data-signin style="margin-top:8px">Sign in</button></div></div>';
+      content.querySelector('[data-signin]').onclick = function () { U.toast('Signed in as ' + U.user(D.ME).name); render(); };
+    } });
+  }
+  window.addEventListener('hashchange', render);
+  render();
+})();
