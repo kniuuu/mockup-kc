@@ -10,7 +10,7 @@
 
   var L1 = [
     { h: 'General' },
-    { id: 'overview', l: 'Overview', i: 'grid' }, { id: 'knowledge-bases', l: 'Knowledge Bases', i: 'db' },
+    { id: 'overview', l: 'Overview', i: 'grid' }, { id: 'knowledge-bases', l: 'Knowledge Bases', i: 'db' }, { id: 'access', l: 'Access management', i: 'lock' },
     { id: 'activities', l: 'My Activities', i: 'activity' }, { id: 'notifications', l: 'Notifications', i: 'bell', cnt: true },
     { h: 'Personal' },
     { id: 'account', l: 'Settings', i: 'gear' }, { id: 'help', l: 'Help & Support', i: 'help' }
@@ -27,7 +27,7 @@
     { id: 'versions', l: 'Versions', i: 'branch' }, { id: 'access', l: 'Settings', i: 'gear' }
   ];
   var PAGE_LABEL = {}; L2.forEach(function (x) { if (x.id) PAGE_LABEL[x.id] = [x.l]; if (x.kids) x.kids.forEach(function (k) { PAGE_LABEL[k[0]] = [x.l, k[1]]; }); });
-  PAGE_LABEL.access = ['Settings', 'People access'];
+  PAGE_LABEL.access = ['Settings', 'People & agents'];
 
   function kb(id) { for (var i = 0; i < D.KBS.length; i++) if (D.KBS[i].id === id) return D.KBS[i]; return null; }
   function unread() { return D.NOTI.filter(function (n) { return n.unread; }).length; }
@@ -72,7 +72,7 @@
         var last = i === crumbs.length - 1;
         return (i ? I('chevr') : '') + (last ? '<b class="trunc">' + esc(c[0]) + '</b>' : '<a class="trunc' + (i < crumbs.length - 2 ? ' hide-m' : '') + '" href="#' + c[1] + '">' + esc(c[0]) + '</a>');
       }).join('') + '</nav>' +
-      '<a class="btn btn-g btn-i bell" href="#notifications" aria-label="Notifications' + (n ? ', ' + n + ' unread' : '') + '">' + I('bell') + (n ? '<span class="dot"></span>' : '') + '</a>' +
+      '<button type="button" class="btn btn-g btn-i bell" data-bell aria-haspopup="dialog" aria-label="Notifications' + (n ? ', ' + n + ' unread' : '') + '">' + I('bell') + (n ? '<span class="dot"></span>' : '') + '</button>' +
       '<button type="button" class="avatar" data-me aria-label="Account menu">' + U.initials(U.user(D.ME).name) + '</button>';
   }
 
@@ -86,7 +86,7 @@
     setTheme: function (t) { theme = t; U.save('theme', t); applyTheme(); }, theme: function () { return theme; }
   };
   function render() {
-    timers.forEach(clearInterval); timers = []; U.closeMenu(); U.closeAll();
+    timers.forEach(clearInterval); timers = []; U.closeMenu(); U.closeAll(); closeBell();
     var r = parse(), out;
     app.classList.toggle('is-collapsed', !!S.collapsed); app.classList.remove('is-mopen');
     if (r.lvl === 1) {
@@ -115,7 +115,7 @@
   var viewRoot = null;
   function view(html) { content.innerHTML = ''; viewRoot = document.createElement('div'); viewRoot.innerHTML = html; content.appendChild(viewRoot); }
   function kbHeader(k) {
-    var canPub = k.role === 'Owner' || k.role === 'Editor';
+    var canPub = k.role === 'Owner' || k.role === 'Collaborator';
     return '<div class="kbh"><div class="kbh-in"><span class="kb-ico lg ' + k.tone + '">' + I(k.icon) + '</span><div class="grow"><div class="row wrap" style="gap:10px"><h1 class="trunc">' + esc(k.name) + '</h1>' + U.st(k.status) + '</div>' +
       '<div class="meta"><span>' + I('branch') + 'Published <b style="font-weight:600;color:var(--fg)">' + k.ver + '</b></span><span>' + I('user') + 'Owner: ' + esc(U.user(k.owner).name) + '</span><span>' + I('clock') + 'Updated ' + U.rel(k.updated) + '</span><span>' + I('lock') + 'Your role: ' + k.role + '</span></div></div>' +
       '<div class="acts row"><button type="button" class="btn" data-kbshare>' + I('share') + '<span class="lbl">Share</span></button>' + (canPub ? '<button type="button" class="btn btn-p" data-kbpublish>' + I('send') + '<span class="lbl">Publish</span></button>' : '') + '<button type="button" class="btn btn-i" data-kbmore aria-label="More actions">' + I('more') + '</button></div></div></div>';
@@ -138,17 +138,43 @@
       return;
     }
     if ((b = t.closest('[data-me]'))) {
-      var u = U.user(D.ME);
-      U.menu(b, [{ h: u.name + ' · ' + u.email }, { label: 'Settings', icon: 'gear', fn: function () { location.hash = 'account'; } }, { label: 'My Activities', icon: 'activity', fn: function () { location.hash = 'activities'; } }, '-', { h: 'Theme' },
+      var u = U.user(D.ME), lang = (window.PREF && window.PREF.lang) || 'English';
+      function setLang(l) { if (window.PREF) window.PREF.lang = l; U.save('lang', l); U.toast(l === 'Tiếng Việt' ? 'Đã chuyển sang Tiếng Việt' : 'Language set to English'); }
+      U.menu(b, [{ h: u.name + ' · ' + u.email }, { label: 'View profile', icon: 'user', fn: function () { location.hash = 'account'; } }, '-', { h: 'Theme' },
         { label: 'System', icon: 'monitor', on: theme === 'system', fn: function () { APP.setTheme('system'); } }, { label: 'Light', icon: 'sun', on: theme === 'light', fn: function () { APP.setTheme('light'); } }, { label: 'Dark', icon: 'moon', on: theme === 'dark', fn: function () { APP.setTheme('dark'); } },
+        '-', { h: 'Language' }, { label: 'Tiếng Việt', icon: 'globe', on: lang === 'Tiếng Việt', fn: function () { setLang('Tiếng Việt'); } }, { label: 'English', icon: 'globe', on: lang === 'English', fn: function () { setLang('English'); } },
         '-', { label: 'Help & Support', icon: 'help', fn: function () { location.hash = 'help'; } }, { label: 'Sign out', icon: 'logout', fn: signOut }]);
       return;
     }
+    if ((b = t.closest('[data-bell]'))) { U.closeMenu(); bellOpen ? closeBell() : openBell(b); return; }
     if (t.closest('[data-kbshare]')) return window.KBACT.share(parse().kb);
     if (t.closest('[data-kbpublish]')) return window.KBACT.publish(parse().kb);
     if ((b = t.closest('[data-kbmore]'))) return window.KBACT.more(b, parse().kb);
     if ((b = t.closest('[data-pg]')) && window.PAGER) { var p = b.getAttribute('data-pg').split(':'); window.PAGER[p[0]] = +p[1]; render(); return; }
   });
+  /* ---------- notifications dropdown: latest items first, "View all" opens the Notifications page ---------- */
+  var NIC = { processing: 'layers', share: 'share', permission: 'lock', approval: 'users', publish: 'send' }, bellOpen = null;
+  function closeBell() { if (bellOpen) { bellOpen.remove(); bellOpen = null; } }
+  function openBell(anchor) {
+    var el = document.createElement('div'); el.className = 'npop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Notifications');
+    function draw() {
+      var n = unread(), list = D.NOTI.slice().sort(function (a, c) { return a.at < c.at ? 1 : -1; }).slice(0, 6);
+      el.innerHTML = '<div class="npop-h"><b class="grow">Notifications</b>' + (n ? '<button type="button" class="btn btn-g btn-sm" data-nall>' + I('check') + 'Mark all as read</button>' : '') + '</div>' +
+        '<div class="npop-b">' + (list.length ? list.map(function (x) { return '<button type="button" class="npop-i' + (x.unread ? ' is-unread' : '') + '" data-ngo="' + x.id + '"><span class="ico-sq ' + (x.ic === 'acc' ? 'acc' : x.ic) + '">' + I(NIC[x.type]) + '</span><span class="grow" style="min-width:0"><span class="t">' + esc(x.t) + '</span><span class="xs faint">' + esc(x.d) + ' · ' + U.rel(x.at) + '</span></span>' + (x.unread ? '<span class="udot" aria-label="Unread"></span>' : '') + '</button>'; }).join('') : '<div class="empty sm"><b>You are all caught up</b></div>') + '</div>' +
+        '<a class="npop-f" href="#notifications" data-nview>View all notifications' + I('arrowr') + '</a>';
+    }
+    draw(); document.body.appendChild(el);
+    var r = anchor.getBoundingClientRect(); el.style.top = (r.bottom + 6) + 'px'; el.style.right = Math.max(8, window.innerWidth - r.right) + 'px';
+    el.addEventListener('click', function (e) {
+      var b;
+      if (e.target.closest('[data-nall]')) { D.NOTI.forEach(function (x) { x.unread = false; }); draw(); APP.refreshChrome(); return; }
+      if ((b = e.target.closest('[data-ngo]'))) { var x = D.NOTI.filter(function (y) { return y.id === +b.getAttribute('data-ngo'); })[0]; x.unread = false; closeBell(); APP.refreshChrome(); location.hash = 'kb-' + x.kb + '-' + x.go; return; }
+      if (e.target.closest('[data-nview]')) closeBell();
+    });
+    bellOpen = el;
+  }
+  document.addEventListener('click', function (e) { if (bellOpen && !bellOpen.contains(e.target) && !e.target.closest('[data-bell]')) closeBell(); }, true);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && bellOpen) { closeBell(); var b = top.querySelector('[data-bell]'); if (b) b.focus(); } });
   function signOut() {
     U.confirm({ title: 'Sign out?', text: 'You will need to sign in again to access your Knowledge Bases.', ok: 'Sign out', fn: function () {
       content.innerHTML = '<div class="page"><div class="panel empty" style="max-width:420px;margin:60px auto"><img class="logo logo-light" src="assets/msb_logo_black.svg" alt="MSB" height="24"><img class="logo logo-dark" src="assets/msb_logo_white.svg" alt="MSB" height="24"><b style="font-size:16px;margin-top:8px">You are signed out</b><p>Sign in with your MSB account to continue.</p><button type="button" class="btn btn-p" data-signin style="margin-top:8px">Sign in</button></div></div>';

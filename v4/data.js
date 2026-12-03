@@ -16,12 +16,12 @@
   var KBS = [
     { id: 'credit', name: 'Quy trình tín dụng doanh nghiệp', desc: 'Bộ quy trình, quy định và hướng dẫn thẩm định cấp tín dụng cho khách hàng doanh nghiệp lớn và SME.', tags: ['Tín dụng', 'KHDN', 'SME'], icon: 'db', tone: 't1', status: 'Active', ver: 'v2.3', owner: 'nl', role: 'Owner', updated: ago(5), created: '2026-08-15T10:24:00+07:00', accessed: ago(12), docs: 24, chunks: 2840, ents: 853, rels: 492, lang: 'Vietnamese', source: 'ECM · /Tín dụng/KHDN' },
     { id: 'digital', name: 'Tín dụng không TSBĐ kênh số', desc: 'Quy định gói giải pháp tín dụng không tài sản bảo đảm trên kênh số cho KHCN và các quyết định sửa đổi, bổ sung.', tags: ['Tín dụng', 'Kênh số'], icon: 'phone', tone: 't2', status: 'Active', ver: 'v1.1', owner: 'nl', role: 'Owner', updated: ago(190), created: '2026-09-02T09:10:00+07:00', accessed: ago(65), docs: 9, chunks: 612, ents: 214, rels: 131, lang: 'Vietnamese', source: 'ECM · /Tín dụng/Kênh số' },
-    { id: 'kyc', name: 'Chính sách KYC/AML', desc: 'Quy định nhận biết khách hàng, phòng chống rửa tiền và tài trợ khủng bố áp dụng toàn hệ thống.', tags: ['Tuân thủ', 'AML'], icon: 'shield', tone: 't3', status: 'Active', ver: 'v5.1', owner: 'lh', role: 'Editor', updated: ago(1440), created: '2026-03-11T14:00:00+07:00', accessed: ago(1500), docs: 31, chunks: 3920, ents: 1204, rels: 760, lang: 'Vietnamese', source: 'ECM · /Tuân thủ/KYC-AML' },
-    { id: 'deposit', name: 'Sản phẩm tiền gửi KHCN', desc: 'Biểu lãi suất, cẩm nang sản phẩm tiết kiệm, biểu phí và quy định mở tài khoản thanh toán cho khách hàng cá nhân.', tags: ['Bán lẻ', 'Tiền gửi'], icon: 'wallet', tone: 't4', status: 'Active', ver: 'v1.2', owner: 'pm', role: 'Viewer', updated: ago(2880), created: '2026-06-20T08:30:00+07:00', accessed: ago(2950), docs: 14, chunks: 1130, ents: 402, rels: 233, lang: 'Vietnamese', source: 'S3 · ecp-landing/nhbl/tien-gui' },
-    { id: 'card', name: 'Sản phẩm thẻ tín dụng', desc: 'Thông tin sản phẩm, biểu phí, ưu đãi và quy trình phát hành thẻ tín dụng cá nhân.', tags: ['Thẻ', 'Bán lẻ'], icon: 'card', tone: 't2', status: 'Draft', ver: 'v0.9', owner: 'pm', role: 'Editor', updated: ago(4320), created: ago(21600), accessed: ago(4400), docs: 6, chunks: 288, ents: 0, rels: 0, lang: 'Vietnamese', source: 'Upload' },
-    { id: 'core', name: 'Hướng dẫn Core Banking', desc: 'Tài liệu vận hành hệ thống Core Banking T24: giao dịch, tham số sản phẩm và xử lý sự cố.', tags: ['Vận hành', 'T24'], icon: 'server', tone: 't3', status: 'Active', ver: 'v4.2', owner: 'vd', role: 'Viewer', updated: ago(8640), created: '2025-11-05T10:00:00+07:00', accessed: ago(10000), docs: 52, chunks: 6105, ents: 1880, rels: 1312, lang: 'Vietnamese', source: 'Confluence · OPS' },
-    { id: 'faq', name: 'FAQ Ngân hàng số', desc: 'Câu hỏi thường gặp về MSB mBank, eKYC, chuyển tiền và bảo mật tài khoản trực tuyến.', tags: ['FAQ', 'Kênh số'], icon: 'help', tone: 't4', status: 'Inactive', ver: 'v2.0', owner: 'hn', role: 'Viewer', updated: ago(30240), created: '2025-09-14T10:00:00+07:00', accessed: ago(40000), docs: 4, chunks: 410, ents: 96, rels: 58, lang: 'Vietnamese', source: 'Upload' },
-    { id: 'hr', name: 'Quy định nhân sự', desc: 'Nội quy lao động, chính sách lương thưởng, nghỉ phép và đào tạo dành cho cán bộ nhân viên.', tags: ['Nhân sự'], icon: 'users', tone: 't1', status: 'Active', ver: 'v1.4', owner: 'tm', role: 'Viewer', updated: ago(11520), created: '2026-01-08T10:00:00+07:00', accessed: ago(20000), docs: 18, chunks: 1460, ents: 380, rels: 244, lang: 'Vietnamese', source: 'ECM · /Nhân sự' }
+    { id: 'kyc', name: 'Chính sách KYC/AML', desc: 'Quy định nhận biết khách hàng, phòng chống rửa tiền và tài trợ khủng bố áp dụng toàn hệ thống.', tags: ['Tuân thủ', 'AML'], icon: 'shield', tone: 't3', status: 'Active', ver: 'v5.1', owner: 'lh', role: 'Collaborator', updated: ago(1440), created: '2026-03-11T14:00:00+07:00', accessed: ago(1500), docs: 31, chunks: 3920, ents: 1204, rels: 760, lang: 'Vietnamese', source: 'ECM · /Tuân thủ/KYC-AML' },
+    { id: 'deposit', name: 'Sản phẩm tiền gửi KHCN', desc: 'Biểu lãi suất, cẩm nang sản phẩm tiết kiệm, biểu phí và quy định mở tài khoản thanh toán cho khách hàng cá nhân.', tags: ['Bán lẻ', 'Tiền gửi'], icon: 'wallet', tone: 't4', status: 'Active', ver: 'v1.2', owner: 'pm', role: 'Collaborator', updated: ago(2880), created: '2026-06-20T08:30:00+07:00', accessed: ago(2950), docs: 14, chunks: 1130, ents: 402, rels: 233, lang: 'Vietnamese', source: 'S3 · ecp-landing/nhbl/tien-gui' },
+    { id: 'card', name: 'Sản phẩm thẻ tín dụng', desc: 'Thông tin sản phẩm, biểu phí, ưu đãi và quy trình phát hành thẻ tín dụng cá nhân.', tags: ['Thẻ', 'Bán lẻ'], icon: 'card', tone: 't2', status: 'Active', ver: 'v0.9', owner: 'pm', role: 'Collaborator', updated: ago(4320), created: ago(21600), accessed: ago(4400), docs: 6, chunks: 288, ents: 0, rels: 0, lang: 'Vietnamese', source: 'Upload' },
+    { id: 'core', name: 'Hướng dẫn Core Banking', desc: 'Tài liệu vận hành hệ thống Core Banking T24: giao dịch, tham số sản phẩm và xử lý sự cố.', tags: ['Vận hành', 'T24'], icon: 'server', tone: 't3', status: 'Active', ver: 'v4.2', owner: 'vd', role: 'Collaborator', updated: ago(8640), created: '2025-11-05T10:00:00+07:00', accessed: ago(10000), docs: 52, chunks: 6105, ents: 1880, rels: 1312, lang: 'Vietnamese', source: 'Confluence · OPS' },
+    { id: 'faq', name: 'FAQ Ngân hàng số', desc: 'Câu hỏi thường gặp về MSB mBank, eKYC, chuyển tiền và bảo mật tài khoản trực tuyến.', tags: ['FAQ', 'Kênh số'], icon: 'help', tone: 't4', status: 'Inactive', ver: 'v2.0', owner: 'hn', role: 'Collaborator', updated: ago(30240), created: '2025-09-14T10:00:00+07:00', accessed: ago(40000), docs: 4, chunks: 410, ents: 96, rels: 58, lang: 'Vietnamese', source: 'Upload' },
+    { id: 'hr', name: 'Quy định nhân sự', desc: 'Nội quy lao động, chính sách lương thưởng, nghỉ phép và đào tạo dành cho cán bộ nhân viên.', tags: ['Nhân sự'], icon: 'users', tone: 't1', status: 'Active', ver: 'v1.4', owner: 'tm', role: 'Collaborator', updated: ago(11520), created: '2026-01-08T10:00:00+07:00', accessed: ago(20000), docs: 18, chunks: 1460, ents: 380, rels: 244, lang: 'Vietnamese', source: 'ECM · /Nhân sự' }
   ];
 
   /* ---------- documents ---------- */
@@ -195,10 +195,30 @@
   ];
 
   /* ---------- people access ---------- */
-  var ACCESS = {
-    credit: [['nl', 'Owner', ago(12)], ['bt', 'Editor', ago(1440)], ['lh', 'Reviewer', ago(4420)], ['pm', 'Viewer', ago(20000)], ['hn', 'Viewer', ago(60000)]]
+  /* AI agents that can be granted read access to a KB or to specific documents */
+  var AGENTS = {
+    ag1: { name: 'Credit Copilot', desc: 'Assistant for credit officers in the branch network', owner: 'nl' },
+    ag2: { name: 'Contact Center Chatbot', desc: 'Answers customer questions on mBank and the hotline', owner: 'hn' },
+    ag3: { name: 'AML Screening Agent', desc: 'Checks transactions against KYC/AML policy', owner: 'lh' }
   };
-  var ROLES = { Owner: 'Full control, including access and deletion', Editor: 'Upload documents, correct knowledge, publish versions', Reviewer: 'Review AI Issues and comment; cannot publish', Viewer: 'Read content and use Explorer' };
+  /* access granted to other people (full access, as Collaborator) and agents (query only); docs = null means the whole KB */
+  var GRANTS = [
+    { id: 1, kb: 'credit', kind: 'user', who: 'bt', docs: null, by: 'nl', at: ago(43000) },
+    { id: 2, kb: 'credit', kind: 'user', who: 'lh', docs: null, by: 'nl', at: ago(30000) },
+    { id: 3, kb: 'credit', kind: 'user', who: 'pm', docs: ['d1', 'd7'], by: 'nl', at: ago(9000) },
+    { id: 4, kb: 'credit', kind: 'user', who: 'hn', docs: ['d4'], by: 'bt', at: ago(4400) },
+    { id: 5, kb: 'credit', kind: 'agent', who: 'ag1', docs: null, by: 'nl', at: ago(20000) },
+    { id: 6, kb: 'credit', kind: 'agent', who: 'ag2', docs: ['d1', 'd2', 'd6'], by: 'nl', at: ago(7000) },
+    { id: 7, kb: 'digital', kind: 'user', who: 'bt', docs: null, by: 'nl', at: ago(60000) },
+    { id: 8, kb: 'digital', kind: 'agent', who: 'ag2', docs: null, by: 'nl', at: ago(12000) },
+    { id: 9, kb: 'kyc', kind: 'user', who: 'nl', docs: null, by: 'lh', at: ago(4600) },
+    { id: 10, kb: 'kyc', kind: 'agent', who: 'ag3', docs: null, by: 'lh', at: ago(50000) },
+    { id: 11, kb: 'deposit', kind: 'user', who: 'nl', docs: null, by: 'pm', at: ago(30000) },
+    { id: 12, kb: 'card', kind: 'user', who: 'nl', docs: null, by: 'pm', at: ago(2900) },
+    { id: 13, kb: 'core', kind: 'user', who: 'nl', docs: null, by: 'vd', at: ago(40000) },
+    { id: 14, kb: 'faq', kind: 'user', who: 'nl', docs: null, by: 'hn', at: ago(80000) },
+    { id: 15, kb: 'hr', kind: 'user', who: 'nl', docs: null, by: 'tm', at: ago(15000) }
+  ];
 
   /* ---------- evaluation ---------- */
   var APIS = {
@@ -252,7 +272,7 @@
     { at: ago(2950), kb: 'deposit', by: 'nl', type: 'View', t: 'Ran Q&A "Lãi suất tiết kiệm 12 tháng"' },
     { at: ago(4380), kb: 'credit', by: 'nl', type: 'Publish', t: 'Published version v2.3' },
     { at: ago(4400), kb: 'credit', by: 'nl', type: 'Upload', t: 'Uploaded "Quy trình phê duyệt tín dụng cấp Hội đồng"' },
-    { at: ago(4600), kb: 'card', by: 'nl', type: 'Access', t: 'Requested Editor access' },
+    { at: ago(4600), kb: 'card', by: 'nl', type: 'Access', t: 'Granted Credit Copilot access to the whole KB' },
     { at: ago(5800), kb: 'digital', by: 'nl', type: 'Upload', t: 'Uploaded 2 documents' },
     { at: ago(7300), kb: 'credit', by: 'nl', type: 'Evaluation', t: 'Created dataset "Credit regulations · core set"' },
     { at: ago(9900), kb: 'kyc', by: 'nl', type: 'Correction', t: 'Edited 4 triples in "Quy trình báo cáo giao dịch đáng ngờ"' },
@@ -265,11 +285,11 @@
     { id: 3, at: ago(150), type: 'approval', ic: 'acc', unread: true, kb: 'kyc', t: 'Lê Hoa asked you to review 3 corrections', d: 'Chính sách KYC/AML · Knowledge Correction', go: 'correction' },
     { id: 4, at: ago(190), type: 'publish', ic: 'ok', unread: false, kb: 'digital', t: 'Version v1.1 published', d: 'Tín dụng không TSBĐ kênh số', go: 'versions' },
     { id: 5, at: ago(1440), type: 'processing', ic: 'ok', unread: true, kb: 'credit', t: 'Sync completed: 6 documents processed', d: 'Quy trình tín dụng doanh nghiệp', go: 'construction' },
-    { id: 6, at: ago(2900), type: 'share', ic: 'info', unread: false, kb: 'card', t: 'Phạm Mai shared "Sản phẩm thẻ tín dụng" with you', d: 'Role: Editor', go: 'overview' },
+    { id: 6, at: ago(2900), type: 'share', ic: 'info', unread: false, kb: 'card', t: 'Phạm Mai shared "Sản phẩm thẻ tín dụng" with you', d: 'You are a Collaborator with full access', go: 'overview' },
     { id: 7, at: ago(4380), type: 'publish', ic: 'ok', unread: false, kb: 'credit', t: 'Version v2.3 published', d: 'Quy trình tín dụng doanh nghiệp', go: 'versions' },
-    { id: 8, at: ago(4600), type: 'permission', ic: 'info', unread: false, kb: 'kyc', t: 'Your role changed from Viewer to Editor', d: 'Chính sách KYC/AML · by Lê Hoa', go: 'access' },
+    { id: 8, at: ago(4600), type: 'permission', ic: 'info', unread: false, kb: 'kyc', t: 'Lê Hoa gave AML Screening Agent access', d: 'Chính sách KYC/AML · whole Knowledge Base', go: 'access' },
     { id: 9, at: ago(7000), type: 'approval', ic: 'ok', unread: false, kb: 'digital', t: 'Your publish request was approved', d: 'Tín dụng không TSBĐ kênh số v1.1 · by Trần Minh', go: 'versions' },
-    { id: 10, at: ago(15000), type: 'share', ic: 'info', unread: false, kb: 'hr', t: 'Trần Minh shared "Quy định nhân sự" with you', d: 'Role: Viewer', go: 'overview' }
+    { id: 10, at: ago(15000), type: 'share', ic: 'info', unread: false, kb: 'hr', t: 'Trần Minh shared "Quy định nhân sự" with you', d: 'You are a Collaborator with full access', go: 'overview' }
   ];
 
   /* ---------- platform overview fixtures ---------- */
@@ -305,5 +325,5 @@
     { at: ago(21600), kb: 'card', type: 'KB created', t: 'Phạm Mai created Knowledge Base “Sản phẩm thẻ tín dụng”', go: 'overview' }
   ];
 
-  window.ECP = { ISSUE_KB: ISSUE_KB, EVAL_KB: EVAL_KB, SERIES: SERIES, SLA: SLA, INFLIGHT: INFLIGHT, FEED: FEED, NOW: NOW, USERS: USERS, ME: 'nl', KBS: KBS, DOCS: DOCS, CHUNKS: CHUNKS, TYPES: TYPES, NODES: NODES, EDGES: EDGES, ONT: ONT, META: META, DOCMETA: DOCMETA, ISSUES: ISSUES, JOBS: JOBS, HIST: HIST, VERS: VERS, CLOG: CLOG, ACCESS: ACCESS, ROLES: ROLES, APIS: APIS, CRIT: CRIT, QS: QS, GOLDEN: GOLDEN, ACT: ACT, NOTI: NOTI, ago: ago };
+  window.ECP = { ISSUE_KB: ISSUE_KB, EVAL_KB: EVAL_KB, SERIES: SERIES, SLA: SLA, INFLIGHT: INFLIGHT, FEED: FEED, NOW: NOW, USERS: USERS, ME: 'nl', KBS: KBS, DOCS: DOCS, CHUNKS: CHUNKS, TYPES: TYPES, NODES: NODES, EDGES: EDGES, ONT: ONT, META: META, DOCMETA: DOCMETA, ISSUES: ISSUES, JOBS: JOBS, HIST: HIST, VERS: VERS, CLOG: CLOG, AGENTS: AGENTS, GRANTS: GRANTS, APIS: APIS, CRIT: CRIT, QS: QS, GOLDEN: GOLDEN, ACT: ACT, NOTI: NOTI, ago: ago };
 })();

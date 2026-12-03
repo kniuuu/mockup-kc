@@ -9,25 +9,26 @@
   /* ---------- KB actions shared by L1 and L2 ---------- */
   var KBACT = window.KBACT = {
     share: function (k) {
-      var people = (D.ACCESS[k.id] || [[k.owner, 'Owner']]);
-      U.modal({ title: 'Share "' + k.name + '"', sub: 'People you invite get access to this Knowledge Base only.', body:
-        '<div class="form"><div class="row"><input class="inp grow" id="sh-email" placeholder="Name or email, e.g. hoa.le@msb.com.vn" aria-label="Email"><select class="sel" id="sh-role" aria-label="Role"><option>Viewer</option><option>Reviewer</option><option>Editor</option></select></div>' +
-        '<div><div class="xs faint" style="margin-bottom:6px">People with access</div><div class="list" style="border:1px solid var(--line);border-radius:10px">' + people.map(function (p) { return '<div class="li" style="padding:9px 12px">' + U.av(p[0], true) + '<div class="grow"><div class="t">' + esc(U.user(p[0]).name) + '</div><div class="xs faint">' + esc(U.user(p[0]).email) + '</div></div><span class="muted sm">' + p[1] + '</span></div>'; }).join('') + '</div></div>' +
-        '<div class="row"><span class="muted sm grow">' + I('link') + ' Only people with access can open the link.</span><button type="button" class="btn btn-sm" data-copylink>' + I('copy') + 'Copy link</button></div></div>',
-        buttons: [{ label: 'Done' }, { label: 'Send invite', cls: 'btn-p', fn: function (sc) {
+      var people = [k.owner].concat(D.GRANTS.filter(function (g) { return g.kb === k.id && g.kind === 'user' && !g.docs && g.who !== k.owner; }).map(function (g) { return g.who; }));
+      U.modal({ title: 'Share "' + k.name + '"', sub: 'People you share with become Collaborators with full access to this Knowledge Base.', body:
+        '<div class="form"><input class="inp" id="sh-email" placeholder="Name or email, e.g. hoa.le@msb.com.vn" aria-label="Email">' +
+        '<div><div class="xs faint" style="margin-bottom:6px">People with access</div><div class="list" style="border:1px solid var(--line);border-radius:10px">' + people.map(function (id) { return '<div class="li" style="padding:9px 12px">' + U.av(id, true) + '<div class="grow"><div class="t">' + esc(U.user(id).name) + '</div><div class="xs faint">' + esc(U.user(id).email) + '</div></div><span class="muted sm">' + (id === k.owner ? 'Owner' : 'Collaborator') + '</span></div>'; }).join('') + '</div></div>' +
+        '<div class="row"><a class="sm grow" href="#access" data-goacc>' + I('lock') + ' Manage people and agents in Access management</a><button type="button" class="btn btn-sm" data-copylink>' + I('copy') + 'Copy link</button></div></div>',
+        buttons: [{ label: 'Done' }, { label: 'Share', cls: 'btn-p', fn: function (sc) {
           if (!U.need(sc, '#sh-email', 'Enter an email address.')) return false;
-          var em = sc.querySelector('#sh-email').value.trim(); D.ACCESS[k.id] = D.ACCESS[k.id] || people; U.toast('Invited ' + em + ' as ' + sc.querySelector('#sh-role').value);
+          var em = sc.querySelector('#sh-email').value.trim(); U.toast('Shared with ' + em + ' as Collaborator');
         } }],
-        mount: function (sc) { sc.querySelector('[data-copylink]').onclick = function () { copy('https://ecp.msb.com.vn/kb/' + k.id, 'Link copied'); }; } });
+        mount: function (sc) { sc.querySelector('[data-copylink]').onclick = function () { copy('https://ecp.msb.com.vn/kb/' + k.id, 'Link copied'); }; sc.querySelector('[data-goacc]').onclick = function () { ACC.kb = k.id; }; } });
     },
     more: function (btn, k, after) {
       var own = k.role === 'Owner', items = [
         { label: 'Open', icon: 'arrowr', fn: function () { location.hash = 'kb-' + k.id + '-overview'; } },
         { label: 'Share', icon: 'share', fn: function () { KBACT.share(k); } },
         { label: 'Copy link', icon: 'link', fn: function () { copy('https://ecp.msb.com.vn/kb/' + k.id, 'Link copied'); } }, '-'];
+      items.push({ label: 'Manage access', icon: 'lock', fn: function () { ACC.kb = k.id; location.hash = 'access'; } });
+      items.push({ label: 'Edit details', icon: 'edit', fn: function () { KBACT.edit(k, after); } });
+      items.push({ label: k.status === 'Inactive' ? 'Activate' : 'Deactivate', icon: 'eye', fn: function () { k.status = k.status === 'Inactive' ? 'Active' : 'Inactive'; U.toast(k.name + ' is now ' + k.status.toLowerCase()); (after || APP.rerender)(); } });
       if (own) {
-        items.push({ label: 'Edit details', icon: 'edit', fn: function () { KBACT.edit(k, after); } });
-        items.push({ label: k.status === 'Inactive' ? 'Activate' : 'Deactivate', icon: 'eye', fn: function () { k.status = k.status === 'Inactive' ? 'Active' : 'Inactive'; U.toast(k.name + ' is now ' + k.status.toLowerCase()); (after || APP.rerender)(); } });
         items.push({ label: 'Delete', icon: 'trash', danger: true, fn: function () { U.confirm({ title: 'Delete Knowledge Base?', text: '"' + esc(k.name) + '" and all its documents, knowledge and versions will be deleted for everyone. This cannot be undone.', ok: 'Delete', danger: true, fn: function () { D.KBS.splice(D.KBS.indexOf(k), 1); U.toast('Knowledge Base deleted'); location.hash === '#knowledge-bases' ? APP.rerender() : (location.hash = 'knowledge-bases'); } }); } });
       } else {
         items.push({ label: 'Leave Knowledge Base', icon: 'logout', danger: true, fn: function () { U.confirm({ title: 'Leave Knowledge Base?', text: 'You will lose access to "' + esc(k.name) + '" until the owner invites you again.', ok: 'Leave', danger: true, fn: function () { D.KBS.splice(D.KBS.indexOf(k), 1); U.toast('You left ' + k.name); location.hash === '#knowledge-bases' ? APP.rerender() : (location.hash = 'knowledge-bases'); } }); } });
@@ -51,8 +52,8 @@
         buttons: [{ label: 'Cancel' }, { label: 'Create', cls: 'btn-p', fn: function (sc) {
           if (!U.need(sc, '#kc-n', 'Give the Knowledge Base a name.')) return false;
           var id = 'kb' + (Date.now() % 100000), tags = sc.querySelector('#kc-t').value.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
-          D.KBS.unshift({ id: id, name: sc.querySelector('#kc-n').value.trim(), desc: sc.querySelector('#kc-d').value.trim() || 'No description yet.', tags: tags, icon: 'db', tone: 't1', status: 'Draft', ver: 'v0', owner: D.ME, role: 'Owner', updated: D.NOW.toISOString(), created: D.NOW.toISOString(), accessed: D.NOW.toISOString(), docs: 0, chunks: 0, ents: 0, rels: 0, lang: 'Vietnamese', source: sc.querySelector('#kc-s').value, fresh: true });
-          D.DOCS[id] = []; D.ACCESS[id] = [[D.ME, 'Owner', D.NOW.toISOString()]];
+          D.KBS.unshift({ id: id, name: sc.querySelector('#kc-n').value.trim(), desc: sc.querySelector('#kc-d').value.trim() || 'No description yet.', tags: tags, icon: 'db', tone: 't1', status: 'Active', ver: 'v0', owner: D.ME, role: 'Owner', updated: D.NOW.toISOString(), created: D.NOW.toISOString(), accessed: D.NOW.toISOString(), docs: 0, chunks: 0, ents: 0, rels: 0, lang: 'Vietnamese', source: sc.querySelector('#kc-s').value, fresh: true });
+          D.DOCS[id] = [];
           D.ACT.unshift({ at: D.NOW.toISOString(), kb: id, by: D.ME, type: 'Edit', t: 'Created Knowledge Base' });
           U.toast('Knowledge Base created'); location.hash = 'kb-' + id + '-overview';
         } }] });
@@ -180,7 +181,7 @@
   function kbs() {
     var h = '<div class="page-h"><div><h1>Knowledge Bases</h1><p>Manage and explore the knowledge bases you own or have access to.</p></div><div class="acts"><button type="button" class="btn btn-p" data-create>' + I('plus') + 'Create Knowledge Base</button></div></div>' +
       '<div class="toolbar"><label class="search"><span class="sr">Search</span>' + I('search') + '<input class="inp" id="kb-q" placeholder="Search Knowledge Bases" value="' + esc(F.q) + '"></label>' +
-      '<select class="sel" id="kb-st" aria-label="Status"><option value="">All statuses</option>' + ['Active', 'Inactive', 'Draft'].map(function (s) { return '<option' + (F.status === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select>' +
+      '<select class="sel" id="kb-st" aria-label="Status"><option value="">All statuses</option>' + ['Active', 'Inactive'].map(function (s) { return '<option' + (F.status === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select>' +
       '<select class="sel" id="kb-ow" aria-label="Owner"><option value="">Any owner</option><option value="me"' + (F.owner === 'me' ? ' selected' : '') + '>Owned by me</option><option value="shared"' + (F.owner === 'shared' ? ' selected' : '') + '>Shared with me</option><option disabled>──────</option>' + owners().map(function (o) { return '<option value="' + o + '"' + (F.owner === o ? ' selected' : '') + '>' + esc(U.user(o).name) + '</option>'; }).join('') + '</select>' +
       '<select class="sel" id="kb-up" aria-label="Last updated"><option value="">Updated any time</option><option value="d1"' + (F.upd === 'd1' ? ' selected' : '') + '>Last 24 hours</option><option value="d7"' + (F.upd === 'd7' ? ' selected' : '') + '>Last 7 days</option><option value="d30"' + (F.upd === 'd30' ? ' selected' : '') + '>Last 30 days</option></select>' +
       '<span class="grow"></span><span class="muted sm" data-kb-count></span><div class="seg ico" role="group" aria-label="View"><button type="button" data-view="grid" aria-pressed="' + (F.view === 'grid') + '" aria-label="Grid view">' + I('grid') + '</button><button type="button" data-view="list" aria-pressed="' + (F.view === 'list') + '" aria-label="List view">' + I('listv') + '</button></div></div>' +
@@ -236,26 +237,28 @@
   }
 
   /* ---------- Notifications ---------- */
-  var NF = { tab: 'all', type: '' };
+  var NF = { tab: 'all', type: '', per: '' };
   var NTYPES = { processing: 'Processing', share: 'Sharing', permission: 'Permissions', approval: 'Approvals', publish: 'Publishing' };
   var NICON = { processing: 'layers', share: 'share', permission: 'lock', approval: 'users', publish: 'send' };
   function notifications() {
     var h = '<div class="page-h"><div><h1>Notifications</h1><p>Processing results, sharing, permissions, approvals and publishing events.</p></div><div class="acts"><button type="button" class="btn" data-allread>' + I('check') + 'Mark all as read</button><a class="btn btn-g" href="#account" data-gonotiset>' + I('gear') + 'Preferences</a></div></div>' +
-      '<div class="row wrap" style="gap:12px"><div class="tabs grow" role="tablist" data-ntabs></div><select class="sel sel-sm" id="nt-t" aria-label="Type"><option value="">All types</option>' + Object.keys(NTYPES).map(function (k) { return '<option value="' + k + '"' + (NF.type === k ? ' selected' : '') + '>' + NTYPES[k] + '</option>'; }).join('') + '</select></div>' +
+      '<div class="row wrap" style="gap:12px"><div class="tabs grow" role="tablist" data-ntabs></div><select class="sel sel-sm" id="nt-t" aria-label="Type"><option value="">All types</option>' + Object.keys(NTYPES).map(function (k) { return '<option value="' + k + '"' + (NF.type === k ? ' selected' : '') + '>' + NTYPES[k] + '</option>'; }).join('') + '</select>' +
+      '<select class="sel sel-sm" id="nt-p" aria-label="Time"><option value="">Any time</option>' + [['d1', 'Last 24 hours'], ['d7', 'Last 7 days'], ['d30', 'Last 30 days']].map(function (o) { return '<option value="' + o[0] + '"' + (NF.per === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
       '<div class="panel" data-nt-res></div>';
     return { title: 'Notifications', crumbs: [['Notifications']], html: h, mount: function (root) {
       var box = root.querySelector('[data-nt-res]');
       function draw() {
         var un = D.NOTI.filter(function (n) { return n.unread; }).length;
         root.querySelector('[data-ntabs]').innerHTML = [['all', 'All', D.NOTI.length], ['unread', 'Unread', un]].map(function (t) { return '<button type="button" role="tab" data-nt="' + t[0] + '" aria-selected="' + (NF.tab === t[0]) + '">' + t[1] + ' <span class="cnt-chip">' + t[2] + '</span></button>'; }).join('');
-        var list = D.NOTI.filter(function (n) { return (NF.tab === 'all' || n.unread) && (!NF.type || n.type === NF.type); });
+        var list = D.NOTI.filter(function (n) { return (NF.tab === 'all' || n.unread) && (!NF.type || n.type === NF.type) && within(n.at, NF.per); });
         box.innerHTML = list.length ? list.map(function (n) {
           return '<div class="nt' + (n.unread ? ' is-unread' : '') + '"><span class="ico ' + n.ic + '">' + I(NICON[n.type]) + '</span><button type="button" style="border:0;background:none;text-align:left;padding:0;cursor:pointer;min-width:0" data-nopen="' + n.id + '"><div class="t" style="font-weight:' + (n.unread ? 600 : 500) + '">' + esc(n.t) + (n.unread ? '<span class="udot" aria-label="Unread"></span>' : '') + '</div><div class="sm muted">' + esc(n.d) + '</div><div class="xs faint" style="margin-top:2px">' + NTYPES[n.type] + ' · ' + U.rel(n.at) + '</div></button><button type="button" class="btn btn-g btn-i btn-sm" data-nm="' + n.id + '" aria-label="Notification actions">' + I('more') + '</button></div>';
-        }).join('') : '<div class="empty"><b>' + (NF.tab === 'unread' ? 'No unread notifications' : 'No notifications') + '</b><span class="sm">You are all caught up.</span></div>';
+        }).join('') : '<div class="empty"><b>' + (NF.tab === 'unread' ? 'No unread notifications' : 'No notifications') + '</b><span class="sm">' + (NF.type || NF.per ? 'Try a different type or time range.' : 'You are all caught up.') + '</span></div>';
       }
       function find(id) { return D.NOTI.filter(function (n) { return n.id === +id; })[0]; }
       draw();
       root.querySelector('#nt-t').onchange = function (e) { NF.type = e.target.value; draw(); };
+      root.querySelector('#nt-p').onchange = function (e) { NF.per = e.target.value; draw(); };
       root.addEventListener('click', function (e) {
         var b;
         if ((b = e.target.closest('[data-nt]'))) { NF.tab = b.getAttribute('data-nt'); draw(); return; }
@@ -270,62 +273,124 @@
   }
 
   /* ---------- Settings (personal) ---------- */
-  var PREF = { lang: 'English', tz: 'Asia/Ho_Chi_Minh', nt: { processing: [true, true], share: [true, true], permission: [true, false], approval: [true, true], publish: [true, false] } };
-  var SESS = [['Chrome · Windows', 'Hà Nội, VN', 'This device', true], ['Safari · iPhone', 'Hà Nội, VN', '2 hours ago'], ['Edge · Windows', 'TP. Hồ Chí Minh, VN', '3 days ago']];
+  /* profile and platform permissions come from MSB IAM and are read-only here */
+  var PREF = window.PREF = { lang: U.load('lang', 'English'), tz: 'Asia/Ho_Chi_Minh', nt: { processing: [true, true], share: [true, true], permission: [true, false], approval: [true, true], publish: [true, false] } };
+  var IAM = { id: 'MSB-024518', title: 'Chuyên viên phân tích tín dụng', unit: 'Phòng Thẩm định tín dụng KHDN · Hội sở', manager: 'Trần Minh', role: 'ECP User', groups: ['ECP_KB_CREATOR', 'CREDIT_HO_ANALYST', 'ALL_STAFF'], rights: ['Create Knowledge Bases', 'Share Knowledge Bases and documents', 'Grant agent access to own Knowledge Bases'], synced: D.ago(42) };
+  function ro(label, val) { return '<div class="ro"><span class="xs faint">' + label + '</span><span>' + val + '</span></div>'; }
   function account() {
-    var u = U.user(D.ME), th = APP.theme();
-    var h = '<div class="page-h"><div><h1>Settings</h1><p>Your profile, security and preferences. Knowledge Base settings live inside each KB.</p></div></div>' +
-      '<div class="set"><nav class="set-nav" aria-label="Settings sections"><a href="#account" data-sec="s-profile" class="is-on">Personal information</a><a href="#account" data-sec="s-security">Account &amp; security</a><a href="#account" data-sec="s-prefs">Preferences</a><a href="#account" data-sec="s-notif">Notifications</a></nav><div style="display:flex;flex-direction:column;gap:16px;min-width:0">' +
-      '<section class="panel" id="s-profile"><div class="panel-h"><h2 class="sec grow">Personal information</h2></div><div class="panel-b form">' +
-        '<div class="row" style="gap:14px"><span class="avatar" data-avimg style="width:56px;height:56px;font-size:18px;background-size:cover;background-position:center">' + U.initials(u.name) + '</span><div class="row wrap"><label class="btn btn-sm" for="av-file">' + I('upload') + 'Change photo</label><input type="file" id="av-file" accept="image/*" class="sr"><button type="button" class="btn btn-g btn-sm" data-avrm>Remove</button></div><span class="xs faint">JPG or PNG, up to 2 MB</span></div>' +
-        '<div class="form-2"><label class="fld">Full name<input class="inp" id="pf-n" value="' + esc(u.name) + '"></label><label class="fld">Email<input class="inp" id="pf-e" value="' + esc(u.email) + '" disabled><span class="hint">Managed by MSB single sign-on</span></label>' +
-        '<label class="fld">Phone number<input class="inp" id="pf-p" value="+84 912 345 678"></label><label class="fld">Department<input class="inp" id="pf-d" value="' + esc(u.dept) + '"></label></div>' +
-        '<div class="row"><span class="grow"></span><button type="button" class="btn btn-p" data-save="Profile">Save changes</button></div></div></section>' +
-      '<section class="panel" id="s-security"><div class="panel-h"><h2 class="sec grow">Account &amp; security</h2></div><div class="panel-b"><div class="set-row"><div class="grow"><div class="t" style="font-weight:500">Password</div><div class="sm muted">Last changed 64 days ago</div></div><button type="button" class="btn" data-pw>Change password</button></div>' +
-        '<div class="set-row" style="align-items:flex-start"><div class="grow"><div style="font-weight:500">Active sessions</div><div class="sm muted">Devices signed in to your account</div></div><button type="button" class="btn btn-g btn-d" data-signall>Sign out other sessions</button></div><div class="list" data-sess style="border:1px solid var(--line);border-radius:10px"></div></div></section>' +
-      '<section class="panel" id="s-prefs"><div class="panel-h"><h2 class="sec grow">Preferences</h2></div><div class="panel-b form"><div class="form-2"><label class="fld">Language<select class="sel" id="pr-l"><option' + (PREF.lang === 'English' ? ' selected' : '') + '>English</option><option' + (PREF.lang === 'Tiếng Việt' ? ' selected' : '') + '>Tiếng Việt</option></select></label>' +
+    var u = U.user(D.ME), th = APP.theme(), own = D.KBS.filter(function (k) { return k.role === 'Owner'; }).length;
+    var h = '<div class="page-h"><div><h1>Settings</h1><p>Your profile, permissions and preferences. Knowledge Base settings live inside each KB.</p></div></div>' +
+      '<div class="set"><nav class="set-nav" aria-label="Settings sections"><a href="#account" data-sec="s-profile" class="is-on">Personal information</a><a href="#account" data-sec="s-perm">Permission information</a><a href="#account" data-sec="s-prefs">Preferences</a><a href="#account" data-sec="s-notif">Notifications</a></nav><div style="display:flex;flex-direction:column;gap:16px;min-width:0">' +
+      '<section class="panel" id="s-profile"><div class="panel-h"><h2 class="sec grow">Personal information</h2><span class="pill">' + I('lock') + 'Managed by IAM</span></div><div class="panel-b form">' +
+        '<div class="row" style="gap:14px"><span class="avatar" style="width:56px;height:56px;font-size:18px">' + U.initials(u.name) + '</span><div><div style="font-weight:600;font-size:16px">' + esc(u.name) + '</div><div class="sm muted">' + esc(IAM.title) + '</div></div></div>' +
+        '<div class="ro-grid">' + ro('Full name', esc(u.name)) + ro('Employee ID', IAM.id) + ro('Email', esc(u.email)) + ro('Phone number', '+84 912 345 678') + ro('Department', esc(u.dept)) + ro('Unit', esc(IAM.unit)) + ro('Job title', esc(IAM.title)) + ro('Line manager', esc(IAM.manager)) + '</div>' +
+        '<p class="xs faint">' + I('refresh') + ' Synced from MSB IAM ' + U.rel(IAM.synced) + '. To change this information, contact HR or IT Service Desk.</p></div></section>' +
+      '<section class="panel" id="s-perm"><div class="panel-h"><h2 class="sec grow">Permission information</h2><span class="pill">' + I('lock') + 'View only</span></div><div class="panel-b form">' +
+        '<div class="ro-grid">' + ro('Platform role', IAM.role) + ro('Knowledge Bases', own + ' owned · ' + (D.KBS.length - own) + ' as Collaborator') + '</div>' +
+        '<div class="ro"><span class="xs faint">IAM groups</span><span class="row wrap" style="gap:6px">' + IAM.groups.map(function (g) { return '<span class="tag mono">' + g + '</span>'; }).join('') + '</span></div>' +
+        '<div class="ro"><span class="xs faint">What you can do</span><ul class="ro-ul">' + IAM.rights.map(function (r) { return '<li>' + I('check') + r + '</li>'; }).join('') + '</ul></div>' +
+        '<p class="xs faint">Permissions are assigned in IAM. Access to a specific Knowledge Base or document is shared by its owner, see <a href="#access">Access management</a>.</p></div></section>' +
+      '<section class="panel" id="s-prefs"><div class="panel-h"><h2 class="sec grow">Preferences</h2></div><div class="panel-b form"><div class="form-2"><label class="fld">Language<select class="sel" id="pr-l"><option' + (PREF.lang === 'Tiếng Việt' ? ' selected' : '') + '>Tiếng Việt</option><option' + (PREF.lang === 'English' ? ' selected' : '') + '>English</option></select></label>' +
         '<label class="fld">Time zone<select class="sel" id="pr-tz"><option value="Asia/Ho_Chi_Minh">(GMT+07:00) Hà Nội, Bangkok</option><option value="Asia/Singapore">(GMT+08:00) Singapore</option><option value="UTC">(GMT+00:00) UTC</option></select></label></div>' +
         '<div class="fld" style="font-weight:500">Theme<div class="seg" role="group" aria-label="Theme" style="align-self:flex-start;margin-top:6px">' + [['system', 'System', 'monitor'], ['light', 'Light', 'sun'], ['dark', 'Dark', 'moon']].map(function (t) { return '<button type="button" data-theme-set="' + t[0] + '" aria-pressed="' + (th === t[0]) + '">' + I(t[2]) + t[1] + '</button>'; }).join('') + '</div></div>' +
         '<div class="row"><span class="grow"></span><button type="button" class="btn btn-p" data-save="Preferences">Save preferences</button></div></div></section>' +
       '<section class="panel" id="s-notif"><div class="panel-h"><h2 class="sec grow">Notifications</h2></div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Event</th><th style="width:90px">In-app</th><th style="width:90px">Email</th></tr></thead><tbody>' +
-        [['processing', 'Document processing completed or failed'], ['share', 'A Knowledge Base is shared with me'], ['permission', 'My permissions change'], ['approval', 'Approval requests and results'], ['publish', 'Versions published in my Knowledge Bases']].map(function (r) {
+        [['processing', 'Document processing completed or failed'], ['share', 'A Knowledge Base or document is shared with me'], ['permission', 'Access changes in my Knowledge Bases'], ['approval', 'Approval requests and results'], ['publish', 'Versions published in my Knowledge Bases']].map(function (r) {
           return '<tr><td>' + r[1] + '</td>' + [0, 1].map(function (i) { return '<td><button type="button" class="switch" role="switch" aria-checked="' + PREF.nt[r[0]][i] + '" data-nsw="' + r[0] + ':' + i + '" aria-label="' + (i ? 'Email' : 'In-app') + ': ' + r[1] + '"></button></td>'; }).join('') + '</tr>';
         }).join('') + '</tbody></table></div></section>' +
       '</div></div>';
     return { title: 'Settings', crumbs: [['Settings']], html: h, mount: function (root) {
       root.querySelector('#pr-tz').value = PREF.tz;
-      function sess() { root.querySelector('[data-sess]').innerHTML = SESS.map(function (s, i) { return '<div class="li" style="padding:10px 12px"><span class="faint">' + I(/iPhone/.test(s[0]) ? 'phone' : 'monitor') + '</span><div class="grow"><div class="t">' + s[0] + '</div><div class="xs faint">' + s[1] + ' · ' + s[2] + '</div></div>' + (s[3] ? '<span class="pill ok">Current</span>' : '<button type="button" class="btn btn-sm" data-sout="' + i + '">Sign out</button>') + '</div>'; }).join(''); }
-      sess();
       root.addEventListener('click', function (e) {
         var b;
         if ((b = e.target.closest('[data-sec]'))) { e.preventDefault(); root.querySelectorAll('[data-sec]').forEach(function (x) { x.classList.toggle('is-on', x === b); }); root.querySelector('#' + b.getAttribute('data-sec')).scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-        if ((b = e.target.closest('[data-save]'))) {
-          if (b.getAttribute('data-save') === 'Profile') { var n = root.querySelector('#pf-n').value.trim(); if (!n) return U.toast('Full name is required'); D.USERS[D.ME].name = n; D.USERS[D.ME].dept = root.querySelector('#pf-d').value.trim(); APP.refreshChrome(); document.querySelector('[data-me]').textContent = U.initials(n); }
-          else { PREF.lang = root.querySelector('#pr-l').value; PREF.tz = root.querySelector('#pr-tz').value; }
-          U.toast(b.getAttribute('data-save') + ' saved'); return;
-        }
+        if (e.target.closest('[data-save]')) { PREF.lang = root.querySelector('#pr-l').value; U.save('lang', PREF.lang); PREF.tz = root.querySelector('#pr-tz').value; U.toast('Preferences saved'); return; }
         if ((b = e.target.closest('[data-theme-set]'))) { APP.setTheme(b.getAttribute('data-theme-set')); root.querySelectorAll('[data-theme-set]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); return; }
         if ((b = e.target.closest('[data-nsw]'))) { var p = b.getAttribute('data-nsw').split(':'), v = !PREF.nt[p[0]][+p[1]]; PREF.nt[p[0]][+p[1]] = v; b.setAttribute('aria-checked', v); U.toast('Notification preference saved'); return; }
-        if ((b = e.target.closest('[data-sout]'))) { SESS.splice(+b.getAttribute('data-sout'), 1); sess(); U.toast('Session signed out'); return; }
-        if (e.target.closest('[data-signall]')) { U.confirm({ title: 'Sign out other sessions?', text: 'All devices except this one will be signed out.', ok: 'Sign out', danger: true, fn: function () { SESS.splice(1); sess(); U.toast('Other sessions signed out'); } }); return; }
-        if (e.target.closest('[data-avrm]')) { var a = root.querySelector('[data-avimg]'); a.style.backgroundImage = ''; a.textContent = U.initials(U.user(D.ME).name); return; }
-        if (e.target.closest('[data-pw]')) {
-          U.modal({ title: 'Change password', body: '<div class="form"><label class="fld">Current password<input class="inp" type="password" id="pw-c" autocomplete="current-password"></label><label class="fld">New password<span class="hint">At least 12 characters, with a number and a symbol</span><input class="inp" type="password" id="pw-n" autocomplete="new-password"></label><label class="fld">Confirm new password<input class="inp" type="password" id="pw-r" autocomplete="new-password"></label></div>',
-            buttons: [{ label: 'Cancel' }, { label: 'Update password', cls: 'btn-p', fn: function (sc) {
-              if (!U.need(sc, '#pw-c', 'Enter your current password.')) return false;
-              var n = sc.querySelector('#pw-n').value;
-              if (n.length < 12 || !/\d/.test(n) || !/[^\w]/.test(n)) { sc.querySelector('#pw-n').value = ''; return U.need(sc, '#pw-n', 'Use at least 12 characters with a number and a symbol.'); }
-              if (n !== sc.querySelector('#pw-r').value) { sc.querySelector('#pw-r').value = ''; return U.need(sc, '#pw-r', 'Passwords do not match.'); }
-              U.toast('Password updated');
-            } }] });
-        }
       });
-      root.querySelector('#av-file').onchange = function (e) {
-        var f = e.target.files[0]; if (!f) return; if (f.size > 2e6) return U.toast('Choose an image under 2 MB');
-        var r = new FileReader(); r.onload = function () { var a = root.querySelector('[data-avimg]'); a.textContent = ''; a.style.backgroundImage = 'url(' + r.result + ')'; U.toast('Photo updated'); }; r.readAsDataURL(f);
-      };
     } };
   }
+
+  /* ---------- Access management: people (Collaborators, full access) and agents (query only) per KB or per document ---------- */
+  var ACC = window.ACC = { kb: '', kind: '', scope: '', q: '' };
+  function principal(g) {
+    if (g.kind === 'agent') { var a = D.AGENTS[g.who]; return '<div class="row" style="gap:10px"><span class="ico-sq info">' + I('bot') + '</span><div class="grow" style="min-width:0"><div class="ttl trunc">' + esc(a.name) + '</div><div class="xs faint trunc">' + esc(a.desc) + '</div></div></div>'; }
+    var u = U.user(g.who); return '<div class="row" style="gap:10px">' + U.av(g.who) + '<div class="grow" style="min-width:0"><div class="ttl trunc">' + esc(u.name) + (g.who === D.ME ? ' <span class="faint">(you)</span>' : '') + '</div><div class="xs faint trunc">' + esc(u.email) + '</div></div></div>';
+  }
+  function docName(k, id) { var d = (D.DOCS[k] || []).filter(function (x) { return x.id === id; })[0]; return d ? d.name : id; }
+  function grantModal(g, fixedKb, done) {
+    var edit = !!g, cur = g || { kb: fixedKb || ACC.kb || D.KBS[0].id, kind: 'user', who: '', docs: null };
+    function body() {
+      var who = cur.kind === 'user' ? Object.keys(D.USERS).filter(function (id) { return id !== 'sys'; }).map(function (id) { return [id, U.user(id).name + ' · ' + U.user(id).email]; }) : Object.keys(D.AGENTS).map(function (id) { return [id, D.AGENTS[id].name]; });
+      return '<div class="form">' + (fixedKb || edit ? '' : '<label class="fld">Knowledge Base<select class="sel" id="gm-kb">' + D.KBS.map(function (k) { return '<option value="' + k.id + '"' + (k.id === cur.kb ? ' selected' : '') + '>' + esc(k.name) + '</option>'; }).join('') + '</select></label>') +
+        (edit ? '' : '<div class="fld" style="font-weight:500;display:flex;flex-direction:column">Grant access to<div class="seg" role="group" style="align-self:flex-start;margin-top:6px"><button type="button" data-gk="user" aria-pressed="' + (cur.kind === 'user') + '">' + I('user') + 'Person</button><button type="button" data-gk="agent" aria-pressed="' + (cur.kind === 'agent') + '">' + I('bot') + 'Agent</button></div></div>' +
+          '<label class="fld">' + (cur.kind === 'user' ? 'Person' : 'Agent') + '<select class="sel" id="gm-who"><option value="">Choose ' + (cur.kind === 'user' ? 'a person' : 'an agent') + '</option>' + who.map(function (w) { return '<option value="' + w[0] + '"' + (w[0] === cur.who ? ' selected' : '') + '>' + esc(w[1]) + '</option>'; }).join('') + '</select></label>') +
+        '<div class="fld" style="font-weight:500;display:flex;flex-direction:column">Scope<div class="seg" role="group" style="align-self:flex-start;margin-top:6px"><button type="button" data-gs="kb" aria-pressed="' + !cur.docs + '">Whole Knowledge Base</button><button type="button" data-gs="docs" aria-pressed="' + !!cur.docs + '">Specific documents</button></div></div>' +
+        (cur.docs ? '<div class="doc-pick">' + (D.DOCS[cur.kb] || []).map(function (d) { return '<label class="row sm"><input type="checkbox" value="' + d.id + '"' + (cur.docs.indexOf(d.id) !== -1 ? ' checked' : '') + '><span class="trunc">' + esc(d.name) + '</span></label>'; }).join('') + '</div>' : '') +
+        '<p class="sm muted" style="margin:0">' + (cur.kind === 'user' ? 'People get full access as Collaborator to what you share.' : 'Agents can only query and retrieve knowledge from what you share. They cannot change it.') + '</p></div>';
+    }
+    U.modal({ title: edit ? 'Edit access' : 'Grant access', sub: edit ? esc(g.kind === 'agent' ? D.AGENTS[g.who].name : U.user(g.who).name) + ' · ' + esc(APP.kb(g.kb).name) : '', body: '<div data-gm>' + body() + '</div>',
+      buttons: [{ label: 'Cancel' }, { label: edit ? 'Save' : 'Grant access', cls: 'btn-p', fn: function (sc) {
+        if (!edit) { cur.who = sc.querySelector('#gm-who').value; if (!cur.who) return U.need(sc, '#gm-who', 'Choose who gets access.'); }
+        if (cur.docs) { cur.docs = [].map.call(sc.querySelectorAll('.doc-pick input:checked'), function (x) { return x.value; }); if (!cur.docs.length) { U.toast('Choose at least one document'); return false; } }
+        if (edit) { g.docs = cur.docs; U.toast('Access updated'); }
+        else { D.GRANTS.unshift({ id: Date.now(), kb: cur.kb, kind: cur.kind, who: cur.who, docs: cur.docs, by: D.ME, at: D.NOW.toISOString() }); U.toast('Access granted'); }
+        done();
+      } }],
+      mount: function (sc) {
+        var box = sc.querySelector('[data-gm]');
+        function keep() { var w = sc.querySelector('#gm-who'); if (w) cur.who = w.value; var k = sc.querySelector('#gm-kb'); if (k) cur.kb = k.value; if (cur.docs) cur.docs = [].map.call(sc.querySelectorAll('.doc-pick input:checked'), function (x) { return x.value; }); }
+        box.addEventListener('click', function (e) {
+          var b;
+          if ((b = e.target.closest('[data-gk]'))) { keep(); cur.kind = b.getAttribute('data-gk'); cur.who = ''; box.innerHTML = body(); }
+          if ((b = e.target.closest('[data-gs]'))) { keep(); cur.docs = b.getAttribute('data-gs') === 'docs' ? (cur.docs || []) : null; box.innerHTML = body(); }
+        });
+        box.addEventListener('change', function (e) { if (e.target.id === 'gm-kb') { cur.kb = e.target.value; if (cur.docs) cur.docs = []; box.innerHTML = body(); } });
+      } });
+  }
+  /* shared by the Level 1 page and each KB's Settings › People & agents page */
+  window.ACCESSUI = function (fixedKb) {
+    var k0 = fixedKb && APP.kb(fixedKb);
+    var h = (fixedKb ? '' : '<div class="page-h"><div><h1>Access management</h1><p>People and agents with access to the Knowledge Bases and documents you work on.</p></div><div class="acts"><button type="button" class="btn btn-p" data-grant>' + I('plus') + 'Grant access</button></div></div>') +
+      '<div class="toolbar"><label class="search"><span class="sr">Search</span>' + I('search') + '<input class="inp" id="ac2-q" placeholder="Search people or agents" value="' + esc(ACC.q) + '"></label>' +
+      (fixedKb ? '' : '<select class="sel" id="ac2-kb" aria-label="Knowledge Base"><option value="">All Knowledge Bases</option>' + D.KBS.map(function (k) { return '<option value="' + k.id + '"' + (ACC.kb === k.id ? ' selected' : '') + '>' + esc(k.name) + '</option>'; }).join('') + '</select>') +
+      '<select class="sel" id="ac2-s" aria-label="Scope"><option value="">Any scope</option><option value="kb"' + (ACC.scope === 'kb' ? ' selected' : '') + '>Whole Knowledge Base</option><option value="docs"' + (ACC.scope === 'docs' ? ' selected' : '') + '>Specific documents</option></select>' +
+      '<span class="grow"></span><div class="seg" role="group" aria-label="Type" data-ac2k>' + [['', 'All'], ['user', 'People'], ['agent', 'Agents']].map(function (t) { return '<button type="button" data-k="' + t[0] + '" aria-pressed="' + (ACC.kind === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div></div>' +
+      '<div class="panel" data-ac2></div>';
+    return { html: h, mount: function (root) {
+      var box = root.querySelector('[data-ac2]');
+      function draw() {
+        var kbf = fixedKb || ACC.kb, q = ACC.q.toLowerCase();
+        var owners = D.KBS.filter(function (k) { return kbf && k.id === kbf; }).map(function (k) { return { owner: true, kb: k.id, kind: 'user', who: k.owner, docs: null }; });
+        var list = owners.concat(D.GRANTS.filter(function (g) { return (!kbf || g.kb === kbf) && APP.kb(g.kb); })).filter(function (g) {
+          var n = g.kind === 'agent' ? D.AGENTS[g.who].name : U.user(g.who).name + ' ' + U.user(g.who).email;
+          return (!ACC.kind || g.kind === ACC.kind) && (!ACC.scope || (ACC.scope === 'docs') === !!g.docs) && (!q || n.toLowerCase().indexOf(q) !== -1);
+        });
+        var ppl = list.filter(function (g) { return g.kind === 'user'; }).length;
+        box.innerHTML = list.length ? '<div class="panel-h"><span class="sm muted grow">' + ppl + ' people · ' + (list.length - ppl) + ' agents</span></div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Who</th>' + (fixedKb ? '' : '<th>Knowledge Base</th>') + '<th>Scope</th><th>Access</th><th>Granted</th><th><span class="sr">Actions</span></th></tr></thead><tbody>' + list.map(function (g) {
+          var scope = g.docs ? '<div class="sm">' + g.docs.length + ' document' + (g.docs.length > 1 ? 's' : '') + '</div><div class="xs faint trunc" style="max-width:240px" title="' + esc(g.docs.map(function (d) { return docName(g.kb, d); }).join(', ')) + '">' + esc(g.docs.map(function (d) { return docName(g.kb, d); }).join(', ')) + '</div>' : '<span class="sm">Whole Knowledge Base</span>';
+          var acc = g.owner ? '<span class="pill acc">Owner</span>' : g.kind === 'agent' ? '<span class="pill info">Query only</span>' : '<span class="pill ok">Collaborator</span>';
+          return '<tr><td style="min-width:220px">' + principal(g) + '</td>' + (fixedKb ? '' : '<td class="sm" style="max-width:220px"><a class="trunc" style="display:block" href="#kb-' + g.kb + '-overview">' + esc(APP.kb(g.kb).name) + '</a></td>') + '<td>' + scope + '</td><td>' + acc + '</td><td class="xs muted" style="white-space:nowrap">' + (g.owner ? 'Creator' : esc(U.user(g.by).name) + '<br>' + U.rel(g.at)) + '</td><td class="act">' + (g.owner ? '' : '<button type="button" class="btn btn-g btn-i btn-sm" data-gm="' + g.id + '" aria-label="Access actions">' + I('more') + '</button>') + '</td></tr>';
+        }).join('') + '</tbody></table></div>' : '<div class="empty"><b>No one matches</b><span class="sm">Try a different filter, or grant access to a person or an agent.</span></div>';
+      }
+      draw();
+      root.querySelector('#ac2-q').addEventListener('input', function (e) { ACC.q = e.target.value; draw(); });
+      var kbs = root.querySelector('#ac2-kb'); if (kbs) kbs.onchange = function (e) { ACC.kb = e.target.value; draw(); };
+      root.querySelector('#ac2-s').onchange = function (e) { ACC.scope = e.target.value; draw(); };
+      root.addEventListener('click', function (e) {
+        var b;
+        if ((b = e.target.closest('[data-k]'))) { ACC.kind = b.getAttribute('data-k'); root.querySelectorAll('[data-k]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); draw(); return; }
+        if (e.target.closest('[data-grant]')) return grantModal(null, fixedKb, draw);
+        if ((b = e.target.closest('[data-gm]'))) {
+          var g = D.GRANTS.filter(function (x) { return x.id === +b.getAttribute('data-gm'); })[0], nm = g.kind === 'agent' ? D.AGENTS[g.who].name : U.user(g.who).name;
+          U.menu(b, [{ label: 'Edit scope', icon: 'edit', fn: function () { grantModal(g, fixedKb, draw); } }, '-', { label: g.who === D.ME ? 'Leave' : 'Revoke access', icon: 'trash', danger: true, fn: function () {
+            U.confirm({ title: 'Revoke access?', text: esc(nm) + ' will no longer be able to use ' + (g.docs ? 'these documents' : '"' + esc(APP.kb(g.kb).name) + '"') + '.', ok: 'Revoke', danger: true, fn: function () { D.GRANTS.splice(D.GRANTS.indexOf(g), 1); U.toast('Access revoked'); draw(); } });
+          } }]);
+        }
+      });
+    } };
+  };
+  function access() { var o = window.ACCESSUI(); return { title: 'Access management', crumbs: [['Access management']], html: o.html, mount: o.mount }; }
 
   /* ---------- Help & Support ---------- */
   var GUIDES = [
@@ -335,7 +400,7 @@
     ['flask', 't4', 'Evaluating quality', 'Build test questions and measure retrieval and answers.', ['Add questions in Dataset & Test Cases, or let ECP suggest them from documents.', 'Choose criteria and passing thresholds in Criteria & Results.', 'Run the evaluation and inspect each question that failed.']]
   ];
   var FAQ = [
-    ['Who can see a Knowledge Base I create?', 'Only you, until you invite people in the KB\'s Settings › People access. Roles are Owner, Editor, Reviewer and Viewer.'],
+    ['Who can see a Knowledge Base I create?', 'Only you, until you share it. People you share a KB or a document with become Collaborators with full access to what was shared. Manage people and agents in Access management.'],
     ['Why is my document stuck in Processing?', 'Large or scanned files take longer. Check Construction › Running for its current step. Scanned PDFs without a text layer fail and need OCR before reprocessing.'],
     ['What is the difference between a draft and a published version?', 'Edits to documents or knowledge are saved as a draft. Search, Q&A and APIs only use published versions, so your changes reach users when you publish.'],
     ['Can I restore an older version of a KB?', 'Yes. Open Versions, choose a version in the timeline and select Restore. ECP publishes it as a new version, so nothing is lost.'],
@@ -375,5 +440,5 @@
     } };
   }
 
-  window.L1P = { overview: overview, 'knowledge-bases': kbs, activities: activities, notifications: notifications, account: account, help: help };
+  window.L1P = { overview: overview, 'knowledge-bases': kbs, activities: activities, notifications: notifications, access: access, account: account, help: help };
 })();

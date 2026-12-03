@@ -3,7 +3,7 @@
   var D = window.ECP, U = window.UI, I = U.I, esc = U.esc;
   var PAGER = window.PAGER;
   function docs(k) { return D.DOCS[k.id] || (D.DOCS[k.id] = []); }
-  function canEdit(k) { return k.role === 'Owner' || k.role === 'Editor'; }
+  function canEdit(k) { return k.role === 'Owner' || k.role === 'Collaborator'; }
   function head(t, p, acts) { return '<div class="page-h"><div><h1 style="font-size:19px">' + t + '</h1>' + (p ? '<p>' + p + '</p>' : '') + '</div>' + (acts ? '<div class="acts">' + acts + '</div>' : '') + '</div>'; }
   function unpub(k) { return k.id === 'credit' ? D.CLOG.filter(function (c) { return c.v === 'Unpublished'; }) : []; }
   function bump(v) { var m = /v(\d+)(?:\.(\d+))?/.exec(v || 'v0'); return +m[1] === 0 ? 'v1.0' : 'v' + m[1] + '.' + ((+m[2] || 0) + 1); }
@@ -124,7 +124,7 @@
       } });
   }
   function shareDoc(d) {
-    U.modal({ title: 'Share document', sub: esc(d.name), body: '<div class="form"><div class="row"><input class="inp grow" id="sd-e" placeholder="Name or email" aria-label="Email"><select class="sel" id="sd-r" aria-label="Access"><option>Can view</option><option>Can comment</option></select></div><p class="sm muted">People you share with can open this document only, not the whole Knowledge Base.</p><div class="row"><span class="grow sm muted">' + I('link') + ' Anyone in MSB with the link can view</span><button type="button" class="btn btn-sm" data-cl>' + I('copy') + 'Copy link</button></div></div>',
+    U.modal({ title: 'Share document', sub: esc(d.name), body: '<div class="form"><div class="row"><input class="inp grow" id="sd-e" placeholder="Name or email" aria-label="Email"></div><p class="sm muted">People you share with get full access to this document only, as Collaborator, not to the whole Knowledge Base.</p><div class="row"><span class="grow sm muted">' + I('link') + ' Anyone in MSB with the link can view</span><button type="button" class="btn btn-sm" data-cl>' + I('copy') + 'Copy link</button></div></div>',
       buttons: [{ label: 'Done' }, { label: 'Share', cls: 'btn-p', fn: function (sc) { if (!U.need(sc, '#sd-e', 'Enter an email address.')) return false; U.toast('Shared with ' + sc.querySelector('#sd-e').value.trim()); } }],
       mount: function (sc) { sc.querySelector('[data-cl]').onclick = function () { COPY('https://ecp.msb.com.vn/doc/' + d.id, 'Link copied'); }; } });
   }
@@ -340,36 +340,10 @@
     } };
   }
 
-  /* ---------- Settings · People access ---------- */
+  /* ---------- Settings · People & agents (same component as Level 1 Access management, locked to this KB) ---------- */
   function access(r) {
-    var k = r.kb, list = D.ACCESS[k.id] || (D.ACCESS[k.id] = [[k.owner, 'Owner', k.updated], [D.ME, k.role, k.accessed]].filter(function (x, i, a) { return i === 0 || x[0] !== a[0][0]; })), own = k.role === 'Owner';
-    var h = head('People access', 'Who can open this Knowledge Base and what they can do. Changes apply to this KB only.', own ? '<button type="button" class="btn btn-p" data-invite>' + I('plus') + 'Invite people</button>' : '') +
-      '<div class="panel"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Person</th><th>Role</th><th>Permissions</th><th>Last active</th><th><span class="sr">Actions</span></th></tr></thead><tbody data-acc></tbody></table></div></div>' +
-      '<section class="panel"><div class="panel-h"><h2 class="sec grow">Roles</h2></div><div class="tbl-wrap"><table class="tbl"><tbody>' + Object.keys(D.ROLES).map(function (r) { return '<tr><td style="width:140px"><b style="font-weight:500">' + r + '</b></td><td class="muted">' + D.ROLES[r] + '</td></tr>'; }).join('') + '</tbody></table></div></section>';
-    return { html: h, mount: function (root) {
-      function draw() {
-        root.querySelector('[data-acc]').innerHTML = list.map(function (p, i) {
-          var u = U.user(p[0]), me = p[0] === D.ME, owner = p[1] === 'Owner';
-          return '<tr><td><div class="row" style="gap:10px">' + U.av(p[0]) + '<div><div class="ttl">' + esc(u.name) + (me ? ' <span class="faint">(you)</span>' : '') + '</div><div class="xs faint">' + esc(u.email) + '</div></div></div></td><td>' + (own && !owner ? '<select class="sel sel-sm" data-role="' + i + '" aria-label="Role of ' + esc(u.name) + '">' + ['Editor', 'Reviewer', 'Viewer'].map(function (r) { return '<option' + (p[1] === r ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select>' : '<span>' + p[1] + '</span>') + '</td><td class="muted sm" style="max-width:320px">' + D.ROLES[p[1]] + '</td><td class="muted" style="white-space:nowrap">' + (p[2] ? U.rel(p[2]) : '—') + '</td><td class="act">' + (own && !owner ? '<button type="button" class="btn btn-g btn-sm btn-d" data-rm="' + i + '">Remove</button>' : '') + '</td></tr>';
-        }).join('');
-      }
-      draw();
-      root.addEventListener('change', function (e) { var s = e.target.closest('[data-role]'); if (!s) return; var p = list[+s.getAttribute('data-role')]; p[1] = s.value; D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, act: 'Changed', obj: 'Access', target: U.user(p[0]).name + ' → ' + s.value, v: 'Unpublished' }); U.toast(U.user(p[0]).name + ' is now ' + s.value); draw(); });
-      root.addEventListener('click', function (e) {
-        var b;
-        if ((b = e.target.closest('[data-rm]'))) { var p = list[+b.getAttribute('data-rm')]; U.confirm({ title: 'Remove access?', text: esc(U.user(p[0]).name) + ' will no longer be able to open this Knowledge Base.', ok: 'Remove', danger: true, fn: function () { list.splice(list.indexOf(p), 1); U.toast('Access removed'); draw(); } }); return; }
-        if (e.target.closest('[data-invite]')) {
-          var cand = Object.keys(D.USERS).filter(function (id) { return id !== 'sys' && !list.some(function (p) { return p[0] === id; }); });
-          U.modal({ title: 'Invite people', sub: 'They get access to "' + esc(k.name) + '" only.', body: '<div class="form"><label class="fld">People<select class="sel" id="iv-u"><option value="">Choose a person</option>' + cand.map(function (id) { return '<option value="' + id + '">' + esc(U.user(id).name) + ' · ' + esc(U.user(id).email) + '</option>'; }).join('') + '</select><span class="hint">Or enter an email below</span><input class="inp" id="iv-e" placeholder="name@msb.com.vn"></label><label class="fld">Role<select class="sel" id="iv-r"><option>Viewer</option><option>Reviewer</option><option>Editor</option></select></label><label class="fld">Message<span class="hint">Optional</span><textarea class="ta" id="iv-m" placeholder="Add a note to the invitation"></textarea></label></div>',
-            buttons: [{ label: 'Cancel' }, { label: 'Send invite', cls: 'btn-p', fn: function (sc) {
-              var id = sc.querySelector('#iv-u').value, em = sc.querySelector('#iv-e').value.trim(), role = sc.querySelector('#iv-r').value;
-              if (!id && !em) return U.need(sc, '#iv-e', 'Choose a person or enter an email.');
-              if (!id) { if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return U.need(sc, '#iv-e', 'Enter a valid email address.') && false; id = 'x' + Date.now() % 10000; D.USERS[id] = { name: em.split('@')[0], email: em, c: 'c2' }; }
-              list.push([id, role, '']); U.toast('Invitation sent to ' + U.user(id).name); draw();
-            } }] });
-        }
-      });
-    } };
+    var o = window.ACCESSUI(r.kb.id);
+    return { html: head('People & agents', 'Who can use this Knowledge Base or some of its documents. People get full access as Collaborator; agents can only query.', '<button type="button" class="btn btn-p" data-grant>' + I('plus') + 'Grant access</button>') + o.html, mount: o.mount };
   }
 
   window.L2P = { overview: overview, sources: sources, doc: docDetail, construction: construction, versions: versions, access: access };
