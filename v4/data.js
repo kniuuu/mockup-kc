@@ -202,24 +202,22 @@
   /* ---------- people access ---------- */
   /* Agent IDs registered with the platform (used to validate a grant); anything else is rejected */
   var AGENT_REG = { 'AGT-SVC-101': 'Credit Copilot', 'AGT-SVC-102': 'Contact Center Chatbot', 'AGT-SVC-103': 'AML Screening Agent', 'AGT-SVC-104': 'Branch Assistant', 'AGT-SVC-105': 'HR Helpdesk Bot' };
-  /* access granted to other people (full access, as Collaborator) and agents (retrieve only); docs = null means the whole KB.
+  /* one grant gives one person (Collaborator, full access) or one agent (retrieve only) access to one or more KBs;
+     each item is a KB with docs = null for the whole KB, or a list of document ids.
      Agent grants carry aid (Agent ID), name, idt ('bound' with uid, or 'anon') */
   var GRANTS = [
-    { id: 1, kb: 'credit', kind: 'user', who: 'bt', docs: null, by: 'nl', at: ago(43000) },
-    { id: 2, kb: 'credit', kind: 'user', who: 'lh', docs: null, by: 'nl', at: ago(30000) },
-    { id: 3, kb: 'credit', kind: 'user', who: 'pm', docs: ['d1', 'd7'], by: 'nl', at: ago(9000) },
-    { id: 4, kb: 'credit', kind: 'user', who: 'hn', docs: ['d4'], by: 'bt', at: ago(4400) },
-    { id: 5, kb: 'credit', kind: 'agent', aid: 'AGT-SVC-101', name: 'Credit Copilot', idt: 'bound', uid: 'U-024518', docs: null, by: 'nl', at: ago(20000) },
-    { id: 6, kb: 'credit', kind: 'agent', aid: 'AGT-SVC-102', name: 'Contact Center Chatbot', idt: 'anon', docs: ['d1', 'd2', 'd6'], by: 'nl', at: ago(7000) },
-    { id: 7, kb: 'digital', kind: 'user', who: 'bt', docs: null, by: 'nl', at: ago(60000) },
-    { id: 8, kb: 'digital', kind: 'agent', aid: 'AGT-SVC-102', name: 'Contact Center Chatbot', idt: 'anon', docs: null, by: 'nl', at: ago(12000) },
-    { id: 9, kb: 'kyc', kind: 'user', who: 'nl', docs: null, by: 'lh', at: ago(4600) },
-    { id: 10, kb: 'kyc', kind: 'agent', aid: 'AGT-SVC-103', name: 'AML Screening Agent', idt: 'anon', docs: null, by: 'lh', at: ago(50000) },
-    { id: 11, kb: 'deposit', kind: 'user', who: 'nl', docs: null, by: 'pm', at: ago(30000) },
-    { id: 12, kb: 'card', kind: 'user', who: 'nl', docs: null, by: 'pm', at: ago(2900) },
-    { id: 13, kb: 'core', kind: 'user', who: 'nl', docs: null, by: 'vd', at: ago(40000) },
-    { id: 14, kb: 'faq', kind: 'user', who: 'nl', docs: null, by: 'hn', at: ago(80000) },
-    { id: 15, kb: 'hr', kind: 'user', who: 'nl', docs: null, by: 'tm', at: ago(15000) }
+    { id: 1, kind: 'user', who: 'bt', items: [{ kb: 'credit', docs: null }, { kb: 'digital', docs: null }], by: 'nl', at: ago(43000) },
+    { id: 2, kind: 'user', who: 'lh', items: [{ kb: 'credit', docs: null }], by: 'nl', at: ago(30000) },
+    { id: 3, kind: 'user', who: 'pm', items: [{ kb: 'credit', docs: ['d1', 'd7'] }, { kb: 'digital', docs: ['d1'] }], by: 'nl', at: ago(9000) },
+    { id: 4, kind: 'user', who: 'hn', items: [{ kb: 'credit', docs: ['d4'] }], by: 'bt', at: ago(4400) },
+    { id: 5, kind: 'agent', aid: 'AGT-SVC-101', name: 'Credit Copilot', idt: 'bound', uid: 'U-024518', items: [{ kb: 'credit', docs: null }, { kb: 'digital', docs: null }], by: 'nl', at: ago(20000) },
+    { id: 6, kind: 'agent', aid: 'AGT-SVC-102', name: 'Contact Center Chatbot', idt: 'anon', items: [{ kb: 'credit', docs: ['d1', 'd2', 'd6'] }, { kb: 'digital', docs: null }], by: 'nl', at: ago(7000) },
+    { id: 9, kind: 'user', who: 'nl', items: [{ kb: 'kyc', docs: null }], by: 'lh', at: ago(4600) },
+    { id: 10, kind: 'agent', aid: 'AGT-SVC-103', name: 'AML Screening Agent', idt: 'anon', items: [{ kb: 'kyc', docs: null }], by: 'lh', at: ago(50000) },
+    { id: 11, kind: 'user', who: 'nl', items: [{ kb: 'deposit', docs: null }, { kb: 'card', docs: null }], by: 'pm', at: ago(2900) },
+    { id: 13, kind: 'user', who: 'nl', items: [{ kb: 'core', docs: null }], by: 'vd', at: ago(40000) },
+    { id: 14, kind: 'user', who: 'nl', items: [{ kb: 'faq', docs: null }], by: 'hn', at: ago(80000) },
+    { id: 15, kind: 'user', who: 'nl', items: [{ kb: 'hr', docs: null }], by: 'tm', at: ago(15000) }
   ];
 
   /* ---------- evaluation ---------- */

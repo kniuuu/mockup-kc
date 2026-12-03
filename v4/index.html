@@ -401,7 +401,7 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 2px; border-radi
 .ac-i[disabled] { cursor: not-allowed; opacity: .55; }
 .ac-empty { padding: 14px 10px; text-align: center; font-size: 13px; color: var(--fg-3); }
 .pchip { display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 10px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--surface); font-weight: 400; }
-.doc-sel { display: flex; flex-direction: column; gap: 6px; margin-top: -6px; }
+.doc-sel { display: flex; flex-direction: column; gap: 6px; }
 .doc-sel .search { width: 100%; }
 .idt { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .idt-o { display: flex; gap: 10px; align-items: flex-start; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; font-weight: 400; }
@@ -415,7 +415,16 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 2px; border-radi
 .perm-box { display: flex; gap: 10px; align-items: flex-start; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--sunken); }
 .perm-box > svg { color: var(--ok); }
 .perm-box b { font-size: 13.5px; font-weight: 600; display: block; margin: 1px 0 2px; }
-.doc-pick { max-height: 220px; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; display: flex; flex-direction: column; gap: 2px; }
+.gis { display: flex; flex-direction: column; gap: 8px; font-weight: 400; }
+.gi { border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.gi-h { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.gi .doc-sel { margin-top: 0; }
+.seg button:disabled { opacity: .45; cursor: not-allowed; }
+.seg.seg-sm button { height: 26px; font-size: 12px; padding: 0 9px; }
+.gscope { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.gscope > div { display: flex; min-width: 0; align-items: baseline; }
+.gscope a { flex: 0 1 auto; min-width: 0; } .gscope span { flex: none; max-width: 100%; white-space: pre; }
+.doc-pick { max-height: 180px; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; display: flex; flex-direction: column; gap: 2px; }
 .doc-pick label { gap: 10px; padding: 5px 0; cursor: pointer; font-weight: 400; }
 .nt .udot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: inline-block; margin-left: 6px; vertical-align: middle; }
 
@@ -464,6 +473,7 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 2px; border-radi
   .stats, .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stat:nth-child(3) { border-left: 0; } .stat:nth-child(n+3) { border-top: 1px solid var(--line); }
   .grid-2, .form-2, .set, .ro-grid, .idt { grid-template-columns: minmax(0, 1fr); }
+  .gi-h { flex-wrap: wrap; } .gi-h .seg { order: 3; width: 100%; } .gi-h .seg button { flex: 1; justify-content: center; }
   .set-nav { position: static; flex-direction: row; overflow-x: auto; }
   .toolbar .search { width: 100%; }
   .doc { padding: 20px; }
