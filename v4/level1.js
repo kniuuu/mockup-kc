@@ -10,13 +10,12 @@
   var KBACT = window.KBACT = {
     share: function (k) { shareKb(k); },
     shareDoc: function (k, d) { shareDoc(k, d); },
-    more: function (btn, k, after) {
-      var own = k.role === 'Owner', items = [
-        { label: 'Open', icon: 'arrowr', fn: function () { location.hash = 'kb-' + k.id + '-overview'; } },
-        { label: 'Share', icon: 'share', fn: function () { KBACT.share(k); } },
-        { label: 'Copy link', icon: 'link', fn: function () { copy('https://ecp.msb.com.vn/kb/' + k.id, 'Link copied'); } }, '-'];
-      items.push({ label: 'Manage access', icon: 'lock', fn: function () { location.hash = 'kb-' + k.id + '-access'; } });
-      items.push({ label: 'Edit details', icon: 'edit', fn: function () { KBACT.edit(k, after); } });
+    /* hdr: the menu in the page header (no Open / Manage access / Edit details); doc: on Document Detail, Share and Copy link act on that document */
+    more: function (btn, k, after, hdr, doc) {
+      var own = k.role === 'Owner', items = hdr ? [] : [{ label: 'Open', icon: 'arrowr', fn: function () { location.hash = 'kb-' + k.id + '-overview'; } }];
+      items.push({ label: 'Share', icon: 'share', fn: function () { doc ? KBACT.shareDoc(k, doc) : KBACT.share(k); } },
+        { label: 'Copy link', icon: 'link', fn: function () { copy('https://ecp.msb.com.vn/kb/' + k.id + (doc ? '/doc/' + doc.id : ''), 'Link copied'); } }, '-');
+      if (!hdr) items.push({ label: 'Manage access', icon: 'lock', fn: function () { location.hash = 'kb-' + k.id + '-access'; } }, { label: 'Edit details', icon: 'edit', fn: function () { KBACT.edit(k, after); } });
       items.push({ label: k.status === 'Inactive' ? 'Activate' : 'Deactivate', icon: 'eye', fn: function () { k.status = k.status === 'Inactive' ? 'Active' : 'Inactive'; U.toast(k.name + ' is now ' + k.status.toLowerCase()); (after || APP.rerender)(); } });
       if (own) {
         items.push({ label: 'Delete', icon: 'trash', danger: true, fn: function () { U.confirm({ title: 'Delete Knowledge Base?', text: '"' + esc(k.name) + '" and all its documents, knowledge and versions will be deleted for everyone. This cannot be undone.', ok: 'Delete', danger: true, fn: function () { D.KBS.splice(D.KBS.indexOf(k), 1); U.toast('Knowledge Base deleted'); location.hash === '#knowledge-bases' ? APP.rerender() : (location.hash = 'knowledge-bases'); } }); } });
@@ -56,14 +55,15 @@
       }
       function key(n) { return n.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''); }
       U.modal({ wide: true, title: 'Edit information', sub: esc(k.name), body: '<div class="form"><label class="fld">Name<input class="inp" id="ke-n" value="' + esc(k.name) + '"></label><label class="fld">Description<textarea class="ta" id="ke-d">' + esc(k.desc) + '</textarea></label>' +
-        '<div class="form-2"><label class="fld">Knowledge domain<input class="inp" id="ke-dm" value="' + esc(k.domain || '') + '"></label><label class="fld">Tags<span class="hint">Separate tags with commas</span><input class="inp" id="ke-t" value="' + esc(k.tags.join(', ')) + '"></label></div>' +
+        '<div class="form-2 fa"><div class="fld"><span class="row" style="gap:4px">Knowledge domain<span class="tipi" tabindex="0" role="img" aria-label="Đây là chế độ cấu hình Knowledge Base." data-tip="Đây là chế độ cấu hình Knowledge Base.">' + I('help') + '</span></span><select class="sel" id="ke-dm" aria-label="Knowledge domain">' + D.KB_DOMAINS.map(function (x) { return '<option' + (x === (k.domain || D.KB_DOMAINS[0]) ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></div>' +
+        '<label class="fld">Tags<input class="inp" id="ke-t" value="' + esc(k.tags.join(', ')) + '" placeholder="e.g. Tín dụng, KHDN"><span class="hint">Separate tags with commas</span></label></div>' +
         '<div class="fld fcol"><span>Metadata</span><span class="hint">Fields and formats come from Metadata Definition › Knowledge Base fields. Common fields are required for every Knowledge Base and cannot be removed.</span><div class="mtbl" data-mrows>' + mrows() + '</div><div data-mnew></div><button type="button" class="btn btn-sm" data-madd style="align-self:flex-start">' + I('plus') + 'Add field</button></div></div>',
         buttons: [{ label: 'Cancel' }, { label: 'Save', cls: 'btn-p', fn: function (sc) {
           if (!U.need(sc, '#ke-n', 'Name is required.')) return false;
           var bad = null;
           mt.forEach(function (m, i) { var f = fld(m[0]), el = sc.querySelector('[data-mv="' + i + '"]'), e = sc.querySelector('[data-merr="' + i + '"]'), miss = f && f.req && !String(m[1]).trim(); e.textContent = miss ? f.n + ' is required.' : ''; el.classList.toggle('is-err', !!miss); if (miss && bad == null) bad = el; });
           if (bad) { bad.focus(); return false; }
-          k.name = sc.querySelector('#ke-n').value.trim(); k.desc = sc.querySelector('#ke-d').value.trim(); k.domain = sc.querySelector('#ke-dm').value.trim(); k.tags = sc.querySelector('#ke-t').value.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+          k.name = sc.querySelector('#ke-n').value.trim(); k.desc = sc.querySelector('#ke-d').value.trim(); k.domain = sc.querySelector('#ke-dm').value; k.tags = sc.querySelector('#ke-t').value.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
           k.kmeta = mt.filter(function (m) { return m[0]; }).map(function (m) { return [m[0], String(m[1]).trim()]; });
           k.updated = D.NOW.toISOString(); U.toast('Information saved'); (after || APP.rerender)();
         } }],
@@ -104,7 +104,7 @@
         buttons: [{ label: 'Cancel' }, { label: 'Create', cls: 'btn-p', fn: function (sc) {
           if (!U.need(sc, '#kc-n', 'Give the Knowledge Base a name.')) return false;
           var id = 'kb' + (Date.now() % 100000), tags = sc.querySelector('#kc-t').value.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
-          D.KBS.unshift({ id: id, code: 'KB_' + String(Math.max.apply(null, D.KBS.map(function (x) { return +x.code.slice(3); })) + 1).padStart(6, '0'), name: sc.querySelector('#kc-n').value.trim(), desc: sc.querySelector('#kc-d').value.trim() || 'No description yet.', tags: tags, icon: 'db', tone: 't1', general: 'restricted', status: 'Active', ver: 'v0', owner: D.ME, role: 'Owner', updated: D.NOW.toISOString(), created: D.NOW.toISOString(), accessed: D.NOW.toISOString(), docs: 0, chunks: 0, ents: 0, rels: 0, lang: 'Vietnamese', source: sc.querySelector('#kc-s').value, fresh: true });
+          D.KBS.unshift({ id: id, domain: D.KB_DOMAINS[0], code: 'KB_' + String(Math.max.apply(null, D.KBS.map(function (x) { return +x.code.slice(3); })) + 1).padStart(6, '0'), name: sc.querySelector('#kc-n').value.trim(), desc: sc.querySelector('#kc-d').value.trim() || 'No description yet.', tags: tags, icon: 'db', tone: 't1', general: 'restricted', status: 'Active', ver: 'v0', owner: D.ME, role: 'Owner', updated: D.NOW.toISOString(), created: D.NOW.toISOString(), accessed: D.NOW.toISOString(), docs: 0, chunks: 0, ents: 0, rels: 0, lang: 'Vietnamese', source: sc.querySelector('#kc-s').value, fresh: true });
           D.DOCS[id] = [];
           D.ACT.unshift({ at: D.NOW.toISOString(), kb: id, by: D.ME, type: 'Edit', t: 'Created Knowledge Base' });
           U.toast('Knowledge Base created'); location.hash = 'kb-' + id + '-overview';

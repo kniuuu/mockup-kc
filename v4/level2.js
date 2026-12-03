@@ -7,7 +7,7 @@
   function head(t, p, acts) { return '<div class="page-h"><div><h1 style="font-size:19px">' + t + '</h1>' + (p ? '<p>' + p + '</p>' : '') + '</div>' + (acts ? '<div class="acts">' + acts + '</div>' : '') + '</div>'; }
   function unpub(k) { return k.id === 'credit' ? D.CLOG.filter(function (c) { return c.v === 'Unpublished'; }) : []; }
   function bump(v) { var m = /v(\d+)(?:\.(\d+))?/.exec(v || 'v0'); return +m[1] === 0 ? 'v1.0' : 'v' + m[1] + '.' + ((+m[2] || 0) + 1); }
-  window.L2U = { docs: docs, canEdit: canEdit, head: head, srcFilter: function (st) { SF.q = SF.type = SF.src = ''; SF.st = st; PAGER.src = 1; }, cTab: function (t) { CTAB = t; } };
+  window.L2U = { docs: docs, canEdit: canEdit, head: head, srcFilter: function (st) { SF.q = SF.st = SF.by = SF.from = SF.to = ''; SF.proc = st; PAGER.src = 1; }, cTab: function (t) { CTAB = t; } };
 
   /* ---------- publish (header action) ---------- */
   KBACT.publish = function (k) {
@@ -79,42 +79,77 @@
   });
 
   /* ---------- Sources ---------- */
-  var SF = { q: '', st: '', type: '', src: '' };
+  var SF = { q: '', st: '', by: '', from: '', to: '', proc: '' };
   function sources(r) {
-    var k = r.kb, ds = docs(k), types = {}, srcs = {};
-    ds.forEach(function (d) { types[d.type] = 1; srcs[d.src] = 1; });
-    var h = head('Sources', 'Documents in this Knowledge Base. Open a document to see its content, chunks, knowledge and history.', canEdit(k) ? (k.source.indexOf('Upload') ? '<button type="button" class="btn" data-sync>' + I('refresh') + 'Sync now</button>' : '') + '<button type="button" class="btn btn-p" data-upload>' + I('upload') + 'Upload documents</button>' : '') +
-      '<div class="toolbar"><label class="search"><span class="sr">Search documents</span>' + I('search') + '<input class="inp" id="sr-q" placeholder="Search documents" value="' + esc(SF.q) + '"></label>' +
-      '<select class="sel" id="sr-st" aria-label="Status"><option value="">All statuses</option>' + ['Published', 'Draft', 'Processing', 'Queued', 'Failed'].map(function (s) { return '<option' + (SF.st === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select>' +
-      '<select class="sel" id="sr-t" aria-label="File type"><option value="">All file types</option>' + Object.keys(types).map(function (s) { return '<option' + (SF.type === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select>' +
-      '<select class="sel" id="sr-s" aria-label="Source"><option value="">All sources</option>' + Object.keys(srcs).map(function (s) { return '<option' + (SF.src === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select><span class="grow"></span><span class="muted sm" data-sr-n></span></div>' +
-      '<div class="panel" data-sr-res></div>';
+    var k = r.kb, ds = docs(k), ups = {}, sel = {}, ed = canEdit(k);
+    ds.forEach(function (d) { ups[d.by] = 1; });
+    function vb(d) { return d.active ? '<span class="pill ok">Hiệu lực</span>' : '<span class="pill">Hết hiệu lực</span>'; }
+    var h = head('Sources', 'Documents in this Knowledge Base. Open a document to see its content, chunks, knowledge and history.', ed ? '<button type="button" class="btn btn-p" data-upload>' + I('upload') + 'Upload documents</button>' : '') +
+      '<div class="toolbar sfl"><label class="search"><span class="sr">Document name</span>' + I('search') + '<input class="inp" id="sr-q" placeholder="Search document name" value="' + esc(SF.q) + '"></label>' +
+      '<select class="sel" id="sr-st" aria-label="Status"><option value="">All statuses</option><option value="on"' + (SF.st === 'on' ? ' selected' : '') + '>Hiệu lực</option><option value="off"' + (SF.st === 'off' ? ' selected' : '') + '>Hết hiệu lực</option></select>' +
+      '<select class="sel" id="sr-by" aria-label="Uploaded by"><option value="">Uploaded by: anyone</option>' + Object.keys(ups).map(function (u) { return '<option value="' + u + '"' + (SF.by === u ? ' selected' : '') + '>' + esc(U.user(u).name) + '</option>'; }).join('') + '</select>' +
+      '<div class="drange" role="group" aria-label="Updated between"><span class="xs muted">Updated</span><input class="inp" type="date" id="sr-from" aria-label="Updated from" value="' + SF.from + '"><span class="faint">–</span><input class="inp" type="date" id="sr-to" aria-label="Updated to" value="' + SF.to + '"></div>' +
+      '<span data-sr-proc></span><button type="button" class="btn btn-g btn-sm" data-srclear>Clear filters</button><span class="grow"></span><span class="muted sm" data-sr-n></span></div>' +
+      '<div class="bulk" data-bulk hidden></div><div class="panel" data-sr-res></div>';
     return { html: h, mount: function (root) {
-      var box = root.querySelector('[data-sr-res]');
+      var box = root.querySelector('[data-sr-res]'), bulk = root.querySelector('[data-bulk]');
+      function day(iso) { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(iso)); }
+      function filtered() { var q = SF.q.toLowerCase(); return ds.filter(function (d) { var dd = day(d.updated); return (!q || d.name.toLowerCase().indexOf(q) !== -1) && (!SF.st || d.active === (SF.st === 'on')) && (!SF.by || d.by === SF.by) && (!SF.from || dd >= SF.from) && (!SF.to || dd <= SF.to) && (!SF.proc || d.status === SF.proc); }); }
+      function picked() { return ds.filter(function (d) { return sel[d.id]; }); }
+      function drawBulk() {
+        var p = picked(), one = p.length === 1, tip = 'Select one document to use this action';
+        function btn(key, icon, label, single, danger) { var off = single && !one; return '<span' + (off ? ' class="tipw" data-tip="' + (key === 'edit' ? 'Select one document to edit' : tip) + '" tabindex="0"' : '') + '><button type="button" class="btn btn-sm' + (danger ? ' btn-g btn-d' : '') + '" data-ba="' + key + '"' + (off ? ' disabled' : '') + '>' + I(icon) + label + '</button></span>'; }
+        bulk.hidden = !p.length;
+        bulk.innerHTML = '<b class="sm">' + p.length + ' selected</b>' + (ed ? btn('edit', 'edit', 'Edit', true) : '') + btn('history', 'clock', 'View history', true) + btn('share', 'share', 'Share', true) + (ed ? btn('reprocess', 'refresh', 'Reprocess') + btn('remove', 'trash', 'Remove from KB', false, true) : '') + '<span class="grow"></span><button type="button" class="btn btn-g btn-sm" data-ba="none">Clear selection</button>';
+      }
       function draw() {
-        var q = SF.q.toLowerCase(), list = ds.filter(function (d) { return (!q || d.name.toLowerCase().indexOf(q) !== -1) && (!SF.st || d.status === SF.st) && (!SF.type || d.type === SF.type) && (!SF.src || d.src === SF.src); });
-        var pg = PAGER.src || 1, size = 10; if ((pg - 1) * size >= list.length) pg = 1;
+        var list = filtered(), pg = PAGER.src || 1, size = 10; if ((pg - 1) * size >= list.length) pg = 1;
+        var page = list.slice((pg - 1) * size, pg * size), any = SF.q || SF.st || SF.by || SF.from || SF.to || SF.proc;
         root.querySelector('[data-sr-n]').textContent = list.length + ' document' + (list.length === 1 ? '' : 's');
-        if (!ds.length) { box.innerHTML = '<div class="empty"><span class="ico-sq" style="width:40px;height:40px">' + I('file') + '</span><b>No documents yet</b><span class="sm">Upload files or connect a source to start building this Knowledge Base.</span>' + (canEdit(k) ? '<button type="button" class="btn btn-p btn-sm" data-upload style="margin-top:6px">' + I('upload') + 'Upload documents</button>' : '') + '</div>'; return; }
-        box.innerHTML = list.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Name</th><th>Status</th><th>Version</th><th>Source</th><th class="n">Chunks</th><th>Updated</th><th><span class="sr">Actions</span></th></tr></thead><tbody>' + list.slice((pg - 1) * size, pg * size).map(function (d) {
-          return '<tr class="click" data-doc="' + d.id + '"><td style="min-width:300px"><div class="row" style="gap:10px"><span class="faint">' + I('file') + '</span><div class="grow"><div class="ttl trunc">' + esc(d.name) + '</div><div class="xs faint">' + d.type + ' · ' + d.pages + ' pages · ' + d.size + '</div></div></div></td><td>' + U.st(d.status) + '</td><td><span class="ver">' + d.ver + '</span></td><td class="muted">' + esc(d.src) + '</td><td class="n">' + (d.chunks ? U.num(d.chunks) : '—') + '</td><td style="white-space:nowrap"><div>' + U.rel(d.updated) + '</div><div class="xs faint">' + esc(U.user(d.by).name) + '</div></td><td class="act"><button type="button" class="btn btn-g btn-i btn-sm" data-dm="' + d.id + '" aria-label="More actions for ' + esc(d.name) + '">' + I('more') + '</button></td></tr>';
+        root.querySelector('[data-srclear]').hidden = !any;
+        root.querySelector('[data-sr-proc]').innerHTML = SF.proc ? '<span class="fchip">Processing: ' + esc(SF.proc) + '<button type="button" data-srproc aria-label="Remove processing filter">' + I('x') + '</button></span>' : '';
+        drawBulk();
+        if (!ds.length) { box.innerHTML = '<div class="empty"><span class="ico-sq" style="width:40px;height:40px">' + I('file') + '</span><b>No documents yet</b><span class="sm">Upload files or connect a source to start building this Knowledge Base.</span>' + (ed ? '<button type="button" class="btn btn-p btn-sm" data-upload style="margin-top:6px">' + I('upload') + 'Upload documents</button>' : '') + '</div>'; return; }
+        var all = page.length && page.every(function (d) { return sel[d.id]; });
+        box.innerHTML = list.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th class="cb"><input type="checkbox" data-sall aria-label="Select all on this page"' + (all ? ' checked' : '') + '></th><th>Document name</th><th>Status</th><th>Uploaded by</th><th>Updated</th><th>Actions</th></tr></thead><tbody>' + page.map(function (d) {
+          return '<tr class="click' + (sel[d.id] ? ' is-sel' : '') + '" data-doc="' + d.id + '"><td class="cb"><input type="checkbox" data-sel="' + d.id + '" aria-label="Select ' + esc(d.name) + '"' + (sel[d.id] ? ' checked' : '') + '></td>' +
+            '<td style="min-width:300px"><div class="row" style="gap:10px"><span class="ftype">' + I('file') + '<b>' + esc(d.type) + '</b></span><div class="grow" style="min-width:0"><a class="ttl trunc dlink" href="#kb-' + k.id + '-doc-' + d.id + '">' + esc(d.name) + '</a><div class="xs faint">' + d.type + ' · ' + d.pages + ' pages · ' + d.size + (d.status === 'Failed' ? ' · <span style="color:var(--err)">Processing failed</span>' : d.status === 'Processing' || d.status === 'Queued' ? ' · Processing' : '') + '</div></div></div></td>' +
+            '<td data-vb="' + d.id + '">' + vb(d) + '</td><td style="white-space:nowrap">' + U.who(d.by) + '</td><td style="white-space:nowrap" class="tnum">' + window.UPF(d.updated) + '</td>' +
+            '<td><button type="button" class="switch" role="switch" data-act="' + d.id + '" aria-checked="' + d.active + '" aria-label="' + (d.active ? 'Hiệu lực' : 'Hết hiệu lực') + ': ' + esc(d.name) + '"' + (ed ? '' : ' disabled') + '></button></td></tr>';
         }).join('') + '</tbody></table></div>' + U.pager(list.length, pg, size, 'src') : '<div class="empty"><b>No documents match</b><button type="button" class="btn btn-sm" data-srclear style="margin-top:6px">Clear filters</button></div>';
       }
       draw();
       root.querySelector('#sr-q').addEventListener('input', function (e) { SF.q = e.target.value; PAGER.src = 1; draw(); });
-      [['#sr-st', 'st'], ['#sr-t', 'type'], ['#sr-s', 'src']].forEach(function (x) { root.querySelector(x[0]).onchange = function (e) { SF[x[1]] = e.target.value; PAGER.src = 1; draw(); }; });
+      [['#sr-st', 'st'], ['#sr-by', 'by'], ['#sr-from', 'from'], ['#sr-to', 'to']].forEach(function (x) { root.querySelector(x[0]).onchange = function (e) { SF[x[1]] = e.target.value; PAGER.src = 1; draw(); }; });
+      function go(d, tab) { DOCTAB = tab; location.hash = 'kb-' + k.id + '-doc-' + d.id; }
+      root.addEventListener('change', function (e) {
+        var t = e.target;
+        if (t.dataset.sel) { if (t.checked) sel[t.dataset.sel] = 1; else delete sel[t.dataset.sel]; draw(); }
+        if (t.hasAttribute('data-sall')) { var list = filtered(), pg = PAGER.src || 1; list.slice((pg - 1) * 10, pg * 10).forEach(function (d) { if (t.checked) sel[d.id] = 1; else delete sel[d.id]; }); draw(); }
+      });
       root.addEventListener('click', function (e) {
         var b;
         if (e.target.closest('[data-upload]')) return upload(k);
-        if (e.target.closest('[data-sync]')) { startJob(k, 'Incremental sync · ' + k.source, ['Quy định cho vay hợp vốn', 'Danh mục ngành hạn chế cấp tín dụng'], 'Manual'); U.toast('Sync started. Follow progress in Construction.'); return; }
-        if (e.target.closest('[data-srclear]')) { SF.q = SF.st = SF.type = SF.src = ''; APP.rerender(); return; }
-        if ((b = e.target.closest('[data-dm]'))) {
-          e.stopPropagation(); var d = ds.filter(function (x) { return x.id === b.getAttribute('data-dm'); })[0];
-          var items = [{ label: 'Open', icon: 'arrowr', fn: function () { DOCTAB = 'preview'; location.hash = 'kb-' + k.id + '-doc-' + d.id; } }, { label: 'View history', icon: 'clock', fn: function () { DOCTAB = 'history'; location.hash = 'kb-' + k.id + '-doc-' + d.id; } }, { label: 'Share', icon: 'share', fn: function () { KBACT.shareDoc(k, d); } }];
-          if (canEdit(k)) items.push({ label: 'Reprocess', icon: 'refresh', fn: function () { d.status = 'Processing'; startJob(k, 'Reprocess · 1 document', [d.name], 'Manual'); U.toast('Reprocessing "' + d.name + '"'); draw(); } }, '-', { label: 'Remove from KB', icon: 'trash', danger: true, fn: function () { U.confirm({ title: 'Remove document?', text: '"' + esc(d.name) + '" and the knowledge extracted from it will be removed when you publish the next version.', ok: 'Remove', danger: true, fn: function () { ds.splice(ds.indexOf(d), 1); D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, act: 'Removed', obj: 'Document', target: d.name, v: 'Unpublished' }); U.toast('Document removed'); draw(); } }); } });
-          U.menu(b, items); return;
+        if (e.target.closest('[data-srclear]')) { SF.q = SF.st = SF.by = SF.from = SF.to = SF.proc = ''; APP.rerender(); return; }
+        if (e.target.closest('[data-srproc]')) { SF.proc = ''; draw(); return; }
+        if (e.target.closest('.cb')) return;
+        if ((b = e.target.closest('[data-act]'))) {
+          e.stopPropagation(); if (b.disabled) return; var d = ds.filter(function (x) { return x.id === b.getAttribute('data-act'); })[0], on = !d.active;
+          U.confirm({ title: on ? 'Set document to Hiệu lực?' : 'Set document to Hết hiệu lực?', text: on ? '"' + esc(d.name) + '" will be used again for search, Q&amp;A and APIs in this Knowledge Base.' : '"' + esc(d.name) + '" will no longer be used for search, Q&amp;A and APIs in this Knowledge Base. Its content and history are kept, and you can turn it back on at any time.', ok: on ? 'Set Hiệu lực' : 'Set Hết hiệu lực', danger: !on, fn: function () {
+            d.active = on; D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, act: 'Updated', obj: 'Document', target: d.name + ': ' + (on ? 'Hiệu lực' : 'Hết hiệu lực'), v: 'Unpublished' }); U.toast('"' + d.name + '" is now ' + (on ? 'Hiệu lực' : 'Hết hiệu lực')); draw(); } });
+          return;
         }
-        if ((b = e.target.closest('[data-doc]'))) { DOCTAB = 'preview'; location.hash = 'kb-' + k.id + '-doc-' + b.getAttribute('data-doc'); }
+        if ((b = e.target.closest('[data-ba]'))) {
+          var a = b.getAttribute('data-ba'), p = picked(), d0 = p[0];
+          if (a === 'none') { sel = {}; draw(); return; }
+          if (a === 'edit') { if (window.CCDOC) window.CCDOC(d0.id); location.hash = 'kb-' + k.id + '-content'; return; }
+          if (a === 'history') return go(d0, 'history');
+          if (a === 'share') return KBACT.shareDoc(k, d0);
+          if (a === 'reprocess') { p.forEach(function (d) { d.status = 'Processing'; }); startJob(k, 'Reprocess · ' + p.length + ' document' + (p.length > 1 ? 's' : ''), p.map(function (d) { return d.name; }), 'Manual'); U.toast('Reprocessing ' + p.length + ' document' + (p.length > 1 ? 's' : '')); sel = {}; draw(); return; }
+          if (a === 'remove') { U.confirm({ title: 'Remove ' + (p.length > 1 ? p.length + ' documents' : 'document') + '?', text: (p.length > 1 ? 'These documents' : '"' + esc(d0.name) + '"') + ' and the knowledge extracted from ' + (p.length > 1 ? 'them' : 'it') + ' will be removed when you publish the next version.', ok: 'Remove', danger: true, fn: function () { p.forEach(function (d) { ds.splice(ds.indexOf(d), 1); D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, act: 'Removed', obj: 'Document', target: d.name, v: 'Unpublished' }); }); k.docs = ds.length; sel = {}; U.toast(p.length > 1 ? p.length + ' documents removed' : 'Document removed'); draw(); } }); return; }
+        }
+        if (e.target.closest('.dlink')) { e.preventDefault(); }
+        if ((b = e.target.closest('[data-doc]'))) go({ id: b.getAttribute('data-doc') }, 'preview');
       });
     } };
   }
@@ -168,13 +203,11 @@
     var k = r.kb, d = docs(k).filter(function (x) { return x.id === r.doc; })[0];
     if (!d) return { crumb: 'Not found', html: '<div class="panel empty"><b>Document not found</b><span class="sm">It may have been removed.</span><a class="btn btn-sm" href="#kb-' + k.id + '-sources">Back to Sources</a></div>' };
     var tabs = [['preview', 'Preview'], ['chunks', 'Chunks'], ['graph', 'Knowledge Graph'], ['metadata', 'Metadata'], ['history', 'History']];
-    var acts = '<button type="button" class="btn" data-dshare>' + I('share') + 'Share</button>' + (d.draft && canEdit(k) ? '<button type="button" class="btn btn-g btn-d" data-dcancel>Cancel draft</button><button type="button" class="btn btn-p" data-dpub>' + I('send') + 'Publish version</button>' : '');
-    var h = '<a class="back-link" href="#kb-' + k.id + '-sources" style="align-self:flex-start;margin:-6px 0 -8px -10px">' + I('arrowl') + 'Sources</a>' +
-      '<div class="page-h"><span class="ico-sq" style="width:40px;height:40px">' + I('file') + '</span><div class="grow"><div class="row wrap" style="gap:10px"><h1 style="font-size:19px">' + esc(d.name) + '</h1>' + U.st(d.status) + '<span class="ver">' + d.ver + '</span></div><p class="sm">' + d.type + ' · ' + d.pages + ' pages · ' + d.size + ' · ' + esc(d.src) + ' · updated ' + U.rel(d.updated) + ' by ' + esc(U.user(d.by).name) + '</p></div><div class="acts">' + acts + '</div></div>' +
+    var h = '' +
       (d.draft ? '<div class="panel row" style="padding:10px 14px;background:var(--warn-soft);border-color:transparent;color:var(--warn)">' + I('edit') + '<span class="sm grow" style="color:var(--fg)">You are viewing a draft. Search and APIs still use the published version until you publish.</span></div>' : '') +
       (d.err ? '<div class="panel row" style="padding:10px 14px;background:var(--err-soft);border-color:transparent;color:var(--err)">' + I('alert') + '<span class="sm grow" style="color:var(--fg)">' + esc(d.err) + '</span>' + (canEdit(k) ? '<button type="button" class="btn btn-sm" data-dre>Reprocess with OCR</button>' : '') + '</div>' : '') +
       '<div class="tabs" role="tablist">' + tabs.map(function (t) { return '<button type="button" role="tab" data-dt="' + t[0] + '" aria-selected="' + (DOCTAB === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div><div data-dbody></div>';
-    return { crumb: d.name, html: h, mount: function (root) {
+    return { crumb: d.name, doc: d, html: h, mount: function (root) {
       var body = root.querySelector('[data-dbody]');
       function draw() {
         root.querySelectorAll('[data-dt]').forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-dt') === DOCTAB); });
@@ -216,7 +249,6 @@
         if ((b = e.target.closest('[data-pc]'))) { DSEL = b.getAttribute('data-pc'); DOCTAB = 'chunks'; draw(); return; }
         if ((b = e.target.closest('[data-cs]'))) { DSEL = b.getAttribute('data-cs'); draw(); return; }
         if ((b = e.target.closest('[data-cex]'))) { var c = D.CHUNKS.filter(function (x) { return x.id === DSEL; })[0] || D.CHUNKS[0]; c.ex = !c.ex; b.setAttribute('aria-checked', !c.ex); U.toast(c.ex ? 'Chunk excluded from search' : 'Chunk included in search'); return; }
-        if (e.target.closest('[data-dshare]')) return KBACT.shareDoc(k, d);
         if (e.target.closest('[data-msave]')) { D.META.forEach(function (m) { var el = root.querySelector('#dm-' + m.k); if (el) D.DOCMETA[m.k] = el.value; }); markDraft(k, d, 'Metadata'); return; }
         if (e.target.closest('[data-dre]')) { d.status = 'Processing'; d.err = ''; startJob(k, 'Reprocess with OCR · 1 document', [d.name], 'Manual'); U.toast('Reprocessing started'); APP.rerender(); return; }
         if (e.target.closest('[data-dcancel]')) { U.confirm({ title: 'Cancel draft?', text: 'Your unpublished changes to this document will be discarded.', ok: 'Discard draft', danger: true, fn: function () { d.draft = false; d.status = 'Published'; d.ver = d.ver.replace(' draft', '').replace(/\d+/, function (x) { return +x - 1; }); U.toast('Draft discarded'); APP.rerender(); } }); return; }

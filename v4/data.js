@@ -60,6 +60,9 @@
   setSt('card', 'd3', 'Failed', { err: 'File is password-protected. Upload an unlocked copy.', updated: ago(7100) });
   setSt('core', 'd2', 'Failed', { err: 'Extraction timed out after 15 minutes. Retry or split the document.' });
   DOCS.credit.filter(function (d) { return d.id === 'd8'; })[0].updated = ago(95);
+  /* validity (Hiệu lực / Hết hiệu lực): whether the document is still used in the KB; separate from publish and processing status */
+  Object.keys(DOCS).forEach(function (kb) { DOCS[kb].forEach(function (d) { d.active = true; }); });
+  [['credit', 'd4'], ['credit', 'd12'], ['kyc', 'd3'], ['digital', 'd2']].forEach(function (x) { var d = DOCS[x[0]].filter(function (y) { return y.id === x[1]; })[0]; if (d) d.active = false; });
 
   /* ---------- sample document content (d1) as chunks ---------- */
   var CHUNKS = [
@@ -353,8 +356,10 @@
     faq: ['Ngân hàng số', []],
     hr: ['Nhân sự', [['applies_to', 'All staff'], ['data_class', 'Internal']]]
   };
-  KBS.forEach(function (k, i) { var x = KBINFO[k.id] || ['', []]; k.domain = x[0]; k.kmeta = x[1]; k.code = 'KB_' + String(1234 + i).padStart(6, '0'); });
+  /* Knowledge domain = KB configuration mode (dropdown); Enterprise Knowledge Graph is the default */
+  var KB_DOMAINS = ['Enterprise Knowledge Graph'];
+  KBS.forEach(function (k, i) { var x = KBINFO[k.id] || ['', []]; k.domain = KB_DOMAINS[0]; k.kmeta = x[1]; k.code = 'KB_' + String(1234 + i).padStart(6, '0'); });
   /* Knowledge quality bands (pass rate %, configured): >= good is Good, >= fair is Needs improvement, below is Poor */
   var QUALITY = { good: 80, fair: 60 };
-  window.ECP = { KBFIELDS: KBFIELDS, QUALITY: QUALITY, ISSUE_KB: ISSUE_KB, EVAL_KB: EVAL_KB, SERIES: SERIES, SLA: SLA, INFLIGHT: INFLIGHT, FEED: FEED, NOW: NOW, USERS: USERS, ME: 'nl', KBS: KBS, DOCS: DOCS, CHUNKS: CHUNKS, TYPES: TYPES, NODES: NODES, EDGES: EDGES, ONT: ONT, META: META, DOCMETA: DOCMETA, ISSUES: ISSUES, JOBS: JOBS, HIST: HIST, VERS: VERS, CLOG: CLOG, WS: WS, AGENT_REG: AGENT_REG, GRANTS: GRANTS, APIS: APIS, CRIT: CRIT, QS: QS, GOLDEN: GOLDEN, ACT: ACT, NOTI: NOTI, ago: ago };
+  window.ECP = { KB_DOMAINS: KB_DOMAINS, KBFIELDS: KBFIELDS, QUALITY: QUALITY, ISSUE_KB: ISSUE_KB, EVAL_KB: EVAL_KB, SERIES: SERIES, SLA: SLA, INFLIGHT: INFLIGHT, FEED: FEED, NOW: NOW, USERS: USERS, ME: 'nl', KBS: KBS, DOCS: DOCS, CHUNKS: CHUNKS, TYPES: TYPES, NODES: NODES, EDGES: EDGES, ONT: ONT, META: META, DOCMETA: DOCMETA, ISSUES: ISSUES, JOBS: JOBS, HIST: HIST, VERS: VERS, CLOG: CLOG, WS: WS, AGENT_REG: AGENT_REG, GRANTS: GRANTS, APIS: APIS, CRIT: CRIT, QS: QS, GOLDEN: GOLDEN, ACT: ACT, NOTI: NOTI, ago: ago };
 })();

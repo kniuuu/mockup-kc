@@ -209,8 +209,9 @@
 
   /* =================== Quality › Content & Chunks =================== */
   var CDOC = 'd1', CSEL = null, CQ = '';
+  window.CCDOC = function (id) { CDOC = id; CSEL = null; CQ = ''; };
   function content(r) {
-    var k = r.kb, ds = L.docs(k).filter(function (d) { return d.chunks; });
+    var k = r.kb, ds = L.docs(k).filter(function (d) { return d.chunks || d.id === CDOC; });
     if (!ds.length) return { html: L.head('Content & Chunks', '') + '<div class="panel empty"><b>No processed documents yet</b><span class="sm">Content and chunks appear after documents are processed.</span></div>' };
     if (!ds.some(function (d) { return d.id === CDOC; })) CDOC = ds[0].id;
     var h = L.head('Content & Chunks', 'How each document was split into chunks, and what each chunk contains.') + '<div class="split l"><div class="panel" style="min-width:0"><div class="panel-h"><label class="search grow"><span class="sr">Search documents</span>' + I('search') + '<input class="inp inp-sm" id="cc-q" placeholder="Search documents" value="' + esc(CQ) + '"></label></div><div class="list" data-cdl style="max-height:620px;overflow:auto"></div></div><div data-cbody style="min-width:0"></div></div>';
@@ -218,6 +219,7 @@
       function list() { var q = norm(CQ); root.querySelector('[data-cdl]').innerHTML = ds.filter(function (d) { return !q || norm(d.name).indexOf(q) !== -1; }).map(function (d) { return '<button type="button" class="li" data-cd="' + d.id + '" style="' + (d.id === CDOC ? 'background:var(--accent-soft)' : '') + '"><span class="faint">' + I('file') + '</span><div class="grow"><div class="sm trunc" style="font-weight:' + (d.id === CDOC ? 600 : 500) + '">' + esc(d.name) + '</div><div class="xs faint">' + U.num(d.chunks) + ' chunks · ' + d.pages + ' pages</div></div></button>'; }).join(''); }
       function draw() {
         var d = ds.filter(function (x) { return x.id === CDOC; })[0];
+        if (!d.chunks) { root.querySelector('[data-cbody]').innerHTML = '<div class="panel empty"><b>' + esc(d.name) + '</b><span class="sm">' + (d.status === 'Failed' ? 'Processing failed, so there is no content to edit. Reprocess the document first.' : 'Content and chunks appear when processing finishes.') + '</span></div>'; return; }
         root.querySelector('[data-cbody]').innerHTML = '<section class="panel"><div class="panel-h" style="flex-wrap:wrap"><div class="grow"><b>' + esc(d.name) + '</b><div class="xs faint">' + U.num(d.chunks) + ' chunks · avg. 180 tokens · showing first ' + D.CHUNKS.length + '</div></div><a class="btn btn-sm" href="#kb-' + k.id + '-doc-' + d.id + '">' + I('ext') + 'Open document</a></div><div class="panel-b" style="display:flex;flex-direction:column;gap:10px">' + D.CHUNKS.map(function (c) {
           var on = c.id === CSEL, ents = D.NODES.filter(function (n) { return n.ch === c.id; });
           return '<button type="button" data-cc="' + c.id + '" style="text-align:left;font:inherit;border:1px solid ' + (on ? 'var(--accent)' : 'var(--line)') + ';background:' + (on ? 'var(--accent-soft)' : 'var(--surface)') + ';border-radius:10px;padding:12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:6px' + (c.ex ? ';opacity:.55' : '') + '"><span class="row"><span class="mono" style="font-weight:500">' + c.id + '</span><span class="sm muted grow trunc">' + esc(c.h) + '</span><span class="xs faint">p.' + c.p + ' · ' + c.tok + ' tokens' + (ents.length ? ' · ' + ents.length + ' entities' : '') + (c.ex ? ' · excluded' : '') + '</span></span><span class="sm">' + esc(c.t) + '</span>' +

@@ -104,7 +104,7 @@
       if (r.page === 'overview') cr[1] = [k.name];
       if (r.page !== 'doc' && !lab[1] && r.page !== 'overview') cr[cr.length - 1] = [lab[0]];
       top.innerHTML = topbar(cr);
-      view(kbHeader(k) + '<div class="page">' + out.html + '</div>');
+      view((out.doc ? docHeader(k, out.doc) : kbHeader(k)) + '<div class="page">' + out.html + '</div>');
       document.title = k.name + ' · ' + (lab[1] || lab[0]) + ' · ECP';
       k.accessed = D.NOW.toISOString();
     }
@@ -118,8 +118,18 @@
     var canPub = k.role === 'Owner' || k.role === 'Collaborator';
     return '<div class="kbh"><div class="kbh-in"><span class="kb-ico lg ' + k.tone + '">' + I(k.icon) + '</span><div class="grow"><div class="row wrap" style="gap:10px"><h1 class="trunc">' + esc(k.name) + '</h1>' + U.st(k.status) + '</div>' +
       '<div class="meta"><span class="kbid">KB ID: ' + esc(k.code) + '<button type="button" class="kbid-c" data-kbcopy="' + esc(k.code) + '" title="Copy KB ID" aria-label="Copy KB ID">' + I('copy') + '</button></span><span>' + I('branch') + 'Published <b style="font-weight:600;color:var(--fg)">' + k.ver + '</b></span><span>' + I('clock') + 'Updated ' + U.rel(k.updated) + '</span><span>' + I('user') + 'Owner: ' + esc(U.user(k.owner).name) + '</span></div></div>' +
-      '<div class="acts row"><button type="button" class="btn" data-kbshare>' + I('share') + '<span class="lbl">Share</span></button>' + (canPub ? '<button type="button" class="btn btn-p" data-kbpublish>' + I('send') + '<span class="lbl">Publish</span></button>' : '') + '<button type="button" class="btn btn-i" data-kbmore aria-label="More actions">' + I('more') + '</button></div></div></div>';
+      '<div class="acts row">' + (canPub ? '<button type="button" class="btn btn-p" data-kbpublish>' + I('send') + '<span class="lbl">Publish</span></button>' : '') + '<button type="button" class="btn btn-i" data-kbmore aria-label="More actions">' + I('more') + '</button></div></div></div>';
   }
+
+  /* Document Detail: the header shows the open document instead of the KB (breadcrumb still names the KB) */
+  var UPF = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Ho_Chi_Minh' });
+  function docHeader(k, d) {
+    var canPub = k.role === 'Owner' || k.role === 'Collaborator', ed = canPub;
+    return '<div class="kbh"><div class="kbh-in"><span class="kb-ico lg ft" title="' + esc(d.type) + ' file">' + I('file') + '<b>' + esc(d.type) + '</b></span><div class="grow"><div class="row wrap" style="gap:8px"><h1 class="trunc">' + esc(d.name) + '</h1>' + U.st(d.draft ? 'Draft' : d.status) + '<span class="ver">' + esc(d.ver) + '</span></div>' +
+      '<div class="meta"><span>' + I('file') + esc(d.type) + '</span>' + (d.pages ? '<span>' + d.pages + ' pages</span>' : '') + '<span>' + esc(d.size) + '</span><span>' + I('db') + esc(d.src) + '</span><span>' + I('user') + 'Uploaded by ' + esc(U.user(d.by).name) + '</span><span>' + I('clock') + 'Updated ' + UPF.format(new Date(d.updated)).replace(',', '') + '</span></div></div>' +
+      '<div class="acts row">' + (d.draft && ed ? '<button type="button" class="btn btn-g btn-d" data-dcancel>Cancel draft</button><button type="button" class="btn" data-dpub>' + I('send') + '<span class="lbl">Publish version</span></button>' : '') + (canPub ? '<button type="button" class="btn btn-p" data-kbpublish>' + I('send') + '<span class="lbl">Publish</span></button>' : '') + '<button type="button" class="btn btn-i" data-kbmore aria-label="More actions">' + I('more') + '</button></div></div></div>';
+  }
+  window.UPF = function (iso) { return UPF.format(new Date(iso)).replace(',', ''); };
 
   /* ---------- global events ---------- */
   document.addEventListener('click', function (e) {
@@ -146,7 +156,7 @@
     if ((b = t.closest('[data-bell]'))) { U.closeMenu(); bellOpen ? closeBell() : openBell(b); return; }
     if (t.closest('[data-kbshare]')) return window.KBACT.share(parse().kb);
     if (t.closest('[data-kbpublish]')) return window.KBACT.publish(parse().kb);
-    if ((b = t.closest('[data-kbmore]'))) return window.KBACT.more(b, parse().kb);
+    if ((b = t.closest('[data-kbmore]'))) { var pr = parse(); return window.KBACT.more(b, pr.kb, null, true, pr.doc ? window.L2U.docs(pr.kb).filter(function (x) { return x.id === pr.doc; })[0] : null); }
     if ((b = t.closest('[data-pg]')) && window.PAGER) { var p = b.getAttribute('data-pg').split(':'); window.PAGER[p[0]] = +p[1]; render(); return; }
   });
   /* ---------- KB switcher: search accessible KBs by name, open one's Overview, or create a new KB ---------- */
