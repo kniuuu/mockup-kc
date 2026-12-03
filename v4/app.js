@@ -86,7 +86,7 @@
     setTheme: function (t) { theme = t; U.save('theme', t); applyTheme(); }, theme: function () { return theme; }
   };
   function render() {
-    timers.forEach(clearInterval); timers = []; U.closeMenu(); U.closeAll(); closeBell();
+    timers.forEach(clearInterval); timers = []; U.closeMenu(); U.closeAll(); closeBell(); closeKbPop();
     var r = parse(), out;
     app.classList.toggle('is-collapsed', !!S.collapsed); app.classList.remove('is-mopen');
     if (r.lvl === 1) {
@@ -117,7 +117,7 @@
   function kbHeader(k) {
     var canPub = k.role === 'Owner' || k.role === 'Collaborator';
     return '<div class="kbh"><div class="kbh-in"><span class="kb-ico lg ' + k.tone + '">' + I(k.icon) + '</span><div class="grow"><div class="row wrap" style="gap:10px"><h1 class="trunc">' + esc(k.name) + '</h1>' + U.st(k.status) + '</div>' +
-      '<div class="meta"><span>' + I('branch') + 'Published <b style="font-weight:600;color:var(--fg)">' + k.ver + '</b></span><span>' + I('user') + 'Owner: ' + esc(U.user(k.owner).name) + '</span><span>' + I('clock') + 'Updated ' + U.rel(k.updated) + '</span><span>' + I('lock') + 'Your role: ' + k.role + '</span></div></div>' +
+      '<div class="meta"><span>' + I('branch') + 'Published <b style="font-weight:600;color:var(--fg)">' + k.ver + '</b></span><span>' + I('clock') + 'Updated ' + U.rel(k.updated) + '</span><span>' + I('lock') + 'Your role: ' + k.role + '</span></div></div>' +
       '<div class="acts row"><button type="button" class="btn" data-kbshare>' + I('share') + '<span class="lbl">Share</span></button>' + (canPub ? '<button type="button" class="btn btn-p" data-kbpublish>' + I('send') + '<span class="lbl">Publish</span></button>' : '') + '<button type="button" class="btn btn-i" data-kbmore aria-label="More actions">' + I('more') + '</button></div></div></div>';
   }
 
@@ -132,11 +132,7 @@
       var g = b.getAttribute('data-grp'), grp = b.parentNode, open = !grp.classList.contains('is-open');
       grp.classList.toggle('is-open', open); b.setAttribute('aria-expanded', open); S.open[g] = open; U.save('open', S.open); return;
     }
-    if ((b = t.closest('[data-kbswitch]'))) {
-      var r = parse();
-      U.menu(b, [{ h: 'Switch Knowledge Base' }].concat(D.KBS.slice().sort(function (a, c) { return c.accessed < a.accessed ? -1 : 1; }).slice(0, 6).map(function (k) { return { label: k.name, on: k.id === r.kb.id, fn: function () { location.hash = 'kb-' + k.id + '-' + (r.page === 'doc' ? 'sources' : r.page); } }; }), ['-', { label: 'All Knowledge Bases', icon: 'db', fn: function () { location.hash = 'knowledge-bases'; } }]));
-      return;
-    }
+    if ((b = t.closest('[data-kbswitch]'))) { U.closeMenu(); closeBell(); kbPop ? closeKbPop() : openKbPop(b); return; }
     if ((b = t.closest('[data-me]'))) {
       var u = U.user(D.ME), lang = (window.PREF && window.PREF.lang) || 'English';
       function setLang(l) { if (window.PREF) window.PREF.lang = l; U.save('lang', l); U.toast(l === 'Tiếng Việt' ? 'Đã chuyển sang Tiếng Việt' : 'Language set to English'); }
@@ -152,6 +148,30 @@
     if ((b = t.closest('[data-kbmore]'))) return window.KBACT.more(b, parse().kb);
     if ((b = t.closest('[data-pg]')) && window.PAGER) { var p = b.getAttribute('data-pg').split(':'); window.PAGER[p[0]] = +p[1]; render(); return; }
   });
+  /* ---------- KB switcher: search accessible KBs by name, open one's Overview, or create a new KB ---------- */
+  var kbPop = null;
+  function closeKbPop() { if (kbPop) { kbPop.remove(); kbPop = null; } }
+  function openKbPop(anchor) {
+    var cur = parse().kb, el = document.createElement('div'); el.className = 'npop kbpop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Switch Knowledge Base');
+    el.innerHTML = '<div class="kbpop-s"><label class="search"><span class="sr">Search KB by name</span>' + I('search') + '<input class="inp" id="kbp-q" placeholder="Search KB by name..." autocomplete="off"></label></div><div class="kbpop-l" role="listbox"></div><div class="kbpop-f"><button type="button" class="btn btn-p btn-sm" data-kbpnew>' + I('plus') + 'Create Knowledge Base</button></div>';
+    function list(q) {
+      q = (q || '').toLowerCase().trim();
+      var ks = D.KBS.filter(function (k) { return !q || k.name.toLowerCase().indexOf(q) !== -1; }).sort(function (a, c) { return a.id === cur.id ? -1 : c.id === cur.id ? 1 : c.accessed < a.accessed ? -1 : 1; });
+      el.querySelector('.kbpop-l').innerHTML = ks.length ? ks.map(function (k) { var on = k.id === cur.id; return '<button type="button" class="kbpop-i' + (on ? ' is-on' : '') + '" role="option" aria-selected="' + on + '" data-kbgo="' + k.id + '"><span class="kb-ico ' + k.tone + '">' + I(k.icon) + '</span><span class="grow trunc">' + esc(k.name) + '</span>' + (on ? I('check') : '') + '</button>'; }).join('') : '<div class="ac-empty">No Knowledge Bases match</div>';
+    }
+    list(''); document.body.appendChild(el);
+    var r = anchor.getBoundingClientRect(); el.style.top = (r.bottom + 6) + 'px'; el.style.left = Math.max(8, r.left) + 'px'; el.style.width = Math.max(300, r.width) + 'px';
+    el.querySelector('#kbp-q').addEventListener('input', function (e) { list(e.target.value); });
+    el.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'kbp-q') { var f = el.querySelector('[data-kbgo]'); if (f) f.click(); } });
+    el.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-kbgo]');
+      if (b) { closeKbPop(); location.hash = 'kb-' + b.getAttribute('data-kbgo') + '-overview'; return; }
+      if (e.target.closest('[data-kbpnew]')) { closeKbPop(); window.KBACT.create(); }
+    });
+    kbPop = el; el.querySelector('#kbp-q').focus();
+  }
+  document.addEventListener('click', function (e) { if (kbPop && !kbPop.contains(e.target) && !e.target.closest('[data-kbswitch]')) closeKbPop(); }, true);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && kbPop) { closeKbPop(); var b = side.querySelector('[data-kbswitch]'); if (b) b.focus(); } });
   /* ---------- notifications dropdown: latest items first, "View all" opens the Notifications page ---------- */
   var NIC = { processing: 'layers', share: 'share', permission: 'lock', approval: 'users', publish: 'send' }, bellOpen = null;
   function closeBell() { if (bellOpen) { bellOpen.remove(); bellOpen = null; } }

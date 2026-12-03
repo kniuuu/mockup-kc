@@ -327,5 +327,17 @@
   ];
 
   DOCS.digital[0].restrict = true;
+  /* KB-level information: knowledge domain and custom metadata fields (label → value), configured per KB */
+  var KBINFO = {
+    credit: ['Tín dụng doanh nghiệp', [['Business unit', 'Khối Tín dụng'], ['Approval authority', 'Hội đồng tín dụng Hội sở'], ['Regulatory reference', 'Thông tư 39/2016/TT-NHNN'], ['Review cycle', '6 months'], ['Data classification', 'Internal'], ['Contact point', '']]],
+    digital: ['Tín dụng bán lẻ', [['Business unit', 'Ngân hàng số'], ['Channel', 'mBank, Website'], ['Data classification', 'Internal']]],
+    kyc: ['Tuân thủ', [['Owner unit', 'Pháp chế & Tuân thủ'], ['Regulatory reference', 'Luật Phòng, chống rửa tiền 2022'], ['Review cycle', '12 months'], ['Data classification', 'Confidential']]],
+    deposit: ['Bán lẻ', [['Product line', 'Tiền gửi KHCN'], ['Data classification', 'Internal']]],
+    card: ['Bán lẻ', [['Product line', 'Thẻ tín dụng'], ['Launch date', '']]],
+    core: ['Vận hành', [['System', 'Temenos T24'], ['Support team', 'IT Operations']]],
+    faq: ['Ngân hàng số', []],
+    hr: ['Nhân sự', [['Applies to', 'All staff'], ['Data classification', 'Internal']]]
+  };
+  KBS.forEach(function (k) { var x = KBINFO[k.id] || ['', []]; k.domain = x[0]; k.kmeta = x[1]; });
   window.ECP = { ISSUE_KB: ISSUE_KB, EVAL_KB: EVAL_KB, SERIES: SERIES, SLA: SLA, INFLIGHT: INFLIGHT, FEED: FEED, NOW: NOW, USERS: USERS, ME: 'nl', KBS: KBS, DOCS: DOCS, CHUNKS: CHUNKS, TYPES: TYPES, NODES: NODES, EDGES: EDGES, ONT: ONT, META: META, DOCMETA: DOCMETA, ISSUES: ISSUES, JOBS: JOBS, HIST: HIST, VERS: VERS, CLOG: CLOG, WS: WS, AGENT_REG: AGENT_REG, GRANTS: GRANTS, APIS: APIS, CRIT: CRIT, QS: QS, GOLDEN: GOLDEN, ACT: ACT, NOTI: NOTI, ago: ago };
 })();

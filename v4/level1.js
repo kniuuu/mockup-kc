@@ -26,12 +26,22 @@
       U.menu(btn, items);
     },
     edit: function (k, after) {
-      U.modal({ title: 'Edit details', body: '<div class="form"><label class="fld">Name<input class="inp" id="ke-n" value="' + esc(k.name) + '"></label><label class="fld">Description<textarea class="ta" id="ke-d">' + esc(k.desc) + '</textarea></label><label class="fld">Tags<span class="hint">Separate tags with commas</span><input class="inp" id="ke-t" value="' + esc(k.tags.join(', ')) + '"></label></div>',
+      var mt = (k.kmeta || []).map(function (m) { return m.slice(); });
+      function mrows() { return mt.map(function (m, i) { return '<div class="row mrow"><input class="inp" data-ml="' + i + '" value="' + esc(m[0]) + '" placeholder="Field name" aria-label="Field name"><input class="inp grow" data-mv="' + i + '" value="' + esc(m[1]) + '" placeholder="Value" aria-label="Value of ' + esc(m[0]) + '"><button type="button" class="btn btn-g btn-i btn-sm" data-mrm="' + i + '" aria-label="Remove field">' + I('x') + '</button></div>'; }).join(''); }
+      U.modal({ title: 'Edit information', sub: esc(k.name), body: '<div class="form"><label class="fld">Name<input class="inp" id="ke-n" value="' + esc(k.name) + '"></label><label class="fld">Description<textarea class="ta" id="ke-d">' + esc(k.desc) + '</textarea></label>' +
+        '<div class="form-2"><label class="fld">Knowledge domain<input class="inp" id="ke-dm" value="' + esc(k.domain || '') + '"></label><label class="fld">Tags<span class="hint">Separate tags with commas</span><input class="inp" id="ke-t" value="' + esc(k.tags.join(', ')) + '"></label></div>' +
+        '<div class="fld fcol"><span>Custom metadata</span><span class="hint">Fields without a value are not shown on the Overview.</span><div data-mrows style="display:flex;flex-direction:column;gap:6px">' + mrows() + '</div><button type="button" class="btn btn-sm" data-madd style="align-self:flex-start">' + I('plus') + 'Add field</button></div></div>',
         buttons: [{ label: 'Cancel' }, { label: 'Save', cls: 'btn-p', fn: function (sc) {
           if (!U.need(sc, '#ke-n', 'Name is required.')) return false;
-          k.name = sc.querySelector('#ke-n').value.trim(); k.desc = sc.querySelector('#ke-d').value.trim(); k.tags = sc.querySelector('#ke-t').value.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
-          k.updated = D.NOW.toISOString(); U.toast('Details saved'); (after || APP.rerender)();
-        } }] });
+          k.name = sc.querySelector('#ke-n').value.trim(); k.desc = sc.querySelector('#ke-d').value.trim(); k.domain = sc.querySelector('#ke-dm').value.trim(); k.tags = sc.querySelector('#ke-t').value.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+          k.kmeta = mt.filter(function (m) { return m[0].trim(); }).map(function (m) { return [m[0].trim(), m[1].trim()]; });
+          k.updated = D.NOW.toISOString(); U.toast('Information saved'); (after || APP.rerender)();
+        } }],
+        mount: function (sc) {
+          var box = sc.querySelector('[data-mrows]');
+          sc.addEventListener('input', function (e) { var t = e.target; if (t.dataset.ml) mt[+t.dataset.ml][0] = t.value; if (t.dataset.mv) mt[+t.dataset.mv][1] = t.value; });
+          sc.addEventListener('click', function (e) { var b; if (e.target.closest('[data-madd]')) { mt.push(['', '']); box.innerHTML = mrows(); box.querySelector('[data-ml="' + (mt.length - 1) + '"]').focus(); } if ((b = e.target.closest('[data-mrm]'))) { mt.splice(+b.getAttribute('data-mrm'), 1); box.innerHTML = mrows(); } });
+        } });
     },
     create: function () {
       U.modal({ title: 'Create Knowledge Base', sub: 'You will be the owner. You can add documents and invite people next.', body:
@@ -515,6 +525,9 @@
       : U.av(p.who) + '<div class="grow" style="min-width:0"><div class="t trunc">' + esc(U.user(p.who).name) + (p.who === D.ME ? ' <span class="faint">(you)</span>' : '') + '</div><div class="xs faint trunc">' + esc(U.user(p.who).email) + '</div></div>';
     return '<div class="sh-row">' + who + badge + (rm ? '<button type="button" class="btn btn-g btn-i btn-sm" data-rm="' + rm + '" aria-label="Remove access">' + I('x') + '</button>' : '<span style="width:28px"></span>') + '</div>';
   }
+  function wsRow(k) { return '<div class="sh-row"><span class="ico-sq ok" style="width:32px;height:32px;border-radius:50%">' + I('users') + '</span><div class="grow" style="min-width:0"><div class="t">Everyone in ' + esc(D.WS[U.user(k.owner).ws]) + '</div><div class="xs faint">' + SHR.ws(k).length + ' people · workspace access</div></div><span class="pill ok">Full access</span><span style="width:28px"></span></div>'; }
+  /* collapsible "with access" list: title, count, rows */
+  function accList(title, n, rows) { return '<details class="sh-acc" open><summary><span class="sub">' + title + '</span><span class="cnt-chip">' + n + '</span><span class="grow"></span><span class="faint chev">' + I('chevd') + '</span></summary><div class="sh-list">' + rows + '</div></details>'; }
   function badge(p, owner) { return owner ? '<span class="pill acc">Owner</span>' : p.kind === 'agent' ? '<span class="pill info">Retrieve only</span>' : '<span class="pill ok">Full access</span>'; }
   /* person search box limited to a candidate list */
   function pSearch(id, ph, list) {
@@ -557,17 +570,19 @@
         '<div class="form-2">' + inp('name', 'Agent name', 'Enter agent name') + inp('aid', 'Agent ID', 'e.g. AGT-SVC-102', true) + '</div>' + (S.idt === 'bound' ? inp('uid', 'User ID', 'Enter associated user ID') : '<div class="note info">' + I('lock') + '<span>Anonymous does not mean public. Only this registered Agent ID can retrieve from this Knowledge Base.</span></div>') +
         '<div class="row" style="gap:10px"><span class="xs muted grow">' + I('shieldc') + ' Permission: <b>Retrieve (read-only)</b> on the whole Knowledge Base</span><button type="button" class="btn btn-sm" data-addag' + (Object.keys(E).length ? ' disabled' : '') + '>' + I('plus') + 'Add agent</button></div>';
     }
+    /* Workspace: people are covered by the workspace, so only the count and the agents are listed */
     function listBlock() {
-      var ms = members();
-      return pRow({ kind: 'user', who: k.owner }, badge(null, true)) + ms.map(function (m, i) { return pRow(m.g, badge(m.g) + (m.it.except && m.it.except.length ? '<span class="xs faint" title="Removed from some restricted documents">−' + m.it.except.length + ' doc</span>' : ''), String(i)); }).join('');
+      var ms = members(), wsMode = k.general === 'workspace', shown = ms.map(function (m, i) { return { m: m, i: i }; }).filter(function (x) { return !wsMode || x.m.g.kind === 'agent'; });
+      var rows = pRow({ kind: 'user', who: k.owner }, badge(null, true)) + (wsMode ? wsRow(k) : '') + shown.map(function (x) { return pRow(x.m.g, badge(x.m.g) + (x.m.it.except && x.m.it.except.length ? '<span class="xs faint" title="Removed from some restricted documents">−' + x.m.it.except.length + ' doc</span>' : ''), String(x.i)); }).join('');
+      return accList(wsMode ? 'Who has access' : 'People &amp; agents with access', wsMode ? SHR.ws(k).length + ' people · ' + shown.length + ' agent' + (shown.length === 1 ? '' : 's') : 1 + shown.length, rows);
     }
     function body() {
       var n = SHR.ws(k).length;
       return '<div class="sh">' +
         '<section><div class="row"><h3 class="sub grow">Add people or agents</h3><div class="seg seg-sm" role="group" aria-label="Add"><button type="button" data-tab="user" aria-pressed="' + (S.tab === 'user') + '">' + I('user') + 'People</button><button type="button" data-tab="agent" aria-pressed="' + (S.tab === 'agent') + '">' + I('bot') + 'Agent</button></div></div><div class="sh-add">' + addBlock() + '</div></section>' +
-        '<section><h3 class="sub">General access</h3><div class="sh-gen"><span class="ico-sq ' + (k.general === 'workspace' ? 'ok' : '') + '">' + I(k.general === 'workspace' ? 'users' : 'lock') + '</span><div class="grow" style="min-width:0"><select class="sel" id="sh-gen" aria-label="General access"><option value="workspace"' + (k.general === 'workspace' ? ' selected' : '') + '>Workspace</option><option value="restricted"' + (k.general === 'restricted' ? ' selected' : '') + '>Restricted</option></select>' +
-          '<div class="xs muted" style="margin-top:4px">' + (k.general === 'workspace' ? 'Anyone in ' + esc(wsName) + ' (' + n + ' members) can open this Knowledge Base and all its documents.' : 'Only the people and agents listed below can open this Knowledge Base.') + '</div></div>' + (k.general === 'workspace' ? '<span class="pill ok">Full access</span>' : '') + '</div></section>' +
-        '<section><h3 class="sub">People &amp; agents with access</h3><div class="sh-list">' + listBlock() + '</div></section></div>';
+        (S.tab === 'user' ? '<section><h3 class="sub">General access</h3><div class="sh-gen"><span class="ico-sq ' + (k.general === 'workspace' ? 'ok' : '') + '">' + I(k.general === 'workspace' ? 'users' : 'lock') + '</span><div class="grow" style="min-width:0"><select class="sel" id="sh-gen" aria-label="General access"><option value="workspace"' + (k.general === 'workspace' ? ' selected' : '') + '>Workspace</option><option value="restricted"' + (k.general === 'restricted' ? ' selected' : '') + '>Restricted</option></select>' +
+          '<div class="xs muted" style="margin-top:4px">' + (k.general === 'workspace' ? 'Anyone in ' + esc(wsName) + ' (' + n + ' members) can open this Knowledge Base and all its documents.' : 'Only the people and agents listed below can open this Knowledge Base.') + '</div></div>' + (k.general === 'workspace' ? '<span class="pill ok">Full access</span>' : '') + '</div></section>' : '') +
+        '<section class="sh-lw">' + listBlock() + '</section></div>';
     }
     U.modal({ title: 'Share "' + k.name + '"', sub: '<span class="pill info">Knowledge Base</span> Full Knowledge Base access · Workspace: ' + esc(wsName), body: '<div data-sh></div>', onCancel: function () { undo(); k.general = gen0; },
       buttons: [{ label: 'Copy link', cls: 'btn-g f-left', fn: function () { copy('https://ecp.msb.com.vn/kb/' + k.id, 'Link copied'); return false; } }, { label: 'Cancel' }, { label: 'Done', cls: 'btn-p', fn: function () { U.toast('Sharing updated'); if (location.hash.slice(1) === 'access' || /-access$/.test(location.hash)) APP.rerender(); } }],
@@ -575,7 +590,7 @@
         var box = sc.querySelector('[data-sh]');
         function draw() { box.innerHTML = body(); }
         function drawAdd() { box.querySelector('.sh-add').innerHTML = addBlock(); }
-        function drawList() { box.querySelector('.sh-list').innerHTML = listBlock(); }
+        function drawList() { var w = box.querySelector('.sh-lw'), open = w.querySelector('details').open; w.innerHTML = listBlock(); w.querySelector('details').open = open; }
         draw();
         wireSearch(box, 'sh-q', function (q) { return acItems(candidates(), q, 'No users found in this workspace'); }, function (key) { SHR.addKb(k, { kind: 'user', who: key.slice(2) }); drawAdd(); drawList(); });
         function aRefresh(f) { var E = agentErr(), on = !!(S.T[f] && E[f]); var el = box.querySelector('[data-aerr="' + f + '"]'), inp = box.querySelector('[data-af="' + f + '"]'); if (el) el.textContent = on ? E[f] : ''; if (inp) inp.classList.toggle('is-err', on); var b = box.querySelector('[data-addag]'); if (b) b.disabled = !!Object.keys(E).length; }
@@ -620,8 +635,11 @@
       return '<div class="sh">' +
         (restricted() ? '<section><h3 class="sub">Add people or agents</h3>' + (cands.length ? pSearch('sd-q', k.general === 'workspace' ? 'Search people in ' + esc(wsName) : 'Search people and agents of this Knowledge Base', []) : '<p class="sm muted" style="margin:0">' + (k.general === 'workspace' ? 'Everyone in the workspace already has access.' : 'Everyone with access to the Knowledge Base already has access to this document. To add someone new, share the Knowledge Base first.') + '</p>') + '</section>' : '') +
         '<section><h3 class="sub">General access</h3>' + gen + '</section>' +
-        '<section><h3 class="sub">' + (restricted() ? 'People &amp; agents with access' : 'Also has access') + '</h3><div class="sh-list">' + pRow({ kind: 'user', who: k.owner }, badge(null, true)) +
-          ms.map(function (m, i) { return pRow(m.g, badge(m.g) + (m.it.docs ? '<span class="xs faint">This document</span>' : '<span class="xs faint">Via KB</span>'), restricted() ? String(i) : ''); }).join('') + '</div></section></div>';
+        '<section>' + (function () {
+          var shown = ms.map(function (m, i) { return { m: m, i: i }; }).filter(function (x) { return restricted() || x.m.g.kind === 'agent'; });
+          var rows = pRow({ kind: 'user', who: k.owner }, badge(null, true)) + (restricted() ? '' : wsRow(k)) + shown.map(function (x) { return pRow(x.m.g, badge(x.m.g) + (x.m.it.docs ? '<span class="xs faint">This document</span>' : '<span class="xs faint">Via KB</span>'), restricted() ? String(x.i) : ''); }).join('');
+          return accList(restricted() ? 'People &amp; agents with access' : 'Who has access', restricted() ? 1 + shown.length : SHR.ws(k).length + ' people · ' + shown.length + ' agent' + (shown.length === 1 ? '' : 's'), rows);
+        })() + '</section></div>';
     }
     U.modal({ title: 'Share document', sub: '<span class="pill">Document</span> ' + esc(d.name) + ' · ' + esc(k.name), body: '<div data-sd></div>', onCancel: function () { undo(); d.restrict = r0; },
       buttons: [{ label: 'Copy link', cls: 'btn-g f-left', fn: function () { copy('https://ecp.msb.com.vn/doc/' + d.id, 'Link copied'); return false; } }, { label: 'Cancel' }, { label: 'Done', cls: 'btn-p', fn: function () { U.toast('Document sharing updated'); } }],

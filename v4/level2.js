@@ -31,31 +31,54 @@
       return { html: '<div class="panel" style="padding:28px"><h2 class="sec" style="font-size:17px">Set up your Knowledge Base</h2><p class="muted" style="margin:4px 0 18px">Three steps to make its knowledge searchable.</p><ol class="steps">' +
         [['Add documents', 'Upload files or connect a source. ECP parses, chunks and extracts knowledge.', '<a class="btn btn-p btn-sm" href="#kb-' + k.id + '-sources">' + I('upload') + 'Add documents</a>'], ['Review quality', 'Check AI Issues and correct entities and relationships.', ''], ['Publish and share', 'Publish the first version and invite your team.', '<button type="button" class="btn btn-sm" data-kbshare>' + I('share') + 'Invite people</button>']].map(function (s, i) {
           return '<li><span class="dot" style="background:var(--accent-soft);color:var(--accent-ink);font-weight:600;font-size:12px">' + (i + 1) + '</span><div><b>' + s[0] + '</b><div class="sm muted">' + s[1] + '</div></div><div>' + s[2] + '</div></li>';
-        }).join('') + '</ol></div>' + about(k) };
+        }).join('') + '</ol></div>' + info(k) };
     }
-    var tot = Math.max(1, ds.length), bars = [['Published', pub, 'ok'], ['Draft', dr, ''], ['Processing', run, 'info'], ['Failed', fail, '']];
-    var acts = (k.id === 'credit' ? D.CLOG : []).slice(0, 6);
-    var h = '<div class="stats">' + [['Documents', k.docs || ds.length, 'file', 'sources'], ['Chunks', k.chunks, 'layers', 'content'], ['Entities', k.ents, 'graph', 'graph'], ['Relationships', k.rels, 'link', 'graph']].map(function (s) {
-        return '<a class="stat" href="#kb-' + k.id + '-' + s[3] + '"><span class="l">' + I(s[2]) + s[0] + '</span><span class="v">' + U.num(s[1]) + '</span></a>';
-      }).join('') + '</div>' +
-      '<div class="grid-32"><div style="display:flex;flex-direction:column;gap:16px;min-width:0">' +
-      '<section class="panel"><div class="panel-h"><h2 class="sec grow">Processing status</h2><a class="btn btn-g btn-sm" href="#kb-' + k.id + '-construction">Open Construction ' + I('arrowr') + '</a></div><div class="panel-b" style="display:flex;flex-direction:column;gap:14px">' +
-        '<div class="row" style="gap:12px"><span class="ico-sq ' + (fail ? 'err' : run ? 'info' : 'ok') + '" style="width:36px;height:36px">' + I(fail ? 'alert' : run ? 'refresh' : 'check') + '</span><div class="grow"><b>' + (fail ? fail + ' document' + (fail > 1 ? 's' : '') + ' failed to process' : run ? run + ' document' + (run > 1 ? 's are' : ' is') + ' being processed' : 'All documents are up to date') + '</b><div class="sm muted">' + (run ? D.JOBS.length + ' jobs running · last finished ' + U.rel(D.HIST[0].start) : 'Last processed ' + U.rel(D.HIST[0].start)) + '</div></div>' + (fail ? '<a class="btn btn-sm" href="#kb-' + k.id + '-sources">Review</a>' : '') + '</div>' +
-        '<div style="display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--sunken)">' + bars.map(function (b, i) { return b[1] ? '<i style="width:' + (b[1] / tot * 100) + '%;background:' + ['var(--ok)', '#E39B1A', 'var(--info)', 'var(--err)'][i] + '"></i>' : ''; }).join('') + '</div>' +
-        '<div class="row wrap" style="gap:18px">' + bars.map(function (b, i) { return '<span class="st ' + ['ok', 'warn', 'info', 'err'][i] + '">' + b[0] + ' <b style="color:var(--fg)">' + b[1] + '</b></span>'; }).join('') + '</div></div></section>' +
-      about(k) + '</div>' +
-      '<section class="panel"><div class="panel-h"><h2 class="sec grow">Recent activity</h2><a class="btn btn-g btn-sm" href="#kb-' + k.id + '-versions" data-gologs>View all</a></div><div class="list">' + (acts.length ? acts.map(function (c) {
-        return '<div class="li" style="align-items:flex-start">' + U.av(c.by, true) + '<div class="grow"><div class="sm"><b style="font-weight:500">' + esc(U.user(c.by).name) + '</b> <span class="muted">' + c.act.toLowerCase() + ' ' + c.obj.toLowerCase() + '</span></div><div class="sm trunc">' + esc(c.target) + '</div><div class="xs faint">' + U.rel(c.at) + '</div></div></div>';
-      }).join('') : '<div class="empty sm">No activity yet.</div>') + '</div></section></div>';
-    return { html: h, mount: function (root) { var g = root.querySelector('[data-gologs]'); if (g) g.onclick = function () { VTAB = 'log'; }; } };
+    var issues = k.id === 'credit' ? ['high', 'medium', 'low'].map(function (sv) { return D.ISSUES.filter(function (x) { return !x.done && x.sev === sv; }).length; }) : D.ISSUE_KB[k.id] || [0, 0, 0], open = issues[0] + issues[1] + issues[2];
+    function kpi(icon, label, val, page) { return '<a class="panel kpi" href="#kb-' + k.id + '-' + page + '"><span class="ico-sq acc">' + I(icon) + '</span><span class="l">' + label + '</span><span class="v">' + U.num(val) + '</span></a>'; }
+    function att(key, tone, icon, title, desc, n) { return '<button type="button" class="att" data-katt="' + key + '"><span class="ico-sq ' + tone + '">' + I(icon) + '</span><span class="att-t"><b>' + title + '</b><span class="xs muted">' + desc + '</span></span><span class="att-n ' + tone + '">' + n + '</span><span class="faint">' + I('chevr') + '</span></button>'; }
+    var h = '<div class="kpis c3">' + kpi('file', 'Documents', k.docs || ds.length, 'sources') + kpi('graph', 'Entities', k.ents, 'graph') + kpi('link', 'Relationships', k.rels, 'graph') + '</div>' +
+      info(k) +
+      '<section class="panel attn"><div class="panel-h"><div class="grow"><h2 class="sec">Needs attention</h2><div class="xs faint">Current state of this Knowledge Base</div></div></div>' +
+        (fail || open ? '<div class="att-row c2">' + att('failed', fail ? 'err' : 'ok', fail ? 'alert' : 'check', 'Failed documents', 'Documents that failed during processing', fail) + att('issues', issues[0] ? 'err' : open ? 'warn' : 'ok', open ? 'shieldc' : 'check', 'Open quality issues', open ? (issues[0] ? issues[0] + ' high severity · ' : '') + 'Issues to review' : 'Nothing to review', open) + '</div>'
+          : '<div class="allclear"><span class="ico-sq ok">' + I('check') + '</span><div><b>All clear</b><div class="sm muted">No failed documents and no open quality issues.</div></div></div>') + '</section>' +
+      '<div class="grid-11">' + kbQuality(k) + kbActivity(k) + '</div>';
+    return { html: h, mount: function (root) {
+      root.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-katt]'); if (!b) return;
+        if (b.getAttribute('data-katt') === 'failed') { L2U.srcFilter('Failed'); location.hash = 'kb-' + k.id + '-sources'; }
+        else { if (window.ISSEV) window.ISSEV(issues[0] ? 'high' : issues[1] ? 'medium' : 'low'); location.hash = 'kb-' + k.id + '-issues'; }
+      });
+    } };
   }
-  function about(k) {
-    return '<section class="panel"><div class="panel-h"><h2 class="sec grow">About this Knowledge Base</h2>' + (k.role === 'Owner' ? '<button type="button" class="btn btn-sm" data-kbedit>' + I('edit') + 'Edit</button>' : '') + '</div><div class="panel-b" style="display:flex;flex-direction:column;gap:14px"><p>' + esc(k.desc) + '</p>' +
-      (k.tags.length ? '<div class="row wrap" style="gap:5px">' + k.tags.map(function (t) { return '<span class="tag">' + esc(t) + '</span>'; }).join('') + '</div>' : '') +
-      '<dl class="dl"><dt>Created</dt><dd>' + U.date(k.created) + ' by ' + esc(U.user(k.owner).name) + '</dd><dt>Document source</dt><dd>' + esc(k.source) + '</dd><dt>Content language</dt><dd>' + k.lang + '</dd><dt>Ontology</dt><dd>' + (k.id === 'credit' ? 'Tín dụng doanh nghiệp' : 'Global') + ' · <a style="color:var(--accent-ink)" href="#kb-' + k.id + '-correction" data-goont>View types</a></dd></dl></div></section>';
+  /* KB information and KB-level custom metadata; only fields with a value are shown */
+  function info(k) {
+    var meta = (k.kmeta || []).filter(function (m) { return m[1]; });
+    var rows = [['Owner', U.av(k.owner, true) + ' ' + esc(U.user(k.owner).name)], ['Knowledge domain', esc(k.domain || '')], ['Tags', k.tags.map(function (t) { return '<span class="tag">' + esc(t) + '</span>'; }).join(' ')]].concat(meta.map(function (m) { return [esc(m[0]), esc(m[1])]; })).filter(function (r) { return r[1]; });
+    return '<section class="panel"><div class="panel-h"><h2 class="sec grow">Information &amp; metadata</h2>' + (canEdit(k) ? '<button type="button" class="btn btn-g btn-sm" data-kbedit>' + I('edit') + 'Edit</button>' : '') + '</div><div class="panel-b kbinfo">' +
+      '<p class="kbinfo-d">' + (k.desc ? esc(k.desc) : '<span class="faint">No description yet.</span>') + '</p><dl class="kv">' + rows.map(function (r) { return '<div><dt>' + r[0] + '</dt><dd>' + r[1] + '</dd></div>'; }).join('') + '</dl></div></section>';
+  }
+  var EVF2 = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
+  function kbQuality(k) {
+    var e = k.id === 'credit' && window.EVALSUM ? window.EVALSUM() : D.EVAL_KB[k.id];
+    var hd = '<section class="panel"><div class="panel-h"><h2 class="sec grow">Knowledge quality</h2>' + (e ? '<a class="btn btn-g btn-sm" href="#kb-' + k.id + '-results">View evaluation' + I('arrowr') + '</a>' : '') + '</div>';
+    if (!e || !e.total) return hd + '<div class="panel-b"><div class="empty"><span class="ico-sq">' + I('flask') + '</span><b>Not evaluated</b><span class="sm">Run an evaluation to measure how well this Knowledge Base answers questions.</span><a class="btn btn-sm" href="#kb-' + k.id + '-dataset">Open Evaluation</a></div></div></section>';
+    var rate = Math.round(e.pass / e.total * 100), r = 46, c = 2 * Math.PI * r, tone = rate >= 70 ? 'var(--ok)' : 'var(--warn)';
+    return hd + '<div class="panel-b evq"><div class="evq-top"><div class="ring" role="img" aria-label="Pass rate ' + rate + '%"><svg viewBox="0 0 108 108"><circle cx="54" cy="54" r="' + r + '" fill="none" stroke="var(--sunken)" stroke-width="9"/><circle cx="54" cy="54" r="' + r + '" fill="none" stroke="' + tone + '" stroke-width="9" stroke-linecap="round" stroke-dasharray="' + (c * rate / 100) + ' ' + c + '" transform="rotate(-90 54 54)"/></svg><span><b>' + rate + '%</b><span class="xs muted">Pass rate</span></span></div>' +
+      '<div class="evq-s"><div class="evq-n">' + e.pass + ' / ' + e.total + '</div><div class="sm muted">Questions passed in ' + esc(e.run) + '</div><div class="xs faint row" style="gap:6px;margin-top:10px">' + I('clock') + 'Last evaluation: ' + (e.at ? EVF2.format(new Date(e.at)) : '—') + '</div></div></div></div></section>';
+  }
+  var AICON = { 'Job failed': 'alert', 'Job completed': 'refresh', 'Construction completed': 'layers', 'Document uploaded': 'upload', 'Issue detected': 'shieldc', 'Issue resolved': 'check', 'Evaluation completed': 'flask', 'KB updated': 'edit', 'KB created': 'db', Edit: 'edit', Upload: 'upload', Publish: 'send', Correction: 'shieldc', Evaluation: 'flask', View: 'eye', Access: 'lock', Processing: 'layers' };
+  function kbActivity(k) {
+    var seen = {}, list = D.FEED.filter(function (a) { return a.kb === k.id; }).map(function (a) { return { at: a.at, t: a.t, type: a.type, pill: a.pill, go: a.go }; })
+      .concat(D.ACT.filter(function (a) { return a.kb === k.id && a.type !== 'View'; }).map(function (a) { return { at: a.at, t: U.user(a.by).name + ': ' + a.t, type: a.type, go: '' }; }))
+      .sort(function (a, b) { return a.at < b.at ? 1 : -1; }).filter(function (a) { var key = a.at; if (seen[key]) return false; seen[key] = 1; return true; }).slice(0, 5);
+    return '<section class="panel"><div class="panel-h"><h2 class="sec grow">Recent activities</h2><a class="btn btn-g btn-sm" href="#kb-' + k.id + '-versions" data-gologs>View all' + I('arrowr') + '</a></div><div class="list">' + (list.length ? list.map(function (a) {
+      var tone = a.pill ? a.pill[0] : '';
+      return '<' + (a.go ? 'a href="#kb-' + k.id + '-' + a.go + '"' + (a.go === 'construction' ? ' data-hist' : '') : 'div') + ' class="li act"><span class="ico-sq ' + tone + '">' + I(AICON[a.type] || 'activity') + '</span><div class="grow"><div class="sm trunc">' + esc(a.t) + '</div><div class="xs faint trunc">' + esc(a.type) + ' · ' + U.rel(a.at) + '</div></div>' + (a.pill ? '<span class="pill ' + a.pill[0] + '">' + a.pill[1] + '</span>' : '') + '</' + (a.go ? 'a' : 'div') + '>';
+    }).join('') : '<div class="empty sm"><b>No recent activity</b><span>Activity in this Knowledge Base will appear here.</span></div>') + '</div></section>';
   }
   document.addEventListener('click', function (e) {
     if (e.target.closest('[data-kbedit]')) { var m = /^#kb-([a-z0-9]+)/.exec(location.hash); KBACT.edit(APP.kb(m[1])); }
+    if (e.target.closest('[data-gologs]')) VTAB = 'log';
     if (e.target.closest('[data-goont]')) window.KCMODE = 'ont';
   });
 
