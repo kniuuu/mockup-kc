@@ -1,7 +1,7 @@
 /* KB workspace (v3) · tab Evaluation: measures the Explorer API capabilities of this KB.
    ?vv=cases   Dataset & Test Cases: datasets, questions (each tied to one API capability), add by hand or suggest from a document
    ?vv=golden  Golden Set: curated reference questions + expected results, run repeatedly, compare with the previous run
-   ?vv=results Kết quả & Metrics: metrics by capability group (definition, formula, source), result per question
+   ?vv=results Tiêu chí & Kết quả: the criteria (metrics) in plain words, on / off with a passing score, and the result per question
    Question detail (drawer): expected vs actual, Pass / Fail, metrics, retrieved chunks, citations, and View Visualization
    (opens Quality › Candidate Graph in a new tab focused on the question's main entity).
    Mock: EVAL_V3 fixtures, kept per KB in localStorage ecp-v3-eval-<kb> (reset with ?mock=reset); runs are simulated against
@@ -9,7 +9,7 @@
 (function () {
   var W, pane, sub, E = window.EVAL_V3, K = window.ECP_V3KG, P = window.ECP_KB, S, KEY;
   var f = { cap: '', q: '', ds: 'DS-01' }, runSel = null;
-  var SUB = [['cases', 'Dataset & Test Cases'], ['golden', 'Golden Set'], ['results', 'Kết quả & Metrics']];
+  var SUB = [['cases', 'Dataset & Test Cases'], ['golden', 'Golden Set'], ['results', 'Tiêu chí & Kết quả']];
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function load() {
@@ -76,26 +76,50 @@
     }).join('') + '</tbody></table>';
   }
 
-  /* ---------- Results & Metrics ---------- */
+  /* ---------- Tiêu chí & Kết quả: the criteria (metrics) in plain words, each on / off with its passing score;
+     a question is Đạt when every criterion that is on and applies to it reaches its score. Saved with the evaluation state. ---------- */
+  var FM = {
+    context_recall: ['Tìm đủ đoạn văn cần thiết', 'Các đoạn văn chứa câu trả lời có nằm trong kết quả tìm kiếm.'],
+    context_precision: ['Đoạn văn tìm được đều liên quan', 'Kết quả tìm kiếm ít đoạn lạc đề.'],
+    mrr: ['Đoạn đúng nằm ở đầu', 'Đoạn văn đúng xuất hiện ở các vị trí đầu danh sách.'],
+    faithfulness: ['Trả lời bám tài liệu, không bịa', 'Mọi ý trong câu trả lời đều có trong tài liệu đã tìm được.'],
+    answer_relevance: ['Trả lời đúng ý câu hỏi', 'Câu trả lời khớp với câu trả lời mẫu của câu hỏi.'],
+    citation_coverage: ['Có trích dẫn nguồn', 'Mỗi ý trong câu trả lời đều kèm trích dẫn.'],
+    citation_precision: ['Trích dẫn đúng chỗ', 'Trích dẫn trỏ đúng đoạn văn chứa bằng chứng.'],
+    entity_accuracy: ['Tìm đúng khái niệm', 'Khái niệm trả về khớp khái niệm mong đợi (tên, loại, thuộc tính chính).'],
+    relation_recall: ['Tìm đủ quan hệ liên quan', 'Các quan hệ, khái niệm liên quan mong đợi đều có trong kết quả.']
+  };
+  var GRP = { retrieval: 'Tìm kiếm tài liệu', answer: 'Chất lượng câu trả lời', grounded: 'Trích dẫn nguồn', graph: 'Tra cứu tri thức (Graph)' };
+  var APIN = { hybrid: 'Tìm đoạn văn', generate: 'Hỏi đáp', entity: 'Tra cứu khái niệm', rel: 'Giải thích quan hệ', explore: 'Khám phá liên kết' };
+  function crit(id) { S.crit = S.crit || {}; return S.crit[id] || (S.crit[id] = { on: true, th: E.PASS }); }
+  function per(v) { return v == null ? '—' : new Intl.NumberFormat(document.documentElement.lang || 'vi', { style: 'percent', maximumFractionDigits: 0 }).format(v); }
+  function judge(rr) {
+    var ks = Object.keys(rr.m).filter(function (k) { return crit(k).on; });
+    if (!ks.length) return 'none';
+    return ks.every(function (k) { return rr.m[k] >= crit(k).th; }) ? 'pass' : 'fail';
+  }
+  function jChip(st) { return st === 'pass' ? '<span class="chip chip-success">Đạt</span>' : st === 'fail' ? '<span class="chip chip-error">Chưa đạt</span>' : '<span class="chip chip-neutral">Không có tiêu chí</span>'; }
   function results() {
     var r = S.runs.filter(function (x) { return x.id === runSel; })[0] || latest(); runSel = r.id;
-    var ids = Object.keys(r.res), pass = ids.filter(function (i) { return r.res[i].st === 'pass'; }).length;
-    var byCap = {}; ids.forEach(function (i) { var x = q(i); if (!x) return; var c = byCap[x.cap] = byCap[x.cap] || [0, 0]; c[1]++; if (r.res[i].st === 'pass') c[0]++; });
-    return '<div class="ev-dsbar card"><label class="sr-only" for="ev-run">Lần chạy</label><select id="ev-run" class="input input-sm" data-ev-runsel>' + S.runs.map(function (x) { return '<option value="' + x.id + '"' + (x.id === r.id ? ' selected' : '') + '>' + x.id + ' · ' + esc(x.name) + (x.baseline ? ' (baseline)' : '') + '</option>'; }).join('') + '</select>' +
-        '<span class="muted text-sm">' + W.date(r.at) + ' · ' + esc(r.by) + ' · Published Graph ' + r.graph + ' · ' + (r.scope === 'golden' ? 'Golden Set' : 'toàn bộ dataset') + '</span></div>' +
-      '<div class="ev-sum"><div class="card ev-kpi"><span class="muted text-sm">Pass</span><b class="tnum">' + pass + '/' + ids.length + '</b><span class="ev-bar"><span style="width:' + Math.round(pass / ids.length * 100) + '%"></span></span></div>' +
-        Object.keys(E.CAP).filter(function (c) { return byCap[c]; }).map(function (c) { return '<div class="card ev-kpi"><span class="muted text-sm">' + E.CAP[c].l + '</span><b class="tnum">' + byCap[c][0] + '/' + byCap[c][1] + '</b><span class="muted text-xs">' + E.CAP[c].g + '</span></div>'; }).join('') + '</div>' +
-      '<div class="banner banner-info ev-src">Không tìm thấy tài liệu <b>Context Engineering MEAP v3</b> trong bộ tham chiếu của dự án, nên chưa metric nào được ghi là "theo MEAP v3". Cột Nguồn ghi rõ metric có trong tài liệu dự án ECP hay là <b>đề xuất mở rộng</b>; sẽ đối chiếu lại khi có tài liệu MEAP v3.</div>' +
-      Object.keys(E.CATS).map(function (cat) {
-        var ms = E.METRICS.filter(function (m) { return m.cat === cat; });
-        return '<section class="ev-mcat"><h3>' + E.CATS[cat] + '</h3><div class="ev-mgrid">' + ms.map(function (m) {
-          var v = avg(r, ids, m.id), n = ids.filter(function (i) { return r.res[i].m[m.id] != null; }).length;
-          return '<div class="card ev-metric"><div class="ev-mh"><b>' + m.l + '</b><span class="chip ' + (m.src.indexOf('dự án') !== -1 ? 'chip-info' : 'chip-neutral') + '">' + m.src + '</span></div><span class="ev-mv tnum' + (v != null && v < E.PASS ? ' is-low' : '') + '">' + pct(v) + '</span>' +
-            '<span class="muted text-xs">' + n + ' câu hỏi · ngưỡng Pass ' + pct(E.PASS) + '</span><p class="text-sm">' + m.def + '</p><p class="muted text-xs mono">' + m.calc + '</p></div>';
-        }).join('') + '</div></section>';
-      }).join('') +
-      '<section class="card"><h3 class="ev-th">Kết quả theo câu hỏi</h3><div class="table-scroll"><table class="table ev-table"><thead><tr><th>ID</th><th>Câu hỏi</th><th>API</th><th>Trạng thái</th><th>Metric</th></tr></thead><tbody>' +
-      ids.map(function (i) { var x = q(i), rr = r.res[i]; if (!x) return ''; return '<tr data-ev-open="' + i + '" tabindex="0"><td class="mono">' + i + '</td><td>' + esc(x.q) + '</td><td>' + capChip(x.cap) + '</td><td>' + stChip(rr) + '</td><td class="text-sm">' + Object.keys(rr.m).map(function (k) { return '<span class="ev-mm' + (rr.m[k] < E.PASS ? ' is-low' : '') + '">' + metricDef(k).l + ' <b class="tnum">' + pct(rr.m[k]) + '</b></span>'; }).join('') + '</td></tr>'; }).join('') + '</tbody></table></div></section>';
+    var ids = Object.keys(r.res).filter(function (i) { return q(i); }), st = {}; ids.forEach(function (i) { st[i] = judge(r.res[i]); });
+    var pass = ids.filter(function (i) { return st[i] === 'pass'; }).length, on = E.METRICS.filter(function (m) { return crit(m.id).on; }).length;
+    return '<section class="card ev-crit"><div class="ev-crith"><div><h3>Tiêu chí đánh giá</h3><p class="muted text-sm">Bật tiêu chí muốn dùng và chọn mức điểm tối thiểu. Một câu hỏi được tính là <b>Đạt</b> khi mọi tiêu chí đang bật áp dụng cho nó đều đạt mức này. Thay đổi được lưu ngay và áp dụng cho mọi lần chạy.</p></div>' +
+        '<span class="chip chip-info">' + on + '/' + E.METRICS.length + ' tiêu chí đang bật</span></div>' +
+      '<div class="table-scroll"><table class="table ev-ctable"><thead><tr><th scope="col"><span class="sr-only">Bật</span></th><th scope="col">Tiêu chí</th><th scope="col">Áp dụng cho</th><th scope="col">Mức đạt</th><th scope="col">Lần chạy ' + esc(r.id) + '</th></tr></thead>' +
+      Object.keys(GRP).map(function (g) {
+        return '<tbody><tr class="ev-cgrp"><th colspan="5" scope="rowgroup">' + GRP[g] + '</th></tr>' + E.METRICS.filter(function (m) { return m.cat === g; }).map(function (m) {
+          var c = crit(m.id), v = avg(r, ids, m.id), caps = Object.keys(E.BY_CAP).filter(function (k) { return E.BY_CAP[k].indexOf(m.id) !== -1; });
+          return '<tr class="' + (c.on ? '' : 'is-off') + '"><td><button type="button" role="switch" class="switch" data-ev-con="' + m.id + '" aria-checked="' + c.on + '" aria-label="Dùng tiêu chí ' + esc(FM[m.id][0]) + '"></button></td>' +
+            '<td><b>' + esc(FM[m.id][0]) + '</b><div class="muted text-sm">' + esc(FM[m.id][1]) + '</div><div class="muted text-xs" title="' + esc(m.def + ' Cách tính: ' + m.calc) + '">' + esc(m.l) + '</div></td>' +
+            '<td class="text-sm">' + caps.map(function (k) { return APIN[k]; }).join(', ') + '</td>' +
+            '<td><select class="input input-sm" data-ev-cth="' + m.id + '"' + (c.on ? '' : ' disabled') + ' aria-label="Mức đạt của ' + esc(FM[m.id][0]) + '">' + [0.5, 0.6, 0.7, 0.8, 0.9].map(function (t) { return '<option value="' + t + '"' + (Math.abs(t - c.th) < 0.001 ? ' selected' : '') + '>≥ ' + per(t) + '</option>'; }).join('') + '</select></td>' +
+            '<td class="nowrap">' + (v == null ? '<span class="muted">Chưa có dữ liệu</span>' : '<b class="tnum">' + per(v) + '</b> ' + (c.on ? (v >= c.th ? '<span class="chip chip-success">Đạt</span>' : '<span class="chip chip-error">Chưa đạt</span>') : '<span class="muted text-xs">đang tắt</span>')) + '</td></tr>';
+        }).join('') + '</tbody>';
+      }).join('') + '</table></div></section>' +
+      '<div class="ev-dsbar card"><label class="sr-only" for="ev-run">Lần chạy</label><select id="ev-run" class="input input-sm" data-ev-runsel>' + S.runs.map(function (x) { return '<option value="' + x.id + '"' + (x.id === r.id ? ' selected' : '') + '>' + x.id + ' · ' + esc(x.name) + (x.baseline ? ' (baseline)' : '') + '</option>'; }).join('') + '</select>' +
+        '<span class="muted text-sm">' + W.date(r.at) + ' · ' + esc(r.by) + ' · Published Graph ' + r.graph + '</span><span class="grow"></span><b>Đạt ' + pass + '/' + ids.length + ' câu hỏi</b><span class="ev-bar ev-barw"><span style="width:' + Math.round(pass / Math.max(1, ids.length) * 100) + '%"></span></span></div>' +
+      '<section class="card"><h3 class="ev-th">Kết quả theo câu hỏi</h3><div class="table-scroll"><table class="table ev-table"><thead><tr><th>ID</th><th>Câu hỏi</th><th>Cách hỏi</th><th>Kết quả</th><th>Điểm theo tiêu chí</th></tr></thead><tbody>' +
+      ids.map(function (i) { var x = q(i), rr = r.res[i]; return '<tr data-ev-open="' + i + '" tabindex="0"><td class="mono">' + i + '</td><td>' + esc(x.q) + '</td><td class="text-sm">' + APIN[x.cap] + '</td><td>' + jChip(st[i]) + '</td><td class="text-sm">' + Object.keys(rr.m).filter(function (k) { return crit(k).on; }).map(function (k) { return '<span class="ev-mm' + (rr.m[k] < crit(k).th ? ' is-low' : '') + '">' + esc(FM[k][0]) + ' <b class="tnum">' + per(rr.m[k]) + '</b></span>'; }).join('') + '</td></tr>'; }).join('') + '</tbody></table></div></section>';
   }
 
   /* ---------- question detail ---------- */
@@ -232,6 +256,7 @@
     render();
     if (W.qs.get('q') && q(W.qs.get('q'))) detail(W.qs.get('q'));
     pane.addEventListener('click', function (e) {
+      var sw = e.target.closest('[data-ev-con]'); if (sw) { var cc = crit(sw.getAttribute('data-ev-con')); cc.on = !cc.on; save(); return render(); }
       var b;
       if ((b = e.target.closest('[data-vv]'))) { sub = b.getAttribute('data-vv'); setUrl(); render(); return; }
       if (e.target.closest('[data-ev-run]')) return runDlg();
@@ -254,6 +279,7 @@
     pane.addEventListener('change', function (e) {
       if (e.target.matches('[data-ev-ds]')) { f.ds = e.target.value; render(); }
       if (e.target.matches('[data-ev-runsel]')) { runSel = e.target.value; render(); }
+      if (e.target.matches('[data-ev-cth]')) { crit(e.target.getAttribute('data-ev-cth')).th = +e.target.value; save(); render(); }
     });
     pane.addEventListener('input', function (e) {
       if (e.target.matches('[data-ev-q]')) { f.q = e.target.value; render(); var i = pane.querySelector('[data-ev-q]'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }

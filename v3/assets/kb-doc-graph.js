@@ -17,7 +17,7 @@
   var CAND = KBS && KD.mode === 'candidate', RO = KBS && !CAND;
   var DEL = CAND ? 'Xóa khỏi Candidate Graph' : 'Gỡ khỏi tài liệu này', WHEN = CAND ? 'Có hiệu lực khi Publish Candidate Graph.' : 'Có hiệu lực khi Publish Version của tài liệu.';
   var VIEW = { k: 1, tx: 0, ty: 0, fitted: false, mode: CAND ? 'table' : 'graph' }, SEL = null, EDIT = false, Q = '', R = 24, OPEN = {};
-  var drag = null, END = null, ETYPE = null, CON = null;   /* CON: a new relationship being dragged from a selected entity */
+  var drag = null, END = null, ETYPE = null, CON = null, LINK = false;   /* LINK: "Kéo nối quan hệ" mode, drag from any entity */   /* CON: a new relationship being dragged from a selected entity */
   var LAYER = { sem: true, lex: KBS }, LEXPOS = {};   /* graph layers shown; positions of moved lexical nodes */
   var LREL = { HAS_SECTION: 'có section', HAS_HEADING: 'có heading', HAS_PARAGRAPH: 'có paragraph', IN_CHUNK: 'nằm trong chunk', HAS_POINT: 'có point', FROM_CHUNK: 'trích từ chunk', MENTIONED_IN: 'xuất hiện trong' };   /* END: an end of the selected relationship being dragged to another entity */
 
@@ -209,7 +209,7 @@
         '<div class="kd-glayers" role="group" aria-label="Graph layer"><span class="muted text-sm">Layer</span><button type="button" class="chip-filter" data-glayer="sem" aria-pressed="true" title="Entity và quan hệ (chỉnh sửa được)">Semantic</button><button type="button" class="chip-filter" data-glayer="lex" title="' + (KBS ? 'Tài liệu nguồn của entity, mở ra Heading / Paragraph / Chunk' : 'Tài liệu, chunk và chunk nguồn của entity') + ' (chỉ xem)" aria-pressed="' + LAYER.lex + '">Lexical</button></div>' +
         (CAND ? '<div class="segmented kd-gmode" role="group" aria-label="Chế độ xem"><button type="button" data-gmode="table" aria-pressed="true">Bảng triple</button><button type="button" data-gmode="graph" aria-pressed="false">Đồ thị</button></div>'
           : '<div class="segmented kd-gmode" role="group" aria-label="Chế độ xem"><button type="button" data-gmode="graph" aria-pressed="true">Dạng đồ thị</button><button type="button" data-gmode="table" aria-pressed="false">Dạng bảng</button></div>') +
-        (RO ? '' : '<button class="btn btn-secondary btn-sm" type="button" data-g-addn>+ Entity</button><button class="btn btn-secondary btn-sm" type="button" data-g-adde>+ Quan hệ</button>') + '</div>' +
+        (RO ? '' : '<button class="btn btn-secondary btn-sm" type="button" data-g-addn>+ Entity</button><button class="btn btn-secondary btn-sm" type="button" data-g-adde>+ Quan hệ</button><button class="btn btn-secondary btn-sm" type="button" data-g-link aria-pressed="false" title="Bật rồi kéo từ một entity sang entity khác để tạo quan hệ mới">⤳ Kéo nối quan hệ</button>') + '</div>' +
         '<div class="kd-gwrap">' +
           '<div class="kd-gcanvas" data-g-canvas><svg data-g-svg role="img" aria-label="Knowledge Graph của ' + (KBS ? 'Knowledge Base' : 'tài liệu') + '"><defs><marker id="kd-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker><marker id="kd-arr-s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--text)"/></marker></defs><g data-g-root></g></svg>' +
             '<div class="kd-gzoom"><button class="icon-btn is-sm" type="button" data-gz="1.2" aria-label="Phóng to">+</button><span class="tnum text-sm" data-gzv></span><button class="icon-btn is-sm" type="button" data-gz="0.83" aria-label="Thu nhỏ">−</button><button class="icon-btn is-sm" type="button" data-gfit aria-label="Vừa màn hình" title="Vừa màn hình">⤢</button></div>' +
@@ -231,6 +231,10 @@
     if (!RO) {
       $('[data-g-addn]', pane).addEventListener('click', addNode);
       $('[data-g-adde]', pane).addEventListener('click', function () { addEdge(SEL && SEL.k === 'n' ? SEL.id : ''); });
+      $('[data-g-link]', pane).addEventListener('click', function (e) {
+        LINK = !LINK; e.currentTarget.setAttribute('aria-pressed', String(LINK)); $('[data-g-canvas]', pane).classList.toggle('is-link', LINK);
+        if (LINK) { if (!LAYER.sem) $('[data-glayer="sem"]', pane).click(); if (VIEW.mode !== 'graph') { VIEW.mode = 'graph'; view(); fit(); } KD.toast('Kéo từ một entity sang entity khác để tạo quan hệ. Bấm lại nút để tắt.'); }
+      });
     }
     $('[data-g-ont]', pane).addEventListener('click', ontologyDlg);
     var gd = $('[data-g-doc]', pane);   /* Published Graph: one document's entities, and its structure in the Lexical layer */
@@ -254,6 +258,7 @@
       var hd = e.target.closest('[data-gh]');
       if (hd) { e.stopPropagation(); END = { e: SEL.id, end: hd.getAttribute('data-gh'), x: 0, y: 0 }; drag = { x: e.clientX, y: e.clientY, h: true }; movEnd(e); svg.setPointerCapture(e.pointerId); return; }
       var n = e.target.closest('[data-gn]'), ed = e.target.closest('[data-ge]'), ln = e.target.closest('[data-gl]');
+      if (LINK && n) { CON = { from: n.getAttribute('data-gn'), x: 0, y: 0 }; END = CON; movEnd(e); END = null; drag = { c: true }; svg.setPointerCapture(e.pointerId); draw(); return; }
       drag = { x: e.clientX, y: e.clientY, tx: VIEW.tx, ty: VIEW.ty, moved: false, n: n && n.getAttribute('data-gn'), e: ed && ed.getAttribute('data-ge'), l: ln && ln.getAttribute('data-gl') };
       if (drag.n) { var nd = node(S.GW, drag.n); drag.nx = nd.x; drag.ny = nd.y; }
       if (drag.l) { var lx = KD.byId(lex().nodes, drag.l); drag.nx = lx.x; drag.ny = lx.y; }
@@ -364,12 +369,15 @@
         '<title>' + esc('SEMANTIC · ' + t.label + ': ' + n.name) + '</title><circle class="kd-gn-ring" r="' + (R + 5) + '"/><circle class="kd-gn-c" r="' + R + '" style="fill:' + t.color + '"/><text class="kd-gn-i" y="4">' + esc(t.label.split(' ').map(function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase()) + '</text>' +
         '<text class="kd-gn-t" y="' + (R + 16) + '">' + esc(nm) + '</text>' + (st ? '<text class="kd-gn-b" x="' + (R - 2) + '" y="' + (-R + 4) + '">' + (st === 'new' ? 'Mới' : 'Đã sửa') + '</text>' : '') + '</g>';
     }).join(''));
-    /* Knowledge Correction: drag the + handle of the selected entity onto another entity to create a relationship */
+    /* drag from an entity (the + handle of the selected one, or any entity in "Kéo nối quan hệ" mode) onto another one:
+       a new relationship between the two, its details filled in the dialog that opens on drop */
     var con = '';
-    if (CAND && selN && LAYER.sem) { var sn = node(G, selN); if (sn) {
-      if (CON) con += '<line class="kd-gcon" x1="' + sn.x + '" y1="' + sn.y + '" x2="' + CON.x + '" y2="' + CON.y + '" marker-end="url(#kd-arr)"/>';
-      con += '<g class="kd-gc" data-gc transform="translate(' + (sn.x + R + 4) + ' ' + (sn.y - R - 4) + ')"><title>Kéo tới entity khác để tạo quan hệ</title><circle r="9"/><text y="4">+</text></g>';
-    } }
+    if (!RO && LAYER.sem) {
+      var cn = CON && node(G, CON.from), tgt = CON && G.nodes.filter(function (x) { return x.id !== CON.from && Math.hypot(x.x - CON.x, x.y - CON.y) <= R + 8; })[0];
+      if (cn) con += '<line class="kd-gcon" x1="' + cn.x + '" y1="' + cn.y + '" x2="' + CON.x + '" y2="' + CON.y + '" marker-end="url(#kd-arr)"/>' + (tgt ? '<circle class="kd-gcon-t" cx="' + tgt.x + '" cy="' + tgt.y + '" r="' + (R + 8) + '"/>' : '');
+      var sn = selN && !LINK && !CON && node(G, selN);
+      if (sn) con += '<g class="kd-gc" data-gc transform="translate(' + (sn.x + R + 4) + ' ' + (sn.y - R - 4) + ')"><title>Kéo tới entity khác để tạo quan hệ</title><circle r="9"/><text y="4">+</text></g>';
+    }
     root.innerHTML = lh + h + lnodes + con;
     var kc = {}; L.nodes.forEach(function (n) { kc[n.kind] = (kc[n.kind] || 0) + 1; });
     var nd = kc.doc || 0, nc = (kc.chunk || 0) ? ' · ' + kc.chunk + ' chunk · ' + (kc.point || 0) + ' point' : '';
@@ -624,7 +632,7 @@
   }
   function addEdge(from, to) {
     var nodes = S.GW.nodes, opt = function (sel) { return nodes.map(function (n) { return '<option value="' + n.id + '"' + (n.id === sel ? ' selected' : '') + '>' + esc(n.name) + ' · ' + esc(T(n.type).label) + '</option>'; }).join(''); };
-    KD.dlg({ title: 'Thêm quan hệ', size: 'md', html: '<div class="field"><label for="ae-f">Entity nguồn</label><select id="ae-f" class="input">' + opt(from) + '</select></div>' +
+    KD.dlg({ title: from && to ? 'Tạo quan hệ: ' + node(S.GW, from).name + ' → ' + node(S.GW, to).name : 'Thêm quan hệ', size: 'md', html: '<div class="field"><label for="ae-f">Entity nguồn</label><select id="ae-f" class="input">' + opt(from) + '</select></div>' +
       '<div class="field"><label for="ae-r">Quan hệ (ontology ' + ONT.ver + ')</label><select id="ae-r" class="input">' + Object.keys(ONT.rels).map(function (k) { var r = REL(k); return '<option value="' + k + '">' + esc(r.label) + ' · ' + r.from.map(function (x) { return T(x).label; }).join('/') + ' → ' + r.to.map(function (x) { return T(x).label; }).join('/') + '</option>'; }).join('') + '</select></div>' +
       '<div class="field"><label for="ae-t">Entity đích</label><select id="ae-t" class="input">' + opt('') + '</select></div><div data-ae-props></div>' + chunkPick() +
       '<div class="kd-note" data-ae-check></div>',

@@ -90,7 +90,8 @@
   // Planned ("Sắp có") screens and Taxonomy / Package Templates / Thay đổi & Phê duyệt are hidden for every role for now
   // (the pages still open by URL).
   var HIDDEN_NAV = ['quality-gaps.html', 'quality-overview.html', 'quality-feedback.html', 'usage-retrieval.html',
-    'serving-performance.html', 'knowledge-value.html', 'config-taxonomy.html', 'config-templates.html', 'changes-approval-v2.html'];
+    'serving-performance.html', 'knowledge-value.html', 'config-taxonomy.html', 'config-templates.html', 'changes-approval-v2.html',
+    'admin-config.html', 'admin-users.html'];   /* v3: Administration hidden for now */
   // System administration (Quản trị hệ thống): System Admin only.
   var ADMIN_NAV = ['admin-users.html', 'admin-config.html'];
   function syncSidebarRole(r) {

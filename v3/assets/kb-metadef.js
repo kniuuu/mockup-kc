@@ -113,7 +113,7 @@
 
   /* ---------- inline editor (Tạo / Chỉnh sửa Knowledge Base popup): "+ Thêm trường" adds a row under the last one, no dialog.
      Columns: Tên trường, Key (follows the name until edited), Mô tả, Kiểu dữ liệu (+ the choices of a Danh sách chọn),
-     Bắt buộc, Giá trị của KB (typed or chosen in place, by type). The DOM is read back into meta on each input. ---------- */
+     Bắt buộc (the KB value column is no longer shown; f.kbv is kept for KBs that already have one). The DOM is read back into meta on each input. ---------- */
   var LOCK = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
   function ieRow(f, i) {
     var L = f.sys ? ' disabled' : '', opts = Object.keys(TYPES).map(function (t) { return '<option value="' + t + '"' + (t === f.t ? ' selected' : '') + '>' + esc(TYPES[t]) + '</option>'; }).join('');
@@ -123,7 +123,6 @@
       '<td><select class="input input-sm" data-ie-t aria-label="Kiểu dữ liệu dòng ' + (i + 1) + '"' + L + '>' + opts + '</select>' +
         (f.t === 'enum' ? '<input class="input input-sm md-ievals" data-ie-v value="' + esc(f.vals.join(', ')) + '" placeholder="Các lựa chọn, cách nhau bởi dấu phẩy" aria-label="Các lựa chọn dòng ' + (i + 1) + '">' : '') + '</td>' +
       '<td class="md-iereq"><input type="checkbox" data-ie-r' + (f.req ? ' checked' : '') + L + ' aria-label="Bắt buộc dòng ' + (i + 1) + '"' + (f.sys ? ' title="Trường bắt buộc mặc định của hệ thống"' : '') + '></td>' +
-      '<td data-ie-kbv>' + control(f, f.kbv, 'md-ie' + i) + '</td>' +
       '<td>' + (f.sys ? '<span class="md-ielock" title="Trường mặc định bắt buộc, không xóa được" aria-label="Trường mặc định bắt buộc, không xóa được">' + LOCK + '</span>' : '<button type="button" class="icon-btn is-sm" data-ie-del="' + i + '" aria-label="Xóa dòng ' + (i + 1) + '" title="Xóa trường">✕</button>') + '</td></tr>';
   }
   /* onChange(kind): called after each edit ('input' while typing, 'change' on leaving a cell, 'struct' when rows change);
@@ -133,8 +132,8 @@
     var fire = function (k) { if (onChange) onChange(k); };
     function draw(focus) {
       box.innerHTML = '<div class="table-scroll"><table class="table md-table md-ie"><caption class="sr-only">Metadata của Knowledge Base</caption><thead><tr><th scope="col">Tên trường</th><th scope="col">Key <span class="kf-info" data-ecp-tip tabindex="0" title="Hệ thống tự gợi ý khi nhập tên trường. Chữ thường không dấu, số, dấu gạch dưới.">ⓘ</span></th><th scope="col">Mô tả</th><th scope="col">Kiểu dữ liệu</th><th scope="col">Bắt buộc</th>' +
-        '<th scope="col">Giá trị của KB <span class="kf-info" data-ecp-tip tabindex="0" title="Giá trị metadata của chính Knowledge Base. Tài liệu chưa có giá trị riêng cho trường này tự kế thừa giá trị của KB.">ⓘ</span></th><th scope="col"><span class="sr-only">Xóa</span></th></tr></thead><tbody>' +
-        (meta.map(ieRow).join('') || '<tr><td colspan="7" class="sw-none muted text-sm">Chưa có trường metadata. Bấm "+ Thêm trường" để thêm dòng.</td></tr>') + '</tbody></table></div>' +
+        '<th scope="col"><span class="sr-only">Xóa</span></th></tr></thead><tbody>' +
+        (meta.map(ieRow).join('') || '<tr><td colspan="6" class="sw-none muted text-sm">Chưa có trường metadata. Bấm "+ Thêm trường" để thêm dòng.</td></tr>') + '</tbody></table></div>' +
         '<div class="sw-tbar">' + (o.headAdd ? '' : '<button type="button" class="btn btn-secondary btn-sm" data-ie-add>+ Thêm trường</button>') +
         (meta.some(function (f) { return f.sys; }) ? '<span class="muted text-xs md-ielegend">' + LOCK + ' Trường mặc định bắt buộc của hệ thống</span>' : '') +
         '<span class="grow"></span><span class="muted text-sm" data-ie-count></span></div><p class="field-err" data-ie-err role="alert" hidden></p>';
@@ -151,8 +150,7 @@
       return f;
     }
     function sync() { Array.prototype.forEach.call(box.querySelectorAll('[data-ie]'), readRow); }
-    function redrawKbv(tr, f) { tr.querySelector('[data-ie-kbv]').innerHTML = control(f, f.kbv, 'md-ie' + tr.getAttribute('data-ie')); }
-    box.addEventListener('input', function (e) {
+      box.addEventListener('input', function (e) {
       var tr = e.target.closest('[data-ie]'); if (!tr) return;
       var f = meta[+tr.getAttribute('data-ie')], old = f.n;
       if (e.target.hasAttribute('data-ie-n')) { var k = tr.querySelector('[data-ie-k]'); if (!k.value || k.value === slug(old)) k.value = slug(e.target.value); }
@@ -163,7 +161,7 @@
       var tr = t.closest('[data-ie]'); if (!tr) return;
       var f = readRow(tr);
       if (t.hasAttribute('data-ie-t')) { f.t = t.value; f.kbv = ''; f.multi = false; f.unit = ''; if (f.t !== 'enum') f.vals = []; var i = +tr.getAttribute('data-ie'); tr.outerHTML = ieRow(f, i); var ntr = box.querySelector('[data-ie="' + i + '"]'), vv = ntr.querySelector('[data-ie-v]'); (vv || ntr.querySelector('[data-ie-t]')).focus(); return fire('change'); }
-      if (t.hasAttribute('data-ie-v')) { if (f.kbv && f.vals.indexOf(f.kbv) === -1) f.kbv = ''; redrawKbv(tr, f); }
+      if (t.hasAttribute('data-ie-v') && f.kbv && f.vals.indexOf(f.kbv) === -1) f.kbv = '';
       if (t.hasAttribute('data-ie-r')) count();
       fire('change');
     });

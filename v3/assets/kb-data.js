@@ -97,7 +97,7 @@
   // ---------- prototype state (this browser only) ----------
   var KEY = 'ecp-kb-mock';
   function load() { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } }
-  try { if (new URLSearchParams(location.search).get('mock') === 'reset') { localStorage.removeItem(KEY); Object.keys(localStorage).forEach(function (k) { if (/^ecp-(v3-kbver|kc-log)-|^ecp-v3-ontpresets$/.test(k)) localStorage.removeItem(k); }); } } catch (e) {}
+  try { if (new URLSearchParams(location.search).get('mock') === 'reset') { localStorage.removeItem(KEY); Object.keys(localStorage).forEach(function (k) { if (/^ecp-(v3-kbver|kc-log)-/.test(k)) localStorage.removeItem(k); }); } } catch (e) {}
   var STATE = load();
   /* KBs created in this browser (Tạo Knowledge Base modal): kept in STATE.__new and listed after the sample KBs */
   (STATE.__new || []).forEach(function (kb) { KBS.push(kb); });

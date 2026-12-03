@@ -1,6 +1,6 @@
 /* Knowledge Base form, shared by the "Tạo Knowledge Base" modal (kb-create-modal.js) and "Chỉnh sửa Knowledge Base" (kb-ws.js).
    One screen, no steps: Tên KB*, Knowledge Domain, Mô tả, Tags (typed in, free text), Owner (read-only), General access (Workspace by default),
-   Metadata: the KB's Metadata Definition (kb-metadef.js: Tên trường, Key, Kiểu dữ liệu, Bắt buộc, Giá trị của KB), the same table as
+   Metadata: the KB's Metadata Definition (kb-metadef.js: Tên trường, Key, Kiểu dữ liệu, Mô tả, Kiểu dữ liệu, Bắt buộc), the same table as
    Quality › Metadata Definition, saved there when the KB is created. Data and saving: ECP_KB (kb-data.js); taxonomy: ECP_TAXONOMY.
    KBF.html(kb, mode) → markup; KBF.mount(root, kb, mode) → { values(), check(), error(msg, field) }. mode: 'create' | 'edit'. */
 (function () {
@@ -65,7 +65,7 @@
             return '<button type="button" role="radio" class="kf-dom-opt kf-ga-opt" data-ga="' + g[0] + '" aria-checked="' + (i === 0) + '">' + (i ? ICO.lock : ICO.people) + '<span>' + g[1] + '</span><span class="kf-info" data-ecp-tip tabindex="0" title="' + g[2] + '" aria-label="' + g[2] + '">' + ICO.info + '</span></button>';
           }).join('') + '</div><span class="field-hint">Có thể đổi sau bằng nút Share.</span>'
           : '<div class="kf-owner" aria-readonly="true"><b>' + (window.ECP_Share && ECP_Share.kbAccess(kb.id).general === 'restricted' ? 'Restricted' : 'Workspace') + '</b></div><span class="field-hint">Đổi bằng nút Share ở trang Knowledge Base.</span>') + '</div></div></section>' +
-      '<section class="kf-sec"><div class="kf-sechead"><div><h3>' + ICO.meta + 'Metadata</h3><p class="muted text-sm">Các trường metadata của KB: kiểu dữ liệu, bắt buộc với tài liệu và giá trị của KB (tài liệu tự kế thừa). KB mới có sẵn các trường mặc định: trường có biểu tượng khóa là bắt buộc, các trường còn lại có thể xóa. Bấm "+ Thêm trường" để thêm dòng mới. Lưu vào Quality › Metadata Definition khi ' + (create ? 'tạo' : 'lưu') + ' KB.</p></div></div>' +
+      '<section class="kf-sec"><div class="kf-sechead"><div><h3>' + ICO.meta + 'Metadata</h3><p class="muted text-sm">Các trường metadata của tài liệu trong KB: kiểu dữ liệu, bắt buộc hay tùy chọn. KB mới có sẵn các trường mặc định: trường có biểu tượng khóa là bắt buộc, các trường còn lại có thể xóa. Bấm "+ Thêm trường" để thêm dòng mới. Lưu vào Quality › Metadata Definition khi ' + (create ? 'tạo' : 'lưu') + ' KB.</p></div></div>' +
         '<div data-md-box></div></section>' +
       '<p class="kf-alert" role="alert" data-kf-err="form" hidden></p>';
   }

@@ -1,6 +1,6 @@
 /* KB workspace (v3) · tab Quality: the single place to inspect, correct and govern processed knowledge.
    Secondary tabs (?qv=): Knowledge Correction = two views: instances (kb-graph.html in candidate mode: triple table / graph, publish)
-   and the Ontology (types, kb-setup.js; ?qv=ontology opens it; ontology presets of the user),
+   and the Ontology (types, kb-setup.js; ?qv=ontology opens it),
    Metadata Definition (kb-metadef.js), Nội dung tài liệu & Chunks
    (per document: parsed content → chunks → extracted entities / relationships, kb-document.html?view=quality) and
    AI Issues (kb-ws-quality.js, incl. Trùng lặp và thay thế tài liệu). The published graph is never edited here directly. */
@@ -38,8 +38,8 @@
     if (sub === 'meta') { b.innerHTML = '<div data-sw-qont></div>'; KBSetup.metadataPanel(b.firstChild); return; }
     /* Knowledge Correction = instances (triple table / graph) and the ontology (types) behind them, one tab */
     if (sub === 'graph') {
-      b.innerHTML = '<div class="qh-kcbar"><div class="segmented" role="group" aria-label="Knowledge Correction"><button type="button" data-kcv="tri" aria-pressed="' + (kcv === 'tri') + '">Tri thức (entity &amp; relationship)</button><button type="button" data-kcv="ont" aria-pressed="' + (kcv === 'ont') + '">Ontology (type)</button></div>' +
-        '<span class="muted text-sm">' + (kcv === 'ont' ? 'Quản trị Entity Type và Relationship Type mà tri thức của KB tuân theo; lưu thành preset để dùng lại cho KB khác.' : 'Sửa trực tiếp các triple của KB; Publish để nâng phiên bản KB.') + '</span></div><div class="qh-kcbody" data-qh-kc></div>';
+      b.innerHTML = '<div class="qh-kcbar"><div class="segmented" role="group" aria-label="Knowledge Correction"><button type="button" data-kcv="tri" aria-pressed="' + (kcv === 'tri') + '">Instance (entity &amp; relationship)</button><button type="button" data-kcv="ont" aria-pressed="' + (kcv === 'ont') + '">Ontology (type)</button></div>' +
+        '<span class="muted text-sm">' + (kcv === 'ont' ? 'Quản trị type (Entity Type, Relationship Type) mà các instance của KB tuân theo.' : 'Instance là từng entity và relationship cụ thể trích xuất từ tài liệu. Sửa trực tiếp các triple; Publish để nâng phiên bản KB.') + '</span></div><div class="qh-kcbody" data-qh-kc></div>';
       var c = b.querySelector('[data-qh-kc]');
       if (kcv === 'ont') { c.innerHTML = '<div data-sw-qont></div>'; KBSetup.ontologyTab(c.firstChild); return; }
       if (empty) { c.innerHTML = emptyKb(); return; }

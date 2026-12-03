@@ -425,7 +425,7 @@ a.chip.ws-miss { text-decoration: none; }
 
 /* inline Metadata editor (Tạo / Chỉnh sửa Knowledge Base) */
 .md-ie td { vertical-align: top; padding-top: var(--sp-2); padding-bottom: var(--sp-2); }
-.md-ie th:nth-child(1) { width: 17%; } .md-ie th:nth-child(2) { width: 15%; } .md-ie th:nth-child(4) { width: 15%; } .md-ie th:nth-child(5) { width: 64px; } .md-ie th:nth-child(6) { width: 21%; } .md-ie th:nth-child(7) { width: 40px; }
+.md-ie th:nth-child(1) { width: 22%; } .md-ie th:nth-child(2) { width: 18%; } .md-ie th:nth-child(4) { width: 18%; } .md-ie th:nth-child(5) { width: 72px; } .md-ie th:nth-child(6) { width: 40px; }
 .md-ie .input { width: 100%; min-width: 0; }
 .md-ie .mono { font-family: var(--font-mono); font-size: var(--fs-xs); }
 .md-ie .md-ievals { margin-top: 6px; font-size: var(--fs-xs); }
@@ -528,8 +528,6 @@ button.kd-verchip { border: 0; cursor: pointer; font: inherit; }
 .md-ielock { display: inline-flex; width: 28px; height: 28px; align-items: center; justify-content: center; color: var(--muted); }
 .md-ielock .ico, .md-ielegend .ico { width: 14px; height: 14px; }
 .md-ielegend { display: inline-flex; align-items: center; gap: 4px; }
-.sw-preli { display: flex; align-items: center; gap: 4px; }
-.sw-preli > button:first-child { flex: 1; min-width: 0; }
 .qh-kcbar { flex: none; display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; margin-bottom: var(--sp-3); }
 .qh-kcbody { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .qh-kcbody > .qh-frame { flex: 1; }
@@ -580,3 +578,27 @@ button.kd-verchip { border: 0; cursor: pointer; font: inherit; }
 .xp-pre { margin: 0; max-height: 360px; overflow: auto; padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); font-family: var(--font-mono); font-size: var(--fs-xs); white-space: pre-wrap; word-break: break-word; }
 @media (max-width: 1100px) { .xp-out { grid-template-columns: 1fr; } }
 .kd-gdoc { width: auto; max-width: 240px; }
+/* Ontology (type): Entity / Relationship tabs, each type with its properties */
+.sw-tcards { display: flex; flex-direction: column; gap: var(--sp-3); }
+.sw-tcard { padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
+.sw-tch { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; margin-bottom: var(--sp-2); }
+.sw-tch .grow { flex: 1; }
+.sw-ptbl th:nth-child(2) { width: 180px; } .sw-ptbl th:nth-child(3) { width: 80px; } .sw-ptbl th:nth-child(4) { width: 40px; }
+.sw-padd { margin-top: var(--sp-1_5); }
+.sw-addtype { margin-top: var(--sp-3); flex-wrap: wrap; }
+.sw-addtype .input { width: auto; min-width: 180px; }
+.sw-gtool { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+.sw-gtool .grow { flex: 1; } .sw-gtool .input { width: auto; max-width: 280px; }
+.kd-gcanvas.is-link, .kd-gcanvas.is-link .kd-gn { cursor: crosshair; }
+.kd-gcon-t { fill: none; stroke: var(--indicator); stroke-width: 2; stroke-dasharray: 4 3; pointer-events: none; }
+[data-g-link][aria-pressed="true"] { background: var(--active-bg); border-color: var(--indicator); }
+/* Evaluation · Tiêu chí & Kết quả */
+.ev-crit { padding: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-3); }
+.ev-crith { display: flex; align-items: flex-start; gap: var(--sp-3); justify-content: space-between; }
+.ev-crith h3 { margin: 0 0 4px; font-size: var(--fs-body-lg); }
+.ev-ctable td { vertical-align: top; }
+.ev-ctable th:first-child { width: 52px; }
+.ev-ctable .input { width: auto; }
+.ev-cgrp th { padding-top: var(--sp-3); background: var(--surface-2); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); text-align: left; }
+.ev-ctable tr.is-off td:not(:first-child) { opacity: .55; }
+.ev-barw { width: 160px; }
