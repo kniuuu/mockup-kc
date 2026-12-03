@@ -11,6 +11,7 @@
 
   /* =================== Quality › Knowledge Correction =================== */
   window.KCMODE = 'inst';
+  window.KCDOC = function (id) { window.KCMODE = 'inst'; IDOC = id; IV = 'graph'; ISEL = null; IQ = ''; };
   var IV = 'table', LINK = false, ISEL = null, IQ = '', IDOC = '', OTAB = 'triple', OGDOC = '';
   function correction(r) {
     var k = r.kb, m = window.KCMODE, edit = L.canEdit(k);
@@ -24,13 +25,15 @@
     } };
   }
   function inst(body, k, edit, redraw) {
-    var docsUsed = {}; D.EDGES.forEach(function (e) { docsUsed[e.doc] = 1; });
+    var docsUsed = {}; D.EDGES.forEach(function (e) { docsUsed[e.doc] = 1; }); if (IDOC) docsUsed[IDOC] = 1;
     var q = norm(IQ), es = D.EDGES.filter(function (e) { var s = node(e.s), o = node(e.o); return (!q || norm(s.n + ' ' + e.r + ' ' + o.n).indexOf(q) !== -1) && (!IDOC || e.doc === IDOC); });
     var un = unpubN();
     var tb = '<div class="toolbar" style="margin-bottom:12px"><label class="search"><span class="sr">Search triples</span>' + I('search') + '<input class="inp" id="kc-q" placeholder="Search entities or relationships" value="' + esc(IQ) + '"></label><select class="sel" id="kc-d" aria-label="Document"><option value="">All documents</option>' + opts(Object.keys(docsUsed).map(function (d) { return [d, L.docName(d)]; }), IDOC) + '</select>' +
       '<div class="seg" role="group" aria-label="View"><button type="button" data-iv="table" aria-pressed="' + (IV === 'table') + '">' + I('listv') + 'Triples</button><button type="button" data-iv="graph" aria-pressed="' + (IV === 'graph') + '">' + I('graph') + 'Graph</button></div><span class="grow"></span>' +
       (edit ? (IV === 'graph' ? '<button type="button" class="btn" data-link aria-pressed="' + LINK + '">' + I('link') + 'Connect relationships</button>' : '') + '<button type="button" class="btn" data-addt>' + I('plus') + 'Add triple</button>' + (un ? '<button type="button" class="btn btn-p" data-kbpublish>' + I('send') + 'Publish ' + un + ' changes</button>' : '') : '') + '</div>';
-    if (IV === 'table') {
+    if (IDOC && !es.length && !q) {
+      body.innerHTML = tb + '<div class="panel empty"><b>No entities extracted from this document yet</b><span class="sm">' + esc(L.docName(IDOC)) + ' has not finished enrichment, or nothing was found in it.</span><button type="button" class="btn btn-sm" data-kcall>Show all documents</button></div>';
+    } else if (IV === 'table') {
       body.innerHTML = tb + '<div class="panel"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Subject</th><th>Relationship</th><th>Object</th><th>Source</th><th class="n">Confidence</th><th><span class="sr">Actions</span></th></tr></thead><tbody>' + (es.length ? es.map(function (e) {
         var s = node(e.s), o = node(e.o);
         return '<tr class="click" data-te="' + e.id + '"><td><div class="ttl">' + esc(s.n) + '</div><div class="xs faint">' + tlabel(s) + '</div></td><td><span class="pill acc">' + esc(e.r) + '</span></td><td><div class="ttl">' + esc(o.n) + '</div><div class="xs faint">' + tlabel(o) + '</div></td><td class="sm"><div class="trunc" style="max-width:220px">' + esc(L.docName(e.doc)) + '</div><div class="xs faint mono">' + e.ch + '</div></td><td class="n"><span class="' + (e.conf < 0.75 ? 'pill warn' : 'muted') + '">' + U.pct(e.conf) + '</span></td><td class="act">' + (edit ? '<button type="button" class="btn btn-g btn-i btn-sm" data-tm="' + e.id + '" aria-label="Triple actions">' + I('more') + '</button>' : '') + '</td></tr>';
@@ -46,6 +49,7 @@
     var qi = body.querySelector('#kc-q'); qi.addEventListener('input', function (e) { IQ = e.target.value; redraw(); var n = document.getElementById('kc-q'); n.focus(); n.setSelectionRange(IQ.length, IQ.length); });
     body.querySelector('#kc-d').onchange = function (e) { IDOC = e.target.value; redraw(); };
     body.onclick = function (e) {
+      if (e.target.closest('[data-kcall]')) { IDOC = ''; redraw(); return; }
       var b;
       if ((b = e.target.closest('[data-iv]'))) { IV = b.getAttribute('data-iv'); if (IV === 'table') LINK = false; redraw(); return; }
       if (e.target.closest('[data-link]')) { LINK = !LINK; ISEL = null; redraw(); return; }
@@ -157,7 +161,7 @@
   var MTAB = 'doc';
   function metadata(r) {
     var k = r.kb, edit = L.canEdit(k);
-    var h = L.head('Metadata Definition', 'Fields that documents and the Knowledge Base itself carry. Required fields must be filled before publishing.', edit ? '<button type="button" class="btn btn-p" data-fadd>' + I('plus') + 'Add field</button>' : '') +
+    var h = L.head('Metadata Definition', 'Fields that documents and the Knowledge Base itself carry. Required fields must be filled before publishing.', edit ? '<button type="button" class="btn" data-fimp>' + I('upload') + 'Import</button><button type="button" class="btn btn-p" data-fadd>' + I('plus') + 'Add field</button>' : '') +
       '<div class="tabs" role="tablist">' + [['doc', 'Document fields', D.META.length], ['kb', 'Knowledge Base fields', D.KBFIELDS.length]].map(function (t) { return '<button type="button" role="tab" data-mtab="' + t[0] + '" aria-selected="' + (MTAB === t[0]) + '">' + t[1] + ' <span class="cnt-chip">' + t[2] + '</span></button>'; }).join('') + '</div><p class="sm muted" data-mtd></p><div class="panel" data-mt></div>';
     return { html: h, mount: function (root) {
       function draw() {
@@ -173,6 +177,7 @@
         var b, LIST = MTAB === 'kb' ? D.KBFIELDS : D.META;
         if ((b = e.target.closest('[data-mtab]'))) { MTAB = b.getAttribute('data-mtab'); draw(); return; }
         if (e.target.closest('[data-fadd]')) return fieldDlg(null, draw, LIST);
+        if (e.target.closest('[data-fimp]')) return importDlg(MTAB, draw);
         if ((b = e.target.closest('[data-fm]'))) {
           e.stopPropagation(); var i = +b.getAttribute('data-fm'), m = LIST[i], items = [{ label: 'Edit', icon: 'edit', fn: function () { fieldDlg(i, draw, LIST); } }];
           if (!m.sys) items.push('-', { label: 'Delete', icon: 'trash', danger: true, fn: function () { U.confirm({ title: 'Delete field?', text: '"' + esc(m.n) + '" and its values on every ' + (MTAB === 'kb' ? 'Knowledge Base' : 'document') + ' will be removed.', ok: 'Delete', danger: true, fn: function () {
@@ -183,6 +188,108 @@
         if ((b = e.target.closest('[data-fe]')) && edit) fieldDlg(+b.getAttribute('data-fe'), draw, LIST);
       });
     } };
+  }
+  /* ----- Import fields from a file that follows the system template ----- */
+  var TPL = ['Field name', 'Key', 'Data type', 'Required', 'Description', 'Options'];
+  function csvLine(a) { return a.map(function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }
+  function csvParse(t) {
+    var rows = [], row = [], f = '', q = false;
+    t = t.replace(/^﻿/, '');
+    for (var i = 0; i < t.length; i++) {
+      var c = t[i];
+      if (q) { if (c === '"' && t[i + 1] === '"') { f += '"'; i++; } else if (c === '"') q = false; else f += c; }
+      else if (c === '"') q = true; else if (c === ',') { row.push(f); f = ''; } else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; } else f += c;
+    }
+    if (f || row.length) { row.push(f); rows.push(row); }
+    return rows.filter(function (r) { return r.some(function (x) { return x.trim(); }); });
+  }
+  function tplCsv(sample) {
+    var rows = [TPL];
+    if (sample) rows.push(['Approval level', 'approval_level', 'Enum', 'Yes', 'Who approves the document.', 'Tổng Giám đốc; Phó Tổng Giám đốc; Giám đốc Khối'], ['Review cycle (months)', 'review_cycle', 'Number', 'No', 'How often the document must be reviewed.', ''], ['Issuer', 'issuer', 'Text', 'Yes', 'Unit that issued the document (updated description).', ''], ['Document type', 'doc_type', 'Date', 'Yes', '', ''], ['Language', '', 'Choice', 'No', 'Language of the original file.', '']);
+    else rows.push(['Approval level', 'approval_level', 'Enum', 'Yes', 'Who approves the document.', 'Option A; Option B']);
+    return rows.map(csvLine).join('\r\n');
+  }
+  function importDlg(tab, redraw) {
+    var target = tab, rows = null, fname = '', ferr = '';
+    function LIST() { return target === 'kb' ? D.KBFIELDS : D.META; }
+    function check(r, i, all) {
+      var x = { n: (r[0] || '').trim(), k: (r[1] || '').trim(), t: (r[2] || '').trim(), req: /^(yes|y|true|1|có)$/i.test((r[3] || '').trim()), d: (r[4] || '').trim(), opts: (r[5] || '').split(/[;|]/).map(function (s) { return s.trim(); }).filter(Boolean) };
+      if (!x.k && x.n) x.k = norm(x.n).replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+      var cur = LIST().filter(function (m) { return m.k === x.k; })[0];
+      x.cur = cur;
+      if (!x.n) x.err = 'Field name is empty';
+      else if (DT.indexOf(x.t) < 0) x.err = 'Data type "' + x.t + '" is not one of ' + DT.join(', ');
+      else if (x.t === 'Enum' && !x.opts.length) x.err = 'Enum needs at least one option';
+      else if (all.some(function (o, j) { return j < i && o[1] && (o[1].trim() || norm(o[0] || '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')) === x.k; })) x.err = 'Key ' + x.k + ' appears twice in the file';
+      else if (cur && cur.sys && cur.t !== x.t) x.err = 'System field: the data type cannot change';
+      x.st = x.err ? 'err' : cur ? 'upd' : 'new';
+      return x;
+    }
+    function body() {
+      var res = rows ? rows.map(function (r, i) { return check(r, i, rows); }) : [], ok = res.filter(function (x) { return !x.err; });
+      var cnt = function (s) { return res.filter(function (x) { return x.st === s; }).length; };
+      return '<div class="form">' +
+        '<label class="fld">Import to<select class="sel" id="im-t">' + opts([['doc', 'Document fields'], ['kb', 'Knowledge Base fields']], target) + '</select></label>' +
+        '<div class="imp-tpl"><span class="ico-sq acc">' + I('file') + '</span><div class="grow"><b class="sm">System template</b><div class="xs faint">Columns: ' + TPL.join(' · ') + '. Data type is one of ' + DT.join(', ') + '. Required is Yes or No. Separate options with “;”.</div></div><button type="button" class="btn btn-sm" data-imtpl>' + I('download') + 'Download template</button></div>' +
+        (fname ? '<div class="imp-file"><span class="ftype">' + I('file') + '<b>' + esc(fname.split('.').pop().toUpperCase()) + '</b></span><span class="sm grow">' + esc(fname) + '</span><button type="button" class="btn btn-g btn-sm" data-imclr>Choose another file</button></div>'
+          : '<label class="panel imp-drop" for="im-f" data-imdrop><span class="ico-sq acc">' + I('upload') + '</span><b>Drop the filled template here or browse</b><span class="sm muted">.csv or .xlsx, one field per row, up to 200 rows</span></label><input type="file" id="im-f" class="sr" accept=".csv,.xlsx"><button type="button" class="lnk sm" data-imsample style="align-self:flex-start">Try with a sample file</button>') +
+        (ferr ? '<div class="imp-msg err">' + I('alert') + '<span class="sm">' + ferr + '</span></div>' : '') +
+        (rows ? '<div><div class="row wrap" style="gap:8px;margin-bottom:8px"><b class="sm grow">Preview · ' + res.length + ' rows</b><span class="pill ok">' + cnt('new') + ' new</span><span class="pill info">' + cnt('upd') + ' update</span><span class="pill err">' + cnt('err') + ' error</span></div>' +
+          '<div class="tbl-wrap imp-prev"><table class="tbl"><thead><tr><th>#</th><th>Field name</th><th>Key</th><th>Data type</th><th>Required</th><th>Result</th></tr></thead><tbody>' + res.map(function (x, i) {
+            return '<tr' + (x.err ? ' class="is-err"' : '') + '><td class="xs faint tnum">' + (i + 2) + '</td><td>' + (esc(x.n) || '<span class="faint">—</span>') + '</td><td><span class="mono faint">' + esc(x.k) + '</span></td><td>' + esc(x.t) + (x.opts.length && x.t === 'Enum' ? ' <span class="xs faint">· ' + x.opts.length + '</span>' : '') + '</td><td class="sm">' + (x.req ? 'Yes' : 'No') + '</td><td>' + (x.err ? '<span class="pill err">Error</span><div class="xs" style="color:var(--err);margin-top:2px">' + esc(x.err) + '</div>' : x.cur ? '<span class="pill info">Update</span>' : '<span class="pill ok">New</span>') + '</td></tr>';
+          }).join('') + '</tbody></table></div>' + (cnt('err') ? '<p class="xs faint" style="margin-top:6px">Rows with errors are skipped. Fix them in the file and import again.</p>' : '') + '</div>' : '') +
+        '</div>';
+    }
+    function valid() { return rows ? rows.map(function (r, i) { return check(r, i, rows); }).filter(function (x) { return !x.err; }) : []; }
+    function load(text, name) {
+      fname = name; ferr = ''; rows = null;
+      var all = csvParse(text), hd = (all[0] || []).map(function (s) { return s.trim(); });
+      var miss = TPL.filter(function (c) { return hd.indexOf(c) < 0; });
+      if (miss.length) { ferr = 'This file does not follow the system template. Missing columns: <b>' + miss.join(', ') + '</b>. Download the template and copy your fields into it.'; return; }
+      rows = all.slice(1).map(function (r) { return TPL.map(function (c) { return r[hd.indexOf(c)] || ''; }); });
+      if (!rows.length) { ferr = 'The template has no rows. Add one field per row under the header.'; rows = null; }
+    }
+    U.modal({ wide: true, title: 'Import metadata fields', sub: 'Upload a file that follows the system template. New keys are added, existing keys are updated.', body: body(),
+      buttons: [{ label: 'Cancel' }, { label: 'Import', cls: 'btn-p', fn: function () {
+        var ok = valid(); if (!ok.length) return false;
+        var L2 = LIST(), a = 0, u = 0;
+        ok.forEach(function (x) {
+          var m = x.cur || {}; m.n = x.n; m.k = x.k; m.t = x.t; m.req = x.req; if (x.d) m.d = x.d; else if (!x.cur) m.d = ''; m.sys = !!(x.cur && x.cur.sys);
+          if (x.t === 'Enum') m.opts = x.opts; else delete m.opts;
+          if (x.cur) u++; else { L2.push(m); a++; }
+        });
+        MTAB = target; log('Imported', 'Metadata', a + ' new, ' + u + ' updated fields from ' + fname); U.toast('Imported ' + ok.length + ' fields: ' + a + ' new, ' + u + ' updated'); redraw();
+      } }],
+      mount: function (sc) {
+        var mb = sc.querySelector('.modal-b'), go = sc.querySelector('.modal-f .btn-p');
+        function re() { mb.innerHTML = body(); var n = valid().length; go.disabled = !n; go.textContent = n ? 'Import ' + n + ' field' + (n > 1 ? 's' : '') : 'Import'; bind(); }
+        function take(f) {
+          if (!f) return;
+          var ext = f.name.split('.').pop().toLowerCase();
+          if (ext !== 'csv' && ext !== 'xlsx') { fname = ''; rows = null; ferr = '<b>' + esc(f.name) + '</b> is not supported. Upload the template as .csv or .xlsx.'; return re(); }
+          if (ext === 'xlsx') { load(tplCsv(true), f.name); return re(); }
+          var rd = new FileReader(); rd.onload = function () { load(String(rd.result), f.name); re(); }; rd.readAsText(f);
+        }
+        function bind() {
+          var inp = mb.querySelector('#im-f'), dz = mb.querySelector('[data-imdrop]');
+          if (inp) inp.onchange = function () { take(inp.files[0]); };
+          if (dz) {
+            dz.addEventListener('dragover', function (e) { e.preventDefault(); dz.classList.add('is-over'); });
+            dz.addEventListener('dragleave', function () { dz.classList.remove('is-over'); });
+            dz.addEventListener('drop', function (e) { e.preventDefault(); dz.classList.remove('is-over'); take(e.dataTransfer.files[0]); });
+          }
+          mb.querySelector('#im-t').onchange = function (e) { target = e.target.value; re(); };
+        }
+        mb.addEventListener('click', function (e) {
+          if (e.target.closest('[data-imtpl]')) {
+            var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + tplCsv(false)], { type: 'text/csv' })); a.download = 'metadata-fields-template.csv'; document.body.appendChild(a); a.click(); a.remove();
+            U.toast('Template downloaded'); return;
+          }
+          if (e.target.closest('[data-imsample]')) { load(tplCsv(true), 'metadata-fields.csv'); re(); return; }
+          if (e.target.closest('[data-imclr]')) { fname = ''; rows = null; ferr = ''; re(); }
+        });
+        re();
+      } });
   }
   function fieldDlg(i, redraw, LIST) {
     var m = i == null ? { n: '', k: '', t: 'Text', req: false, d: '' } : LIST[i], sys = !!m.sys;
@@ -208,31 +315,188 @@
   }
 
   /* =================== Quality › Content & Chunks =================== */
-  var CDOC = 'd1', CSEL = null, CQ = '';
-  window.CCDOC = function (id) { CDOC = id; CSEL = null; CQ = ''; };
+  /* CPUB/PPUB: published chunks / parse-result edits per document (the sample chunks by default); CDR: the open draft per document */
+  var CDOC = 'd1', CSEL = null, CQ = '', CT = 'parsed', CHQ = '', CPQ = '', CV = { q: '', i: 0, z: 100, p: 1 }, PEDIT = null;
+  var CPUB = {}, PPUB = {}, CDR = {};
+  var DPAGE_IDS = ['CH-001', 'CH-002', 'CH-003', 'CH-004', 'CH-005', 'CH-006', 'CH-007', 'CH-008'];
+  window.CCDOC = function (id) { CDOC = id; CSEL = null; CQ = ''; CT = 'chunks'; CHQ = ''; CPQ = ''; PEDIT = null; };
+  function chunksOf(d) { return CDR[d.id] ? CDR[d.id].chunks : CPUB[d.id] || D.CHUNKS; }
+  function parseOf(d) { return CDR[d.id] ? CDR[d.id].parse : PPUB[d.id] || {}; }
+  function blocks(d) { var pe = parseOf(d); return DPAGE_IDS.map(function (id) { var c = D.CHUNKS.filter(function (x) { return x.id === id; })[0]; return { id: id, h: c.h, p: c.p, t: pe[id] != null ? pe[id] : c.t, base: c.t, ed: pe[id] != null }; }); }
+  function art(h) { var m = /^(Điều \d+|Chương [IVXLC]+)/.exec(h); return m ? m[1] : ''; }
+  function toks(t) { return Math.max(1, Math.round(t.trim().split(/\s+/).length * 1.3)); }
+  function hlq(t, q) {
+    if (!q) return esc(t);
+    var low = norm(t), nq = norm(q), out = '', i = 0, j;
+    while ((j = low.indexOf(nq, i)) !== -1) { out += esc(t.slice(i, j)) + '<mark class="dv-hit">' + esc(t.slice(j, j + q.length)) + '</mark>'; i = j + q.length; }
+    return out + esc(t.slice(i));
+  }
   function content(r) {
-    var k = r.kb, ds = L.docs(k).filter(function (d) { return d.chunks || d.id === CDOC; });
+    var k = r.kb, edit = L.canEdit(k);
+    function dlist() { return L.docs(k).filter(function (d) { return d.chunks || d.id === CDOC; }); }
+    var ds = dlist();
     if (!ds.length) return { html: L.head('Content & Chunks', '') + '<div class="panel empty"><b>No processed documents yet</b><span class="sm">Content and chunks appear after documents are processed.</span></div>' };
     if (!ds.some(function (d) { return d.id === CDOC; })) CDOC = ds[0].id;
-    var h = L.head('Content & Chunks', 'How each document was split into chunks, and what each chunk contains.') + '<div class="split l"><div class="panel" style="min-width:0"><div class="panel-h"><label class="search grow"><span class="sr">Search documents</span>' + I('search') + '<input class="inp inp-sm" id="cc-q" placeholder="Search documents" value="' + esc(CQ) + '"></label></div><div class="list" data-cdl style="max-height:620px;overflow:auto"></div></div><div data-cbody style="min-width:0"></div></div>';
+    var h = L.head('Content & Chunks', 'Check what was parsed from each document and how it was split into chunks.') +
+      '<div class="cc"><aside class="panel cc-docs"><div class="cc-dh"><b>Documents <span class="cnt-chip">' + ds.length + '</span></b><label class="search"><span class="sr">Search documents</span>' + I('search') + '<input class="inp inp-sm" id="cc-q" placeholder="Search documents" value="' + esc(CQ) + '"></label></div><div class="list cc-dl" data-cdl></div></aside><div class="cc-main" data-cmain></div></div>';
     return { html: h, mount: function (root) {
-      function list() { var q = norm(CQ); root.querySelector('[data-cdl]').innerHTML = ds.filter(function (d) { return !q || norm(d.name).indexOf(q) !== -1; }).map(function (d) { return '<button type="button" class="li" data-cd="' + d.id + '" style="' + (d.id === CDOC ? 'background:var(--accent-soft)' : '') + '"><span class="faint">' + I('file') + '</span><div class="grow"><div class="sm trunc" style="font-weight:' + (d.id === CDOC ? 600 : 500) + '">' + esc(d.name) + '</div><div class="xs faint">' + U.num(d.chunks) + ' chunks · ' + d.pages + ' pages</div></div></button>'; }).join(''); }
-      function draw() {
-        var d = ds.filter(function (x) { return x.id === CDOC; })[0];
-        if (!d.chunks) { root.querySelector('[data-cbody]').innerHTML = '<div class="panel empty"><b>' + esc(d.name) + '</b><span class="sm">' + (d.status === 'Failed' ? 'Processing failed, so there is no content to edit. Reprocess the document first.' : 'Content and chunks appear when processing finishes.') + '</span></div>'; return; }
-        root.querySelector('[data-cbody]').innerHTML = '<section class="panel"><div class="panel-h" style="flex-wrap:wrap"><div class="grow"><b>' + esc(d.name) + '</b><div class="xs faint">' + U.num(d.chunks) + ' chunks · avg. 180 tokens · showing first ' + D.CHUNKS.length + '</div></div><a class="btn btn-sm" href="#kb-' + k.id + '-doc-' + d.id + '">' + I('ext') + 'Open document</a></div><div class="panel-b" style="display:flex;flex-direction:column;gap:10px">' + D.CHUNKS.map(function (c) {
-          var on = c.id === CSEL, ents = D.NODES.filter(function (n) { return n.ch === c.id; });
-          return '<button type="button" data-cc="' + c.id + '" style="text-align:left;font:inherit;border:1px solid ' + (on ? 'var(--accent)' : 'var(--line)') + ';background:' + (on ? 'var(--accent-soft)' : 'var(--surface)') + ';border-radius:10px;padding:12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:6px' + (c.ex ? ';opacity:.55' : '') + '"><span class="row"><span class="mono" style="font-weight:500">' + c.id + '</span><span class="sm muted grow trunc">' + esc(c.h) + '</span><span class="xs faint">p.' + c.p + ' · ' + c.tok + ' tokens' + (ents.length ? ' · ' + ents.length + ' entities' : '') + (c.ex ? ' · excluded' : '') + '</span></span><span class="sm">' + esc(c.t) + '</span>' +
-            (on ? '<span class="row wrap" style="gap:6px;padding-top:6px;border-top:1px solid var(--line)">' + (ents.length ? ents.map(function (n) { return '<span class="pill">' + esc(n.n) + '</span>'; }).join('') : '<span class="xs faint">No entities extracted</span>') + '<span class="grow"></span><span class="xs muted">In search</span><span class="switch" role="switch" tabindex="0" data-cx="' + c.id + '" aria-checked="' + !c.ex + '" aria-label="Include in search"></span></span>' : '') + '</button>';
-        }).join('') + '</div></section>';
+      var main = root.querySelector('[data-cmain]');
+      function cur() { return dlist().filter(function (x) { return x.id === CDOC; })[0]; }
+      function list() {
+        var q = norm(CQ);
+        root.querySelector('[data-cdl]').innerHTML = dlist().filter(function (d) { return !q || norm(d.name).indexOf(q) !== -1; }).map(function (d) {
+          return '<button type="button" class="li' + (d.id === CDOC ? ' is-sel' : '') + '" data-cd="' + d.id + '"><span class="ftype">' + I('file') + '<b>' + esc(d.type) + '</b></span><div class="grow" style="min-width:0"><div class="sm cc-dn">' + esc(d.name) + '</div><div class="xs faint"><span class="mono">' + L.docCode(d) + '</span> · ' + esc(d.ver.replace(' draft', '')) + (d.draft ? ' <span class="cc-dot" title="Draft"></span>' : '') + '</div></div></button>';
+        }).join('') || '<div class="empty sm">No documents match.</div>';
       }
-      list(); draw();
-      root.querySelector('#cc-q').addEventListener('input', function (e) { CQ = e.target.value; list(); });
+      /* ----- doc head, tabs, note and the version bar ----- */
+      function frame(d) {
+        var ch = chunksOf(d), ents = D.NODES.filter(function (n) { return n.doc === d.id; }).length + D.EDGES.filter(function (e) { return e.doc === d.id; }).length;
+        var pubV = d.draft ? d.ver.replace(' draft', '').replace(/\d+/, function (x) { return +x - 1; }) : d.ver, dr = CDR[d.id], nch = dr ? dr.log.length : d.draft ? 1 : 0;
+        var notes = { parsed: 'The parse result is the text read from the original file. Fix OCR or layout mistakes here. Affected chunks are rebuilt when you publish the version.', chunks: 'Chunks are what search and the APIs retrieve. Edit, add, delete or drag to reorder. Changes stay in a draft until you publish the version.', ent: 'Entities and relationships extracted from this document. Correct them in Knowledge Correction.' };
+        main.innerHTML = '<section class="panel cc-head"><div class="cc-hr"><span class="ftype lg">' + I('file') + '<b>' + esc(d.type) + '</b></span><div class="grow" style="min-width:0"><div class="row wrap" style="gap:8px"><h2 class="cc-t">' + esc(d.name) + '</h2><span class="ver">' + esc(d.ver) + '</span></div>' +
+          '<div class="xs faint cc-meta"><span class="mono">' + L.docCode(d) + '</span><span>Source: ' + esc(d.src) + '</span><span>Updated by ' + esc(U.user(d.by).name) + ' · ' + window.UPF(d.updated) + '</span></div></div>' +
+          '<div class="cc-st">' + (d.draft ? U.st('Draft', 'Draft ' + d.ver.replace(' draft', '')) : d.status === 'Published' ? U.st('Published', pubV + ' In use') : U.st(d.status)) + '<a class="btn btn-sm" href="#kb-' + k.id + '-doc-' + d.id + '">' + I('ext') + 'Open document</a></div></div>' +
+          '<div class="tabs" role="tablist">' + [['parsed', 'Parsed content', ''], ['chunks', 'Chunks', d.chunks ? ch.length : ''], ['ent', 'Entity & Relationship', ents]].map(function (t) { return '<button type="button" role="tab" data-ctb="' + t[0] + '" aria-selected="' + (CT === t[0]) + '">' + t[1] + (t[2] !== '' ? ' <span class="cnt-chip">' + t[2] + '</span>' : '') + '</button>'; }).join('') + '</div></section>' +
+          (d.chunks ? '<div class="cc-note">' + I('alert') + '<span class="sm">' + notes[CT] + '</span></div><div data-ctab></div>' : '<div class="panel empty"><b>' + (d.status === 'Failed' ? 'Processing failed' : 'Not processed yet') + '</b><span class="sm">' + (d.status === 'Failed' ? 'There is no content to check. Reprocess the document first.' : 'Parsed content and chunks appear when processing finishes.') + '</span><a class="btn btn-sm" href="#kb-' + k.id + '-construction">Open Construction</a></div>') +
+          (d.chunks ? '<div class="cc-bar"><span class="ico-sq ' + (d.draft ? 'warn' : 'ok') + '">' + I(d.draft ? 'edit' : 'check') + '</span><div class="grow sm">' + (d.draft ? '<b>Draft ' + esc(d.ver.replace(' draft', '')) + '</b> · ' + nch + ' change' + (nch > 1 ? 's' : '') + ' not published · <span class="muted">' + pubV + ' is in use</span>' : '<b>Version ' + esc(d.ver) + '</b> · In use · <span class="muted">No draft</span>') + '</div>' +
+            (edit ? '<button type="button" class="btn btn-g btn-sm" data-ccchg' + (d.draft ? '' : ' disabled') + '>View changes</button><button type="button" class="btn btn-sm" data-ccdis' + (d.draft ? '' : ' disabled') + '>Discard draft</button><button type="button" class="btn btn-p btn-sm" data-ccpub' + (d.draft ? '' : ' disabled') + '>' + I('send') + 'Publish version</button>' : '') + '</div>' : '');
+        if (d.chunks) tab(d);
+      }
+      function tab(d) {
+        var host = main.querySelector('[data-ctab]');
+        if (CT === 'parsed') {
+          var bs = blocks(d), ne = bs.filter(function (b) { return b.ed; }).length;
+          host.innerHTML = '<div class="cc-2"><div data-ccv></div><section class="panel cc-pane"><div class="cc-ph"><b class="grow">Parse result' + (ne ? ' <span class="pill warn">Edited</span>' : '') + '</b><label class="search"><span class="sr">Search parse result</span>' + I('search') + '<input class="inp inp-sm" id="cc-pq" placeholder="Search" value="' + esc(CPQ) + '"></label><button type="button" class="btn btn-sm" data-cccmp' + (ne ? '' : ' disabled title="No edits to compare yet"') + '>' + I('compare') + 'View compare</button></div><div class="cc-box" data-pbox>' + pblocks(d, bs) + '</div></section></div>';
+          L.viewer(d, CV, host.querySelector('[data-ccv]'), { box: true });
+        } else if (CT === 'chunks') {
+          host.innerHTML = '<div class="cc-2"><section class="panel cc-pane"><div class="cc-ph"><b class="grow">Parsed content</b><label class="search"><span class="sr">Search parsed content</span>' + I('search') + '<input class="inp inp-sm" id="cc-pq" placeholder="Search" value="' + esc(CPQ) + '"></label></div><div class="cc-box" data-sbox></div></section>' +
+            '<section class="panel cc-pane"><div class="cc-ph"><b class="grow">Chunks <span class="cnt-chip" data-ckn></span></b><label class="search"><span class="sr">Search chunks</span>' + I('search') + '<input class="inp inp-sm" id="cc-cq" placeholder="Chunk ID or content" value="' + esc(CHQ) + '"></label>' + (edit ? '<button type="button" class="btn btn-sm" data-ckadd>' + I('plus') + 'Add chunk</button>' : '') + '</div><div class="cc-box cc-cards" data-cbox></div></section></div>';
+          segs(d); cards(d);
+        } else {
+          var ns = D.NODES.filter(function (n) { return n.doc === d.id; }), es = D.EDGES.filter(function (e) { return e.doc === d.id; });
+          if (!ns.length && !es.length) { host.innerHTML = '<div class="panel empty"><b>No entities extracted yet</b><span class="sm">Entities appear after enrichment finishes for this document.</span></div>'; return; }
+          host.innerHTML = '<div class="row" style="margin-bottom:12px"><span class="grow"></span><button type="button" class="btn btn-sm" data-cckc>' + I('graph') + 'Open in Knowledge Correction</button></div><div class="cc-2">' +
+            '<section class="panel"><div class="cc-ph"><b class="grow">Entities <span class="cnt-chip">' + ns.length + '</span></b></div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Name</th><th>Type</th><th>Chunk</th></tr></thead><tbody>' + ns.map(function (n) { return '<tr><td class="ttl">' + esc(n.n) + '</td><td><span class="tdot ' + D.TYPES[n.type].k + '"></span>' + esc(D.TYPES[n.type].label) + '</td><td><button type="button" class="lnk mono" data-ccgo="' + n.ch + '">' + n.ch + '</button></td></tr>'; }).join('') + '</tbody></table></div></section>' +
+            '<section class="panel"><div class="cc-ph"><b class="grow">Relationships <span class="cnt-chip">' + es.length + '</span></b></div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Subject</th><th>Relationship</th><th>Object</th><th>Chunk</th></tr></thead><tbody>' + es.map(function (e) { return '<tr><td>' + esc(node(e.s).n) + '</td><td><span class="pill acc">' + esc(e.r) + '</span></td><td>' + esc(node(e.o).n) + '</td><td><button type="button" class="lnk mono" data-ccgo="' + e.ch + '">' + e.ch + '</button></td></tr>'; }).join('') + '</tbody></table></div></section></div>';
+        }
+      }
+      function pblocks(d, bs) {
+        return bs.map(function (b) {
+          if (PEDIT === b.id) return '<div class="pblk is-edit"><div class="pblk-h"><b>' + esc(b.h) + '</b><span class="xs faint">Page ' + b.p + '</span></div><textarea class="ta" id="pb-t" rows="5">' + esc(b.t) + '</textarea><div class="row" style="justify-content:flex-end;gap:8px;margin-top:8px"><button type="button" class="btn btn-g btn-sm" data-pbcancel>Cancel</button><button type="button" class="btn btn-p btn-sm" data-pbsave="' + b.id + '">Save</button></div></div>';
+          return '<div class="pblk' + (b.ed ? ' is-ed' : '') + '"><div class="pblk-h"><b>' + hlq(b.h, CPQ.trim()) + '</b><span class="xs faint">Page ' + b.p + '</span>' + (b.ed ? '<span class="pill warn">Edited</span>' : '') + '<span class="grow"></span>' + (edit ? '<button type="button" class="btn btn-g btn-i btn-sm" data-pbedit="' + b.id + '" aria-label="Edit ' + esc(b.h) + '" title="Edit">' + I('edit') + '</button>' : '') + '</div><p>' + hlq(b.t, CPQ.trim()) + '</p></div>';
+        }).join('');
+      }
+      function segs(d) {
+        var box = main.querySelector('[data-sbox]'); if (!box) return;
+        box.innerHTML = chunksOf(d).map(function (c) { return '<div class="pseg' + (c.id === CSEL ? ' is-sel' : '') + '" data-ps="' + c.id + '"><span class="pseg-id mono">' + c.id + '</span><b>' + hlq(c.h, CPQ.trim()) + '</b><p>' + hlq(c.t, CPQ.trim()) + '</p></div>'; }).join('');
+      }
+      function cards(d) {
+        var box = main.querySelector('[data-cbox]'); if (!box) return;
+        var q = norm(CHQ.trim()), all = chunksOf(d), cs = all.filter(function (c) { return !q || norm(c.id + ' ' + c.h + ' ' + c.t).indexOf(q) !== -1; });
+        main.querySelector('[data-ckn]').textContent = q ? cs.length + ' / ' + all.length : all.length;
+        box.innerHTML = cs.map(function (c) {
+          return '<div class="chk' + (c.id === CSEL ? ' is-sel' : '') + (c.ex ? ' is-ex' : '') + '" data-ck="' + c.id + '"' + (edit && !q ? ' draggable="true"' : '') + '><div class="chk-h">' + (edit ? '<span class="chk-g" title="Drag to reorder" aria-hidden="true">' + I('grip') + '</span>' : '') + '<b class="mono">' + c.id + '</b><span class="xs faint grow">Page ' + c.p + (art(c.h) ? ' · ' + art(c.h) : '') + ' · ' + c.tok + ' tokens</span>' + (c.ex ? '<span class="pill">Not in search</span>' : '') + '</div>' +
+            '<div class="chk-t">' + esc(c.h) + '</div><p class="chk-p">' + esc(c.t) + '</p><div class="chk-a"><button type="button" class="btn btn-g btn-sm" data-ckd="' + c.id + '">' + I('eye') + 'Detail</button>' + (edit ? '<button type="button" class="btn btn-g btn-sm" data-cke="' + c.id + '">' + I('edit') + 'Edit</button><button type="button" class="btn btn-g btn-sm btn-d" data-ckx="' + c.id + '">' + I('trash') + 'Delete</button>' : '') + '</div></div>';
+        }).join('') || '<div class="empty sm">No chunks match.</div>';
+      }
+      function draw() { var d = cur(); list(); frame(d); }
+      function into(sel, box) { var el = main.querySelector(sel), b = main.querySelector(box); if (el && b) b.scrollTop = el.offsetTop - b.offsetTop - 12; }
+      function pick(id, from) { CSEL = id; var d = cur(); segs(d); cards(d); if (from !== 'seg') into('[data-ps="' + id + '"]', '[data-sbox]'); if (from !== 'card') into('[data-ck="' + id + '"]', '[data-cbox]'); }
+      /* every edit goes into the document's draft and the KB change log */
+      function change(d, act, obj, target, msg) {
+        if (!d.draft) { d.draft = true; d.status = 'Draft'; d.ver = 'v' + (parseInt(d.ver.match(/\d+/)[0], 10) + 1) + ' draft'; }
+        d.updated = D.NOW.toISOString(); d.by = D.ME;
+        CDR[d.id].log.unshift({ act: act, obj: obj, target: target, at: D.NOW.toISOString() });
+        D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: act, obj: obj, target: d.name + ' · ' + target, v: 'Unpublished' });
+        U.toast(msg + ' saved to draft'); APP.refreshChrome(); draw();
+      }
+      function open(d) { if (!CDR[d.id]) CDR[d.id] = { chunks: chunksOf(d).map(function (c) { return Object.assign({}, c); }), parse: Object.assign({}, parseOf(d)), log: [] }; return CDR[d.id]; }
+      function chunkDlg(d, c) {
+        var add = !c, all = chunksOf(d);
+        c = c || { id: 'CH-' + String(all.reduce(function (m, x) { return Math.max(m, +x.id.slice(3)); }, 0) + 1).padStart(3, '0'), h: '', t: '', p: (all.filter(function (x) { return x.id === CSEL; })[0] || all[all.length - 1] || { p: 1 }).p, tok: 0 };
+        U.modal({ drawer: true, title: add ? 'Add chunk' : 'Edit ' + c.id, sub: add ? 'The new chunk is placed ' + (CSEL ? 'after ' + CSEL : 'at the end') + '.' : 'Only this chunk is re-embedded when you publish.', body:
+          '<div class="form"><div class="form-2"><label class="fld">Chunk ID<input class="inp mono" value="' + c.id + '" disabled></label><label class="fld">Page<input class="inp" type="number" min="1" id="ck-p" value="' + c.p + '"></label></div><label class="fld">Title<input class="inp" id="ck-h" value="' + esc(c.h) + '" placeholder="e.g. Điều 8. Hạn mức tín dụng"></label><label class="fld">Content<textarea class="ta" id="ck-t" rows="10">' + esc(c.t) + '</textarea><span class="hint" data-cktok>' + toks(c.t || ' ') + ' tokens</span></label></div>',
+          buttons: [{ label: 'Cancel' }, { label: add ? 'Add chunk' : 'Save', cls: 'btn-p', fn: function (sc) {
+            if (!U.need(sc, '#ck-h', 'Title is required.') || !U.need(sc, '#ck-t', 'Content is required.')) return false;
+            var dr = open(d), x = add ? Object.assign({}, c) : dr.chunks.filter(function (y) { return y.id === c.id; })[0];
+            x.h = sc.querySelector('#ck-h').value.trim(); x.t = sc.querySelector('#ck-t').value.trim(); x.p = +sc.querySelector('#ck-p').value || 1; x.tok = toks(x.t);
+            if (add) { var at = dr.chunks.map(function (y) { return y.id; }).indexOf(CSEL); dr.chunks.splice(at < 0 ? dr.chunks.length : at + 1, 0, x); CSEL = x.id; }
+            change(d, add ? 'Added' : 'Edited', 'Chunk', x.id, add ? x.id + ' added,' : x.id);
+          } }],
+          mount: function (sc) { var t = sc.querySelector('#ck-t'); t.addEventListener('input', function () { sc.querySelector('[data-cktok]').textContent = toks(t.value || ' ') + ' tokens'; }); } });
+      }
+      function detailDlg(d, c) {
+        var ents = D.NODES.filter(function (n) { return n.ch === c.id && n.doc === d.id; });
+        U.modal({ drawer: true, title: c.id, sub: esc(c.h), body: '<dl class="dl" style="grid-template-columns:110px 1fr"><dt>Document</dt><dd>' + esc(d.name) + '</dd><dt>Page</dt><dd>' + c.p + '</dd><dt>Section</dt><dd>' + (art(c.h) || '—') + '</dd><dt>Tokens</dt><dd>' + c.tok + '</dd><dt>In search</dt><dd>' + (c.ex ? 'No, excluded' : 'Yes') + '</dd></dl>' +
+          '<h3 class="sub" style="margin:18px 0 6px">Content</h3><p class="chk-full">' + esc(c.t) + '</p><h3 class="sub" style="margin:18px 0 6px">Entities in this chunk</h3><div class="row wrap" style="gap:6px">' + (ents.length ? ents.map(function (n) { return '<span class="pill"><span class="tdot ' + D.TYPES[n.type].k + '"></span>' + esc(n.n) + '</span>'; }).join('') : '<span class="sm faint">No entities extracted</span>') + '</div>',
+          buttons: edit ? [{ label: 'Close' }, { label: c.ex ? 'Include in search' : 'Exclude from search', fn: function () { var x = open(d).chunks.filter(function (y) { return y.id === c.id; })[0]; x.ex = !x.ex; change(d, 'Edited', 'Chunk', c.id + (x.ex ? ' excluded from search' : ' included in search'), c.id); } }, { label: 'Edit', cls: 'btn-p', fn: function () { setTimeout(function () { chunkDlg(d, c); }); } }] : [{ label: 'Close' }] });
+      }
+      function changesDlg(d) {
+        var lg = CDR[d.id] ? CDR[d.id].log : [];
+        U.modal({ title: 'Changes in draft ' + d.ver.replace(' draft', ''), sub: esc(d.name), body: lg.length ? '<div class="list" style="border:1px solid var(--line);border-radius:10px">' + lg.map(function (x) { return '<div class="li" style="padding:9px 12px"><span class="pill ' + ({ Added: 'ok', Edited: 'info', Deleted: 'err', Reordered: '' }[x.act] || '') + '">' + x.act + '</span><span class="sm grow">' + x.obj + ' · ' + esc(x.target) + '</span><span class="xs faint">' + window.UPF(x.at) + '</span></div>'; }).join('') + '</div>' : '<p class="muted">This draft only changes document metadata. See the History tab of the document.</p>' });
+      }
+      function compareDlg(d) {
+        var bs = blocks(d).filter(function (b) { return b.ed; });
+        U.modal({ wide: true, title: 'Compare parse result', sub: 'Original parse on the left, your edits on the right.', body: bs.map(function (b) { return '<div class="cmp-r"><div class="xs faint" style="grid-column:1/-1"><b style="color:var(--fg)">' + esc(b.h) + '</b> · Page ' + b.p + '</div><div class="cmp-a">' + esc(b.base) + '</div><div class="cmp-b">' + esc(b.t) + '</div></div>'; }).join('') });
+      }
+      draw();
+      root.addEventListener('input', function (e) {
+        var id = e.target.id, d = cur(), pos = e.target.selectionStart;
+        if (id === 'cc-q') { CQ = e.target.value; list(); return; }
+        if (id === 'cc-pq') { CPQ = e.target.value; if (CT === 'parsed') main.querySelector('[data-pbox]').innerHTML = pblocks(d, blocks(d)); else segs(d); }
+        if (id === 'cc-cq') { CHQ = e.target.value; cards(d); }
+        if (id === 'cc-pq' || id === 'cc-cq') { var n = document.getElementById(id); n.focus(); n.setSelectionRange(pos, pos); }
+      });
       root.addEventListener('click', function (e) {
-        var b;
-        if ((b = e.target.closest('[data-cx]'))) { e.stopPropagation(); var c = D.CHUNKS.filter(function (x) { return x.id === b.getAttribute('data-cx'); })[0]; c.ex = !c.ex; U.toast(c.ex ? c.id + ' excluded from search' : c.id + ' included in search'); draw(); return; }
-        if ((b = e.target.closest('[data-cd]'))) { CDOC = b.getAttribute('data-cd'); CSEL = null; list(); draw(); return; }
-        if ((b = e.target.closest('[data-cc]'))) { CSEL = CSEL === b.getAttribute('data-cc') ? null : b.getAttribute('data-cc'); draw(); }
+        var b, d = cur();
+        if ((b = e.target.closest('[data-cd]'))) { CDOC = b.getAttribute('data-cd'); CSEL = null; PEDIT = null; CV = { q: '', i: 0, z: 100, p: 1 }; draw(); return; }
+        if ((b = e.target.closest('[data-ctb]'))) { CT = b.getAttribute('data-ctb'); PEDIT = null; frame(d); return; }
+        if (e.target.closest('[data-cccmp]')) return compareDlg(d);
+        if (e.target.closest('[data-ccchg]')) return changesDlg(d);
+        if (e.target.closest('[data-cckc]')) { window.KCDOC(d.id); location.hash = 'kb-' + k.id + '-correction'; return; }
+        if ((b = e.target.closest('[data-ccgo]'))) { CT = 'chunks'; frame(d); pick(b.getAttribute('data-ccgo')); return; }
+        if ((b = e.target.closest('[data-pbedit]'))) { PEDIT = b.getAttribute('data-pbedit'); main.querySelector('[data-pbox]').innerHTML = pblocks(d, blocks(d)); main.querySelector('#pb-t').focus(); return; }
+        if (e.target.closest('[data-pbcancel]')) { PEDIT = null; main.querySelector('[data-pbox]').innerHTML = pblocks(d, blocks(d)); return; }
+        if ((b = e.target.closest('[data-pbsave]'))) {
+          var bid = b.getAttribute('data-pbsave'), v = main.querySelector('#pb-t').value.trim(), base = D.CHUNKS.filter(function (x) { return x.id === bid; })[0];
+          PEDIT = null; if (v === blocks(d).filter(function (x) { return x.id === bid; })[0].t) { main.querySelector('[data-pbox]').innerHTML = pblocks(d, blocks(d)); return; }
+          var dr = open(d); if (v === base.t) delete dr.parse[bid]; else dr.parse[bid] = v;
+          change(d, 'Edited', 'Parsed content', base.h, 'Parse result'); return;
+        }
+        if (e.target.closest('[data-ckadd]')) return chunkDlg(d, null);
+        var all = chunksOf(d), byId = function (id) { return all.filter(function (x) { return x.id === id; })[0]; };
+        if ((b = e.target.closest('[data-ckd]'))) return detailDlg(d, byId(b.getAttribute('data-ckd')));
+        if ((b = e.target.closest('[data-cke]'))) return chunkDlg(d, byId(b.getAttribute('data-cke')));
+        if ((b = e.target.closest('[data-ckx]'))) {
+          var cid = b.getAttribute('data-ckx');
+          U.confirm({ title: 'Delete ' + cid + '?', text: 'The chunk is removed from search when you publish this version. Its text stays in the parse result.', ok: 'Delete', danger: true, fn: function () { var dr = open(d); dr.chunks = dr.chunks.filter(function (x) { return x.id !== cid; }); if (CSEL === cid) CSEL = null; change(d, 'Deleted', 'Chunk', cid, cid + ' deleted,'); } });
+          return;
+        }
+        if ((b = e.target.closest('[data-ps]'))) { pick(b.getAttribute('data-ps'), 'seg'); return; }
+        if ((b = e.target.closest('[data-ck]'))) { pick(b.getAttribute('data-ck'), 'card'); return; }
+        if (e.target.closest('[data-ccdis]')) {
+          U.confirm({ title: 'Discard draft?', text: 'All unpublished changes to this document are discarded.', ok: 'Discard draft', danger: true, fn: function () { delete CDR[d.id]; d.draft = false; d.status = 'Published'; d.ver = d.ver.replace(' draft', '').replace(/\d+/, function (x) { return +x - 1; }); CSEL = null; U.toast('Draft discarded'); APP.refreshChrome(); draw(); } });
+          return;
+        }
+        if (e.target.closest('[data-ccpub]')) {
+          U.confirm({ title: 'Publish ' + d.ver.replace(' draft', '') + '?', text: 'Changed chunks are re-embedded and re-indexed. Search and APIs use this version after the next Knowledge Base publish.', ok: 'Publish version', fn: function () {
+            if (CDR[d.id]) { CPUB[d.id] = CDR[d.id].chunks; PPUB[d.id] = CDR[d.id].parse; delete CDR[d.id]; }
+            d.draft = false; d.status = 'Published'; d.ver = d.ver.replace(' draft', ''); d.chunks = d.chunks || chunksOf(d).length;
+            D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Updated', obj: 'Document', target: d.name + ' ' + d.ver, v: 'Unpublished' });
+            U.toast('Version ' + d.ver + ' published'); APP.refreshChrome(); draw(); } });
+        }
+      });
+      /* drag to reorder chunks */
+      var drag = null;
+      root.addEventListener('dragstart', function (e) { var c = e.target.closest && e.target.closest('[data-ck]'); if (!c) return; drag = c.getAttribute('data-ck'); c.classList.add('is-drag'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', drag); });
+      root.addEventListener('dragend', function () { drag = null; root.querySelectorAll('.chk').forEach(function (x) { x.classList.remove('is-drag', 'is-over'); }); });
+      root.addEventListener('dragover', function (e) { var c = drag && e.target.closest('[data-ck]'); if (!c) return; e.preventDefault(); root.querySelectorAll('.chk.is-over').forEach(function (x) { if (x !== c) x.classList.remove('is-over'); }); if (c.getAttribute('data-ck') !== drag) c.classList.add('is-over'); });
+      root.addEventListener('drop', function (e) {
+        var c = drag && e.target.closest('[data-ck]'); if (!c) return; e.preventDefault();
+        var to = c.getAttribute('data-ck'), from = drag, d = cur(); if (to === from) return;
+        var dr = open(d), ids = dr.chunks.map(function (x) { return x.id; }), item = dr.chunks.splice(ids.indexOf(from), 1)[0];
+        dr.chunks.splice(dr.chunks.map(function (x) { return x.id; }).indexOf(to) + (ids.indexOf(from) < ids.indexOf(to) ? 1 : 0), 0, item);
+        CSEL = from; change(d, 'Reordered', 'Chunk', from + ' moved ' + (ids.indexOf(from) < ids.indexOf(to) ? 'after ' : 'before ') + to, 'New chunk order');
       });
     } };
   }
@@ -279,6 +543,7 @@
   }
 
   /* =================== Explorer (API Playground with the published graph focused on the result) =================== */
+  var PGF = { ctx: true, off: {} };
   var API = 'generate', PQ = {}, PK = 5, PHOP = 2, PGRAPH = true, PRES = {}, PTAB = 'response';
   var STOP = ['la', 'gi', 'nao', 'bao', 'nhieu', 'cho', 'cua', 'do', 'cap', 'co', 'khong', 'va', 'voi', 'nhu', 'duoc', 'trong', 've', 'mot', 'cac', 'nhung', 'ai', 'tu', 'khi'];
   function keys(q) { return norm(q).split(/[^a-z0-9%]+/).filter(function (w) { return w.length > 1 && STOP.indexOf(w) === -1; }); }
@@ -351,7 +616,7 @@
           '<div class="row wrap" style="gap:16px">' + params + '<span class="grow"></span><button type="button" class="btn btn-p" data-run>' + I('play') + 'Run</button></div></div></section>' + (res ? result(res, k) : '<div class="panel empty sm"><b>Run the API to see its response</b><span>Processing steps, citations and the raw request and response appear here.</span></div>');
       }
       function result(res, k) {
-        var tabs = [['response', 'Response'], ['steps', 'Processing steps'], ['citations', 'Citations' + (res.cites.length ? ' ' + res.cites.length : '')], ['raw', 'Request / Response']], b = '';
+        var tabs = [['response', 'Response'], ['steps', 'Steps'], ['citations', 'Citations' + (res.cites.length ? ' <span class="cnt-chip">' + res.cites.length + '</span>' : '')], ['raw', 'JSON']], b = '';
         if (PTAB === 'response') {
           if (res.empty) b = '<div class="empty"><b>No results</b><span class="sm">' + esc(res.empty) + '</span></div>';
           else if (res.answer) b = '<p class="answer">' + res.answer + '</p><p class="xs faint" style="margin-top:10px">Generated from published version ' + k.ver + ' · ' + res.cites.length + ' sources</p>';
@@ -379,20 +644,31 @@
         if (res.rels) res.rels.forEach(function (e) { f[e.s] = f[e.o] = 1; });
         else if (res.node) { f[res.node.id] = 1; }
         else (res.cites || []).forEach(function (c) { D.NODES.forEach(function (n) { if (c.c && n.ch === c.c.id) f[n.id] = 1; }); });
-        var fids = Object.keys(f); if (!fids.length) return '<section class="panel pg-graph"><div class="panel-h"><h2 class="sec grow">Published graph</h2></div><div class="empty sm"><b>No graph nodes for this result</b><span>The passages used have no extracted entities.</span></div></section>';
+        var fids = Object.keys(f); if (!fids.length) return '<section class="panel pg-graph" data-pgg><div class="panel-h"><h2 class="sec grow">Published graph</h2></div><div class="empty sm"><b>No graph nodes for this result</b><span>The passages used have no extracted entities.</span></div></section>';
         var ctx = {}; D.EDGES.forEach(function (e) { if (f[e.s] && !f[e.o]) ctx[e.o] = 1; if (f[e.o] && !f[e.s]) ctx[e.s] = 1; });
-        var ids = fids.concat(Object.keys(ctx)), ns0 = ids.map(node).filter(Boolean);
+        var all = fids.concat(Object.keys(ctx)).map(node).filter(Boolean), cnt = {};
+        all.forEach(function (n) { if (PGF.ctx || f[n.id]) cnt[n.type] = (cnt[n.type] || 0) + 1; });
+        var ns0 = all.filter(function (n) { return (PGF.ctx || f[n.id]) && !PGF.off[n.type]; }), ids = ns0.map(function (n) { return n.id; });
+        var hd = '<div class="panel-h pg-gh"><div class="grow"><h2 class="sec">Published graph</h2><div class="xs faint">' + k.ver + ' · ' + fids.length + ' node' + (fids.length > 1 ? 's' : '') + ' used by this ' + (res.answer ? 'answer' : 'result') + '</div></div>' +
+          '<div class="seg seg-sm" role="group" aria-label="Nodes shown"><button type="button" data-pgf="0" aria-pressed="' + !PGF.ctx + '">Result only</button><button type="button" data-pgf="1" aria-pressed="' + PGF.ctx + '">With context</button></div></div>';
+        var chips = '<div class="pg-leg"><span class="xs faint">Entity types</span>' + Object.keys(D.TYPES).filter(function (t) { return cnt[t]; }).map(function (t) { return '<button type="button" class="gchip" data-pgt="' + t + '" aria-pressed="' + !PGF.off[t] + '" title="' + (PGF.off[t] ? 'Show ' : 'Hide ') + esc(D.TYPES[t].label) + '"><span class="tdot ' + D.TYPES[t].k + '"></span>' + esc(D.TYPES[t].label) + '<span class="xs faint">' + cnt[t] + '</span></button>'; }).join('') +
+          '</div><div class="pg-leg2 xs muted"><span><i class="lg-hit"></i>Used by the result</span>' + (PGF.ctx ? '<span><i class="lg-ctx"></i>Connected context</span>' : '') + '<span><i class="lg-edge"></i>Relationship</span></div>';
+        if (!ns0.length) return '<section class="panel pg-graph" data-pgg>' + hd + '<div class="panel-b"><div class="empty sm"><b>All entity types are hidden</b><button type="button" class="btn btn-sm" data-pgall>Show all types</button></div>' + chips + '</div></section>';
         var S = 0.6, xs = ns0.map(function (n) { return n.x * S; }), ys = ns0.map(function (n) { return n.y * S; });
         var x0 = Math.min.apply(null, xs) - 90, y0 = Math.min.apply(null, ys) - 30;
         var w = Math.max(380, Math.max.apply(null, xs) - x0 + 90), hh = Math.max(260, Math.max.apply(null, ys) - y0 + 50);
-        var ns = ns0.map(function (n) { return { id: n.id, n: n.n, k: f[n.id] ? 'k1' : 'k5 is-ctx', x: n.x * S - x0, y: n.y * S - y0, r: f[n.id] ? 11 : 8 }; });
-        var es = D.EDGES.filter(function (e) { return (f[e.s] || f[e.o]) && ids.indexOf(e.s) !== -1 && ids.indexOf(e.o) !== -1; });
+        var ns = ns0.map(function (n) { return { id: n.id, n: n.n, k: D.TYPES[n.type].k + (f[n.id] ? ' is-hit' : ' is-ctx'), x: n.x * S - x0, y: n.y * S - y0, r: f[n.id] ? 11 : 8 }; });
+        var es = D.EDGES.filter(function (e) { return ids.indexOf(e.s) !== -1 && ids.indexOf(e.o) !== -1 && (f[e.s] || f[e.o]); }).map(function (e) { return { id: e.id, s: e.s, o: e.o, r: f[e.s] && f[e.o] ? e.r : '' }; });
         var g = U.graph({ nodes: ns, edges: es, w: w, h: hh });
-        return '<section class="panel pg-graph"><div class="panel-h"><div class="grow"><h2 class="sec">Published graph</h2><div class="xs faint">' + k.ver + ' · focused on ' + fids.length + ' node' + (fids.length > 1 ? 's' : '') + ' used by this ' + (res.answer ? 'answer' : 'result') + '</div></div></div><div class="panel-b">' + g.html + '<div class="glegend" style="margin-top:8px"><span><i style="border-color:var(--accent)"></i>Used by the result</span><span><i style="border-color:var(--fg-3)"></i>Connected context</span></div></div></section>';
+        return '<section class="panel pg-graph" data-pgg>' + hd + '<div class="panel-b">' + g.html + chips + '</div></section>';
       }
       draw();
+      function regraph() { var el = root.querySelector('[data-pgg]'); if (el && PRES[API]) el.outerHTML = focusGraph(PRES[API]); }
       root.addEventListener('click', function (e) {
         var b;
+        if ((b = e.target.closest('[data-pgf]'))) { PGF.ctx = b.getAttribute('data-pgf') === '1'; regraph(); return; }
+        if ((b = e.target.closest('[data-pgt]'))) { var t = b.getAttribute('data-pgt'); PGF.off[t] = !PGF.off[t]; regraph(); return; }
+        if (e.target.closest('[data-pgall]')) { PGF.off = {}; regraph(); return; }
         if ((b = e.target.closest('[data-api]'))) { var qi = box.querySelector('#pp-q'); if (qi) PQ[API] = qi.value; API = b.getAttribute('data-api'); PTAB = 'response'; root.querySelectorAll('[data-api]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); draw(); return; }
         if ((b = e.target.closest('[data-pt]'))) { PTAB = b.getAttribute('data-pt'); var qv = box.querySelector('#pp-q').value; draw(); box.querySelector('#pp-q').value = qv; return; }
         if (e.target.closest('#pp-g')) { PGRAPH = !PGRAPH; e.target.closest('#pp-g').setAttribute('aria-checked', PGRAPH); return; }

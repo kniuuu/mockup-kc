@@ -218,6 +218,67 @@
     return out;
   }
   var CHG = { Add: 'ok', Edit: 'info', Delete: 'err' };
+  /* ----- Original-document viewer (read only): search, paging, zoom, download.
+     Shared by Document Detail > Preview (page scroll) and Content & Chunks > Parsed content (opt.box: own scroll box). ----- */
+  function viewer(d, S, host, opt) {
+    host._vw = { d: d, S: S, opt: opt };
+    function pagesHtml() {
+      var n = 0, q = S.q.trim().toLowerCase();
+      function hl(t) {
+        if (!q) return esc(t);
+        var out = '', low = t.toLowerCase(), i = 0, j;
+        while ((j = low.indexOf(q, i)) !== -1) { out += esc(t.slice(i, j)) + '<mark class="dv-hit' + (n === S.i ? ' is-cur' : '') + '" data-hit="' + n + '">' + esc(t.slice(j, j + q.length)) + '</mark>'; n++; i = j + q.length; }
+        return out + esc(t.slice(i));
+      }
+      var html = DPAGES.map(function (ids, pi) {
+        return '<div class="dv-page" data-page="' + (pi + 1) + '">' + (pi === 0 ? '<h2>' + hl(d.name.toUpperCase()) + '</h2><p class="dv-sub">' + hl('Số: 2045/2026/QĐ-TGĐ · Hà Nội, ngày 15 tháng 06 năm 2026') + '</p>' : '') +
+          ids.map(function (id) { var c = D.CHUNKS.filter(function (x) { return x.id === id; })[0]; return '<h3>' + hl(c.h) + '</h3><p>' + hl(c.t) + '</p>'; }).join('') + '<div class="dv-pno">Page ' + (pi + 1) + ' / ' + DPAGES.length + '</div></div>';
+      }).join('');
+      return { html: html, n: n };
+    }
+    var pg = pagesHtml();
+    if (S.i >= pg.n) S.i = 0;
+    host.innerHTML = '<section class="panel dv' + (opt.box ? ' is-box' : '') + '"><div class="dv-bar"><span class="ftype">' + I('file') + '<b>' + esc(d.type) + '</b></span><b class="sm">' + (opt.title || 'Original document') + '</b><span class="pill">Read only</span><span class="grow"></span>' +
+      '<label class="search dv-q"><span class="sr">Search in document</span>' + I('search') + '<input class="inp inp-sm" data-dvq placeholder="Search in document" value="' + esc(S.q) + '"></label><span class="xs muted dv-n">' + (S.q.trim() ? (pg.n ? (S.i + 1) + ' / ' + pg.n : 'No matches') : '') + '</span>' +
+      '<button type="button" class="btn btn-g btn-i btn-sm" data-dvhit="-1" aria-label="Previous match"' + (pg.n ? '' : ' disabled') + '>' + I('chevl') + '</button><button type="button" class="btn btn-g btn-i btn-sm" data-dvhit="1" aria-label="Next match"' + (pg.n ? '' : ' disabled') + '>' + I('chevr') + '</button><span class="dv-sep"></span>' +
+      '<button type="button" class="btn btn-g btn-i btn-sm" data-dvpg="-1" aria-label="Previous page">' + I('chevl') + '</button><span class="sm tnum" data-dvp>' + S.p + ' / ' + DPAGES.length + '</span><button type="button" class="btn btn-g btn-i btn-sm" data-dvpg="1" aria-label="Next page">' + I('chevr') + '</button><span class="dv-sep"></span>' +
+      '<button type="button" class="btn btn-g btn-i btn-sm" data-dvz="-10" aria-label="Zoom out"' + (S.z <= 50 ? ' disabled' : '') + '>' + I('minus') + '</button><span class="sm tnum" style="min-width:42px;text-align:center">' + S.z + '%</span><button type="button" class="btn btn-g btn-i btn-sm" data-dvz="10" aria-label="Zoom in"' + (S.z >= 200 ? ' disabled' : '') + '>' + I('plus') + '</button><span class="dv-sep"></span>' +
+      '<span class="dv-br"></span><button type="button" class="btn btn-sm" data-dvdl aria-label="Download">' + I('download') + '<span class="dv-dlt">Download</span></button></div>' +
+      '<div class="dv-pages" style="--z:' + (S.z / 100) + '">' + pg.html + '</div></section>';
+    var box = host.querySelector('.dv-pages'), sc = opt.box ? box : opt.scroller;
+    var cur = host.querySelector('.dv-hit.is-cur');
+    if (cur && S.q.trim()) { if (opt.box) box.scrollTop = cur.offsetTop - box.offsetTop - 60; else cur.scrollIntoView({ block: 'center' }); }
+    function onScroll() {
+      if (!host.isConnected || (opt.live && !opt.live())) { sc.removeEventListener('scroll', onScroll); return; }
+      var ps = host.querySelectorAll('[data-page]'), top = sc.getBoundingClientRect().top + (opt.box ? 40 : 140), p = 1, el = host.querySelector('[data-dvp]');
+      ps.forEach(function (x) { if (x.getBoundingClientRect().top <= top) p = +x.getAttribute('data-page'); });
+      if (el && p !== S.p) { S.p = p; el.textContent = p + ' / ' + DPAGES.length; }
+    }
+    if (host._vwScroll) host._vwScroll.el.removeEventListener('scroll', host._vwScroll.fn);
+    host._vwScroll = { el: sc, fn: onScroll }; sc.addEventListener('scroll', onScroll);
+    if (host._vwBound) return;
+    host._vwBound = true;
+    function re() { var v = host._vw; viewer(v.d, v.S, host, v.opt); }
+    host.addEventListener('input', function (e) {
+      if (!e.target.hasAttribute('data-dvq')) return;
+      var S2 = host._vw.S, pos = e.target.selectionStart; S2.q = e.target.value; S2.i = 0; re();
+      var qi = host.querySelector('[data-dvq]'); qi.focus(); qi.setSelectionRange(pos, pos);
+    });
+    host.addEventListener('keydown', function (e) { if (e.target.hasAttribute('data-dvq') && e.key === 'Enter') { e.preventDefault(); var b = host.querySelector('[data-dvhit="' + (e.shiftKey ? -1 : 1) + '"]'); if (b && !b.disabled) b.click(); } });
+    host.addEventListener('click', function (e) {
+      var b, S2 = host._vw.S;
+      if (!host.querySelector('.dv')) return;
+      if ((b = e.target.closest('[data-dvhit]'))) { var n = host.querySelectorAll('.dv-hit').length; S2.i = (S2.i + (+b.getAttribute('data-dvhit')) + n) % n; re(); return; }
+      if ((b = e.target.closest('[data-dvpg]'))) {
+        S2.p = Math.min(DPAGES.length, Math.max(1, S2.p + (+b.getAttribute('data-dvpg'))));
+        var pgEl = host.querySelector('[data-page="' + S2.p + '"]'), bx = host.querySelector('.dv-pages');
+        if (host._vw.opt.box) bx.scrollTop = pgEl.offsetTop - bx.offsetTop; else pgEl.scrollIntoView({ block: 'start' });
+        host.querySelector('[data-dvp]').textContent = S2.p + ' / ' + DPAGES.length; return;
+      }
+      if ((b = e.target.closest('[data-dvz]'))) { S2.z = Math.min(200, Math.max(50, S2.z + (+b.getAttribute('data-dvz')))); re(); return; }
+      if (e.target.closest('[data-dvdl]')) { U.toast('Downloading ' + host._vw.d.name + '.' + host._vw.d.type.toLowerCase()); }
+    });
+  }
   function docDetail(r) {
     var k = r.kb, d = docs(k).filter(function (x) { return x.id === r.doc; })[0], ed = canEdit(k);
     if (!d) return { crumb: 'Not found', html: '<div class="panel empty"><b>Document not found</b><span class="sm">It may have been removed.</span><a class="btn btn-sm" href="#kb-' + k.id + '-sources">Back to Sources</a></div>' };
@@ -230,35 +291,7 @@
     return { crumb: d.name, doc: d, html: h, mount: function (root) {
       var body = root.querySelector('[data-dbody]'), scroller = document.getElementById('content');
       /* ----- Preview: the original file, read only, with search, zoom, paging and download ----- */
-      function pagesHtml() {
-        var n = 0, q = PV.q.trim().toLowerCase();
-        function hl(t) {
-          if (!q) return esc(t);
-          var out = '', low = t.toLowerCase(), i = 0, j;
-          while ((j = low.indexOf(q, i)) !== -1) { out += esc(t.slice(i, j)) + '<mark class="dv-hit' + (n === PV.i ? ' is-cur' : '') + '" data-hit="' + n + '">' + esc(t.slice(j, j + q.length)) + '</mark>'; n++; i = j + q.length; }
-          return out + esc(t.slice(i));
-        }
-        var html = DPAGES.map(function (ids, pi) {
-          return '<div class="dv-page" data-page="' + (pi + 1) + '">' + (pi === 0 ? '<h2>' + hl(d.name.toUpperCase()) + '</h2><p class="dv-sub">' + hl('Số: 2045/2026/QĐ-TGĐ · Hà Nội, ngày 15 tháng 06 năm 2026') + '</p>' : '') +
-            ids.map(function (id) { var c = D.CHUNKS.filter(function (x) { return x.id === id; })[0]; return '<h3>' + hl(c.h) + '</h3><p>' + hl(c.t) + '</p>'; }).join('') + '<div class="dv-pno">Page ' + (pi + 1) + ' / ' + DPAGES.length + '</div></div>';
-        }).join('');
-        return { html: html, n: n };
-      }
-      function preview() {
-        var pg = pagesHtml();
-        if (PV.i >= pg.n) PV.i = 0;
-        body.innerHTML = '<section class="panel dv"><div class="dv-bar"><span class="ftype">' + I('file') + '<b>' + esc(d.type) + '</b></span><b class="sm">Original document</b><span class="pill">Read only</span><span class="grow"></span>' +
-          '<label class="search dv-q"><span class="sr">Search in document</span>' + I('search') + '<input class="inp inp-sm" id="dv-q" placeholder="Search in document" value="' + esc(PV.q) + '"></label><span class="xs muted dv-n" data-dvn>' + (PV.q.trim() ? (pg.n ? (PV.i + 1) + ' / ' + pg.n : 'No matches') : '') + '</span>' +
-          '<button type="button" class="btn btn-g btn-i btn-sm" data-dvhit="-1" aria-label="Previous match"' + (pg.n ? '' : ' disabled') + '>' + I('chevl') + '</button><button type="button" class="btn btn-g btn-i btn-sm" data-dvhit="1" aria-label="Next match"' + (pg.n ? '' : ' disabled') + '>' + I('chevr') + '</button><span class="dv-sep"></span>' +
-          '<button type="button" class="btn btn-g btn-i btn-sm" data-dvpg="-1" aria-label="Previous page">' + I('chevl') + '</button><span class="sm tnum" data-dvp>' + PV.p + ' / ' + DPAGES.length + '</span><button type="button" class="btn btn-g btn-i btn-sm" data-dvpg="1" aria-label="Next page">' + I('chevr') + '</button><span class="dv-sep"></span>' +
-          '<button type="button" class="btn btn-g btn-i btn-sm" data-dvz="-10" aria-label="Zoom out"' + (PV.z <= 50 ? ' disabled' : '') + '>' + I('minus') + '</button><span class="sm tnum" style="min-width:42px;text-align:center">' + PV.z + '%</span><button type="button" class="btn btn-g btn-i btn-sm" data-dvz="10" aria-label="Zoom in"' + (PV.z >= 200 ? ' disabled' : '') + '>' + I('plus') + '</button><span class="dv-sep"></span>' +
-          '<button type="button" class="btn btn-sm" data-dvdl>' + I('download') + 'Download</button></div>' +
-          '<div class="dv-pages" style="--z:' + (PV.z / 100) + '">' + pg.html + '</div></section>';
-        var cur = body.querySelector('.dv-hit.is-cur'); if (cur && PV.q.trim()) cur.scrollIntoView({ block: 'center' });
-      }
-      function pageNow() { var ps = body.querySelectorAll('[data-page]'), top = scroller.getBoundingClientRect().top + 140, p = 1; ps.forEach(function (x) { if (x.getBoundingClientRect().top <= top) p = +x.getAttribute('data-page'); }); return p; }
-      function onScroll() { if (!root.isConnected) { scroller.removeEventListener('scroll', onScroll); return; } if (DOCTAB !== 'preview') return; var p = pageNow(), el = body.querySelector('[data-dvp]'); if (el && p !== PV.p) { PV.p = p; el.textContent = p + ' / ' + DPAGES.length; } }
-      scroller.addEventListener('scroll', onScroll);
+      function preview() { viewer(d, PV, body, { scroller: scroller, live: function () { return root.isConnected && DOCTAB === 'preview'; } }); }
       /* ----- Metadata: view, edit and remove values; formats come from Metadata Definition ----- */
       function mval(m, v) { if (!v) return '<span class="faint">Not set</span>'; if (m.t === 'List') return v.split(',').map(function (x) { return '<span class="tag kvtag">' + esc(x.trim()) + '</span>'; }).join(''); if (m.t === 'Date') return U.date(v); return esc(v); }
       function mctl(m, v) {
@@ -301,18 +334,11 @@
         if (DOCTAB === 'preview') preview(); else if (DOCTAB === 'metadata') metadata(); else history();
       }
       draw();
-      root.addEventListener('input', function (e) {
-        if (e.target.id === 'dv-q') { var pos = e.target.selectionStart; PV.q = e.target.value; PV.i = 0; preview(); var qi = body.querySelector('#dv-q'); qi.focus(); qi.setSelectionRange(pos, pos); }
-      });
       root.addEventListener('change', function (e) { if (e.target.id === 'dv-cmp' && e.target.value) compare(d); });
-      root.addEventListener('keydown', function (e) { if (e.target.id === 'dv-q' && e.key === 'Enter') { e.preventDefault(); var b = body.querySelector('[data-dvhit="' + (e.shiftKey ? -1 : 1) + '"]'); if (b && !b.disabled) b.click(); } if (e.target.id === 'me-v' && e.key === 'Enter') { var s = body.querySelector('[data-msave2]'); if (s) s.click(); } if (e.target.id === 'me-v' && e.key === 'Escape') { MEDIT = null; metadata(); } });
+      root.addEventListener('keydown', function (e) { if (e.target.id === 'me-v' && e.key === 'Enter') { var s = body.querySelector('[data-msave2]'); if (s) s.click(); } if (e.target.id === 'me-v' && e.key === 'Escape') { MEDIT = null; metadata(); } });
       root.addEventListener('click', function (e) {
         var b;
         if ((b = e.target.closest('[data-dt]'))) { DOCTAB = b.getAttribute('data-dt'); MEDIT = null; draw(); return; }
-        if ((b = e.target.closest('[data-dvhit]'))) { var n = body.querySelectorAll('.dv-hit').length; PV.i = (PV.i + (+b.getAttribute('data-dvhit')) + n) % n; preview(); return; }
-        if ((b = e.target.closest('[data-dvpg]'))) { PV.p = Math.min(DPAGES.length, Math.max(1, PV.p + (+b.getAttribute('data-dvpg')))); body.querySelector('[data-page="' + PV.p + '"]').scrollIntoView({ block: 'start' }); body.querySelector('[data-dvp]').textContent = PV.p + ' / ' + DPAGES.length; return; }
-        if ((b = e.target.closest('[data-dvz]'))) { PV.z = Math.min(200, Math.max(50, PV.z + (+b.getAttribute('data-dvz')))); preview(); return; }
-        if (e.target.closest('[data-dvdl]')) { U.toast('Downloading ' + d.name + '.' + d.type.toLowerCase()); return; }
         if (e.target.closest('[data-madd2]')) {
           var free = D.META.filter(function (m) { return !m.req && !D.DOCMETA[m.k]; });
           U.menu(e.target.closest('[data-madd2]'), [{ h: 'Fields from Metadata Definition' }].concat(free.map(function (m) { return { label: m.n + ' · ' + m.t, fn: function () { MEDIT = m.k; metadata(); } }; }), ['-', { label: 'Define a new field', icon: 'plus', fn: function () { location.hash = 'kb-' + k.id + '-metadata'; } }]));
@@ -366,7 +392,7 @@
     var s = D.NODES.filter(function (x) { return x.id === e.s; })[0], o = D.NODES.filter(function (x) { return x.id === e.o; })[0], c = D.CHUNKS.filter(function (x) { return x.id === e.ch; })[0];
     return '<aside class="panel sticky"><div class="panel-h"><div class="grow"><div class="xs faint">Relationship</div><b>' + esc(s.n) + ' → ' + esc(e.r) + ' → ' + esc(o.n) + '</b></div></div><div class="panel-b" style="display:flex;flex-direction:column;gap:12px"><dl class="dl" style="grid-template-columns:110px 1fr"><dt>Confidence</dt><dd>' + U.pct(e.conf) + '</dd><dt>Source</dt><dd><a style="color:var(--accent-ink)" href="#kb-' + k.id + '-doc-' + e.doc + '">' + esc(docName(e.doc)) + '</a></dd></dl>' + (c ? '<blockquote style="margin:0;padding:10px 12px;background:var(--sunken);border-radius:8px" class="sm">' + esc(c.t) + '</blockquote>' : '') + (extra || '') + '</div></aside>';
   }
-  window.L2U.legend = legend; window.L2U.detail = detail; window.L2U.docName = docName; window.L2U.startJob = startJob;
+  window.L2U.legend = legend; window.L2U.detail = detail; window.L2U.docName = docName; window.L2U.startJob = startJob; window.L2U.viewer = viewer; window.L2U.docCode = docCode;
 
   /* ---------- Construction: processing runs (jobs) and the files in each run ---------- */
   var CTAB = 'running', CF = { q: '', st: '', from: '', to: '' }, CEXP = {};
@@ -378,7 +404,7 @@
     return list.map(function (x, i) {
       var d = ds.filter(function (y) { return y.name === x[0]; })[0], si = STEPS.indexOf(x[1]);
       var st = x[1] === 'Done' ? 'Completed' : x[1] === 'Failed' ? 'Failed' : x[1] === 'Cancelled' ? 'Cancelled' : x[1] === 'Queued' ? 'Queued' : 'Processing';
-      return { name: x[0], type: d ? d.type : 'PDF', chg: i % 3 === 1 ? 'Modified' : 'New', st: st, err: st === 'Failed' ? (j.note && list.length === 1 ? j.note.split(': ').pop() : CERR[i % CERR.length]) : '', prog: st === 'Completed' ? 100 : st === 'Failed' ? 35 + (i * 17) % 40 : si > 0 ? Math.round(si / 4 * 100) : 0 };
+      return { name: x[0], step: x[1], type: d ? d.type : 'PDF', chg: i % 3 === 1 ? 'Modified' : 'New', st: st, err: st === 'Failed' ? (j.note && list.length === 1 ? j.note.split(': ').pop() : CERR[i % CERR.length]) : '', prog: st === 'Completed' ? 100 : st === 'Failed' ? 35 + (i * 17) % 40 : si > 0 ? Math.round(si / 4 * 100) : 0 };
     });
   }
   function jobRow(k, j, running) {
@@ -418,7 +444,7 @@
         if (!rows.length) { body.innerHTML = '<div class="empty"><b>No runs match</b><button type="button" class="btn btn-sm" data-cjclear style="margin-top:6px">Clear filters</button></div>'; return; }
         body.innerHTML = '<div class="tbl-wrap"><table class="tbl jtbl"><thead><tr><th>Run</th><th>Run info</th><th style="width:16%">Progress</th><th>Status</th><th>Volume</th><th>Time</th><th><span class="sr">Actions</span></th></tr></thead><tbody>' + rows.map(function (x) {
           var open = CEXP[x.j.id];
-          return '<tr class="jrow' + (open ? ' is-open' : '') + '"><td style="white-space:nowrap"><button type="button" class="btn btn-g btn-i btn-sm" data-jx="' + x.j.id + '" aria-expanded="' + !!open + '" aria-label="Show files of ' + x.j.id + '">' + I(open ? 'chevd' : 'chevr') + '</button><a class="lnk mono" href="#" data-jd="' + x.j.id + '">#' + x.j.id.replace('JOB-', '') + '</a></td>' +
+          return '<tr class="jrow click' + (open ? ' is-open' : '') + '" data-jgo="' + x.j.id.replace('JOB-', '') + '"><td style="white-space:nowrap"><button type="button" class="btn btn-g btn-i btn-sm" data-jx="' + x.j.id + '" aria-expanded="' + !!open + '" aria-label="Show files of ' + x.j.id + '">' + I(open ? 'chevd' : 'chevr') + '</button><a class="lnk mono" href="#kb-' + k.id + '-job-' + x.j.id.replace('JOB-', '') + '">#' + x.j.id.replace('JOB-', '') + '</a></td>' +
             '<td><div>' + x.trig + '</div><div class="xs faint trunc" style="max-width:240px">' + esc(x.j.name) + '</div></td>' +
             '<td><div class="bar ' + (x.running ? 'info' : x.failed ? 'err' : 'ok') + '"><i style="width:' + x.prog + '%"></i></div></td>' +
             '<td>' + U.st(x.st, CST[x.st]) + (x.failed ? '<div class="xs" style="color:var(--err);margin-top:2px">' + x.failed + ' file' + (x.failed > 1 ? 's' : '') + ' failed</div>' : '') + '</td>' +
@@ -445,13 +471,119 @@
           U.confirm({ title: 'Cancel job?', text: 'Documents already processed are kept. The others go back to their previous version.', ok: 'Cancel job', danger: true, fn: function () { if (D.JOBS.indexOf(j) < 0) return; D.JOBS.splice(D.JOBS.indexOf(j), 1); var ok = j.docs.filter(function (d) { return d[1] === 'Done'; }).length; D.HIST.unshift({ id: j.id, kb: j.kb, name: j.name, st: 'Cancelled', n: j.docs.length, ok: ok, start: j.start, dur: Math.max(1, Math.round((D.NOW - new Date(j.start)) / 60000)) + ' min', by: j.by, docs: j.docs.map(function (d) { return [d[0], d[1] === 'Done' ? 'Done' : 'Cancelled']; }) }); U.toast('Job cancelled'); draw(); } });
           return;
         }
-        if ((b = e.target.closest('[data-jd]'))) {
-          e.preventDefault(); var y = findRow(b.getAttribute('data-jd'));
-          U.modal({ drawer: true, title: 'Job #' + y.j.id.replace('JOB-', ''), sub: esc(k.name), body: '<dl class="dl" style="grid-template-columns:120px 1fr"><dt>Job ID</dt><dd class="mono">' + y.j.id + '</dd><dt>Trigger</dt><dd>' + y.trig + ' · ' + esc(y.j.name) + '</dd><dt>Knowledge Base</dt><dd>' + esc(k.name) + '</dd><dt>Started</dt><dd>' + window.UPF(y.j.start) + ' · ' + esc(U.user(y.j.by).name) + '</dd><dt>Duration</dt><dd>' + y.dur + '</dd><dt>Progress</dt><dd>' + y.done + ' / ' + y.fs.length + ' files</dd><dt>Status</dt><dd>' + U.st(y.st, CST[y.st]) + '</dd></dl>' +
-            (y.j.note ? '<div class="panel sm" style="margin-top:14px;padding:10px 12px;background:var(--warn-soft);border-color:transparent">' + esc(y.j.note) + '</div>' : '') +
-            '<div class="row" style="margin:18px 0 8px"><h3 class="sub grow">Files in this run</h3>' + (ed && y.failed && !y.running ? '<button type="button" class="btn btn-sm" data-jrerun2>' + I('refresh') + 'Rerun ' + y.failed + ' failed</button>' : '') + '</div><div class="jfiles in-drawer">' + fileRows(k, y, ed) + '</div>',
-            mount: function (sc) { sc.addEventListener('click', function (ev) { var bb; if (ev.target.closest('[data-jrerun2]')) { U.closeAll(); rerun(y.fs.filter(function (f) { return f.st === 'Failed'; }).map(function (f) { return f.name; }), 'Rerun started for ' + y.failed + ' failed files'); } if ((bb = ev.target.closest('[data-jretry]'))) { U.closeAll(); rerun([bb.getAttribute('data-jretry')], 'Retry started for 1 file'); } }); } });
+        if ((b = e.target.closest('[data-jgo]')) && !e.target.closest('button, a')) { location.hash = 'kb-' + k.id + '-job-' + b.getAttribute('data-jgo'); }
+      });
+    } };
+  }
+
+  /* ---------- Construction › Job detail: the documents of one run and each document's processing pipeline ---------- */
+  var PIPE = [['acq', 'Acquisition'], ['proc', 'Processing'], ['idx', 'Indexing', [['chunk', 'Chunking'], ['embed', 'Embedding']]], ['enr', 'Enrichment', [['sum', 'Summarization'], ['tags', 'Verifying Tags'], ['graph', 'Graphifying']]], ['comp', 'Compilation']];
+  var LEAF = ['acq', 'proc', 'chunk', 'embed', 'sum', 'tags', 'graph', 'comp'], LDUR = [2, 9, 4, 12, 10, 3, 16, 5];
+  var JV = { job: null, sel: null, q: '', st: '', p: 1 };
+  function docCode(d) { return 'DOC-' + String(1020 + parseInt(d.id.replace(/\D/g, ''), 10)).padStart(5, '0'); }
+  /* where the file is in the pipeline: at = index of the current leaf step, s = run | err | wait | stop | done */
+  function pipeAt(f) {
+    if (f.st === 'Completed') return { at: LEAF.length, s: 'done' };
+    if (f.st === 'Failed') return { at: /embedding/i.test(f.err) ? 3 : /OCR|text layer/i.test(f.err) ? 1 : /extraction/i.test(f.err) ? 6 : 0, s: 'err' };
+    if (f.st === 'Cancelled') return { at: 4, s: 'stop' };
+    if (f.st === 'Queued') return { at: 0, s: 'wait' };
+    return { at: f.step === 'Parsing' ? 1 : f.step === 'Chunking' ? 2 : 5, s: 'run' };
+  }
+  function secs(n) { return n < 60 ? n + 's' : Math.floor(n / 60) + 'm ' + String(n % 60).padStart(2, '0') + 's'; }
+  function jobView(r) {
+    var k = r.kb, ed = canEdit(k), id = 'JOB-' + r.job;
+    function find() { var j = D.JOBS.filter(function (x) { return x.id === id; })[0]; if (j) return jobRow(k, j, true); j = D.HIST.filter(function (x) { return x.id === id && (x.kb || 'credit') === k.id; })[0]; return j ? jobRow(k, j, false) : null; }
+    var x0 = find();
+    if (!x0) return { crumb: '#' + r.job, html: '<div class="panel empty"><b>Job not found</b><span class="sm">It may belong to another Knowledge Base.</span><a class="btn btn-sm" href="#kb-' + k.id + '-construction">Back to Construction</a></div>' };
+    if (JV.job !== id) JV = { job: id, sel: null, q: '', st: '', p: 1 };
+    var h = '<a class="jback sm" href="#kb-' + k.id + '-construction">' + I('chevl') + 'Construction</a><div data-jvh></div>' +
+      '<div class="jv" data-jv><section class="panel jv-list"><div class="toolbar" style="padding:12px 18px"><label class="search"><span class="sr">Search documents</span>' + I('search') + '<input class="inp" id="jv-q" placeholder="Search documents" value="' + esc(JV.q) + '"></label><select class="sel" id="jv-st" aria-label="Status"><option value="">All statuses</option>' + ['Completed', 'Processing', 'Queued', 'Failed', 'Cancelled'].map(function (s) { return '<option' + (JV.st === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></div><div data-jvt></div></section><aside class="panel jv-side" data-jvs hidden></aside></div>';
+    return { crumb: '#' + r.job, html: h, mount: function (root) {
+      var hd = root.querySelector('[data-jvh]'), tb = root.querySelector('[data-jvt]'), side = root.querySelector('[data-jvs]'), wrap = root.querySelector('[data-jv]');
+      function files(x) {
+        var ds = docs(k), t0 = new Date(x.j.start).getTime();
+        return x.fs.map(function (f, i) {
+          var d = ds.filter(function (y) { return y.name === f.name; })[0], pa = pipeAt(f), spent = 0;
+          for (var s = 0; s < Math.min(pa.at + (pa.s === 'err' ? 1 : 0), LEAF.length); s++) spent += LDUR[s] * (1 + (i % 3) * .4) | 0;
+          return { f: f, d: d, i: i, pa: pa, start: new Date(t0 + i * 41000).toISOString(), spent: spent };
+        });
+      }
+      function head2(x) {
+        var pct = Math.round(x.done / x.fs.length * 100);
+        hd.innerHTML = '<div class="page-h"><div><h1 style="font-size:19px">Job #' + x.j.id.replace('JOB-', '') + '</h1><p>' + esc(x.j.name) + '</p></div><div class="acts">' +
+          (ed && x.running ? '<button type="button" class="btn" data-jvcancel>' + I('x') + 'Cancel job</button>' : '') + (ed && x.failed && !x.running ? '<button type="button" class="btn btn-p" data-jvrerun>' + I('refresh') + 'Rerun ' + x.failed + ' failed file' + (x.failed > 1 ? 's' : '') + '</button>' : '') + '</div></div>' +
+          '<section class="panel jsum"><div><span class="xs faint">Job ID</span><b class="mono">' + x.j.id + '</b></div><div><span class="xs faint">Trigger</span><b>' + x.trig + '</b></div><div><span class="xs faint">Knowledge Base</span><b class="trunc">' + esc(k.name) + '</b></div><div><span class="xs faint">Start</span><b class="tnum">' + window.UPF(x.j.start) + '</b><span class="xs faint">' + esc(U.user(x.j.by).name) + ' · ' + x.dur + '</span></div>' +
+          '<div class="jsum-p"><span class="xs faint">Progress</span><div class="row" style="gap:10px"><div class="bar ' + (x.running ? 'info' : x.failed ? 'err' : 'ok') + ' grow"><i style="width:' + (x.running ? x.prog : pct) + '%"></i></div><b class="tnum sm">' + x.done + ' / ' + x.fs.length + ' files</b></div></div>' +
+          '<div><span class="xs faint">Status</span>' + U.st(x.st, CST[x.st]) + (x.failed ? '<span class="xs" style="color:var(--err)">' + x.failed + ' file' + (x.failed > 1 ? 's' : '') + ' failed</span>' : '') + '</div></section>' +
+          (x.j.note ? '<div class="panel row" style="padding:10px 14px;background:var(--warn-soft);border-color:transparent;color:var(--warn)">' + I('alert') + '<span class="sm grow" style="color:var(--fg)">' + esc(x.j.note) + '</span></div>' : '');
+      }
+      function table(x, all) {
+        var q = JV.q.trim().toLowerCase(), list = all.filter(function (y) { return (!q || y.f.name.toLowerCase().indexOf(q) !== -1) && (!JV.st || y.f.st === JV.st); });
+        var size = 10, pages = Math.max(1, Math.ceil(list.length / size)); if (JV.p > pages) JV.p = pages;
+        var pg = list.slice((JV.p - 1) * size, JV.p * size);
+        if (!list.length) { tb.innerHTML = '<div class="empty"><b>No documents match</b></div>'; return; }
+        tb.innerHTML = '<div class="tbl-wrap"><table class="tbl jvt"><thead><tr><th>Document</th><th style="width:15%">Progress</th><th>Status</th><th class="jv-c">Start</th><th>Processing time</th><th><span class="sr">Actions</span></th></tr></thead><tbody>' + pg.map(function (y) {
+          var f = y.f, pr = f.st === 'Failed' ? Math.round(y.pa.at / LEAF.length * 100) : f.prog;
+          return '<tr class="click' + (JV.sel === y.i ? ' is-sel' : '') + '" data-jvf="' + y.i + '"><td><div class="row" style="gap:10px;flex-wrap:nowrap"><span class="ftype">' + I('file') + '<b>' + esc(f.type) + '</b></span><div style="min-width:0"><div class="trunc jvt-n" title="' + esc(f.name) + '">' + esc(f.name) + '</div><div class="xs faint mono">' + (y.d ? docCode(y.d) : '—') + '</div></div></div></td>' +
+            '<td><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="bar ' + (f.st === 'Failed' ? 'err' : f.st === 'Completed' ? 'ok' : 'info') + ' grow"><i style="width:' + pr + '%"></i></div><span class="xs tnum muted">' + pr + '%</span></div></td>' +
+            '<td>' + U.st(f.st) + (f.err ? '<div class="xs trunc" style="color:var(--err);max-width:220px" title="' + esc(f.err) + '">' + esc(f.err) + '</div>' : '') + '</td>' +
+            '<td class="tnum jv-c" style="white-space:nowrap">' + (y.pa.s === 'wait' ? '<span class="faint">—</span>' : window.UPF(y.start)) + '</td><td class="tnum">' + (y.spent ? secs(y.spent) : '<span class="faint">—</span>') + '</td>' +
+            '<td class="act">' + (ed && f.st === 'Failed' && !x.running ? '<button type="button" class="btn btn-sm" data-jvretry="' + y.i + '">' + I('refresh') + 'Retry</button>' : '') + '</td></tr>';
+        }).join('') + '</tbody></table></div>' + (pages > 1 || list.length > 5 ? U.pager(list.length, JV.p, size, 'jv') : '');
+      }
+      function panel(x, all) {
+        var y = all.filter(function (z) { return z.i === JV.sel; })[0];
+        wrap.classList.toggle('has-side', !!y); side.hidden = !y;
+        if (!y) return;
+        var f = y.f, pa = y.pa, kb = 'kb-' + k.id;
+        function stOf(li) { var n = LEAF.indexOf(li); return n < pa.at ? 'done' : n > pa.at ? 'wait' : pa.s === 'done' ? 'done' : pa.s; }
+        function dur(li) { var n = LEAF.indexOf(li); return LDUR[n] * (1 + (y.i % 3) * .4) | 0; }
+        var IC = { done: I('check'), err: I('x'), run: '<i class="pp-spin"></i>', wait: '', stop: I('minus') };
+        var LB = { done: '', err: 'Failed', run: 'Running…', wait: 'Pending', stop: 'Cancelled' };
+        function stepRow(id, label, s, extra, sub) {
+          return '<li class="pp-step is-' + s + (sub ? ' is-sub' : '') + '"><span class="pp-dot">' + IC[s] + '</span><div class="pp-b"><div class="row" style="gap:8px;flex-wrap:nowrap"><span class="pp-l grow">' + label + '</span><span class="xs ' + (s === 'err' ? '' : 'faint') + ' tnum pp-m">' + (s === 'done' && id ? secs(dur(id)) : LB[s]) + '</span></div>' + (extra || '') + '</div></li>';
         }
+        var steps = PIPE.map(function (p) {
+          if (!p[2]) return stepRow(p[0], p[1], stOf(p[0]), stOf(p[0]) === 'err' ? '<div class="pp-err">' + esc(f.err) + '</div>' : '');
+          var ks = p[2].map(function (c) { return stOf(c[0]); }), g = ks.every(function (s) { return s === 'done'; }) ? 'done' : ks.indexOf('err') >= 0 ? 'err' : ks.indexOf('run') >= 0 ? 'run' : ks.indexOf('stop') >= 0 ? 'stop' : ks.indexOf('done') >= 0 ? 'run' : 'wait';
+          var go = p[0] === 'enr' && g === 'done' && y.d ? '<button type="button" class="btn btn-sm pp-go" data-jvgraph>' + I('graph') + 'View graph</button>' : '';
+          return '<li class="pp-grp is-' + g + '"><span class="pp-dot">' + IC[g] + '</span><div class="pp-b"><div class="row" style="gap:8px;flex-wrap:nowrap"><span class="pp-l grow">' + p[1] + '</span>' + go + '</div><ol class="pp-subs">' + p[2].map(function (c) {
+            var s = stOf(c[0]), ex = (s === 'err' ? '<div class="pp-err">' + esc(f.err) + '</div>' : '') + (c[0] === 'chunk' && s === 'done' && y.d ? '<button type="button" class="btn btn-sm pp-go" data-jvchunks>' + I('file') + 'View chunks</button>' : '');
+            return stepRow(c[0], c[1], s, ex, true);
+          }).join('') + '</ol></div></li>';
+        }).join('');
+        side.innerHTML = '<div class="jv-sh"><span class="ftype">' + I('file') + '<b>' + esc(f.type) + '</b></span><div class="grow" style="min-width:0"><b class="jv-sn">' + esc(f.name) + '</b><div class="xs faint">' + (y.d ? '<span class="mono">' + docCode(y.d) + '</span> · ' + esc(y.d.size) + ' · ' : '') + f.chg + '</div></div><button type="button" class="btn btn-g btn-i btn-sm" data-jvx aria-label="Close panel">' + I('x') + '</button></div>' +
+          '<div class="jv-sb"><div class="row" style="gap:8px;margin-bottom:10px"><h3 class="sub grow">Processing pipeline</h3>' + U.st(f.st) + '</div><ol class="pp">' + steps + '</ol></div>' +
+          '<div class="jv-sf">' + (ed && f.st === 'Failed' && !x.running ? '<button type="button" class="btn" data-jvretry="' + y.i + '">' + I('refresh') + 'Retry</button>' : '') + '<span class="grow"></span>' + (y.d ? '<a class="btn btn-p" href="#' + kb + '-doc-' + y.d.id + '">Open document</a>' : '') + '</div>';
+      }
+      var last = '';
+      function draw(force) {
+        var x = find(); if (!x) { location.hash = 'kb-' + k.id + '-construction'; return; }
+        var all = files(x), sig = JSON.stringify([x.st, x.prog, x.fs.map(function (f) { return f.st + f.step; }), JV]);
+        if (!force && sig === last) return; last = sig;
+        var sc = side.querySelector('.jv-sb'), top = sc ? sc.scrollTop : 0;
+        head2(x); table(x, all); panel(x, all);
+        sc = side.querySelector('.jv-sb'); if (sc) sc.scrollTop = top;
+      }
+      draw(true);
+      APP.every(function () { if (root.isConnected) draw(); }, 1500);
+      function rerun(names) { startJob(k, 'Reprocess · ' + names.length + ' document' + (names.length > 1 ? 's' : ''), names, 'Manual'); U.toast('Started a new run for ' + names.length + ' file' + (names.length > 1 ? 's' : '')); CTAB = 'running'; location.hash = 'kb-' + k.id + '-job-' + D.JOBS[0].id.replace('JOB-', ''); }
+      root.querySelector('#jv-q').addEventListener('input', function (e) { JV.q = e.target.value; JV.p = 1; draw(); });
+      root.querySelector('#jv-st').onchange = function (e) { JV.st = e.target.value; JV.p = 1; draw(); };
+      root.addEventListener('click', function (e) {
+        var b, x = find();
+        if ((b = e.target.closest('[data-pg^="jv:"]'))) { e.stopPropagation(); JV.p = +b.getAttribute('data-pg').split(':')[1]; draw(); return; }
+        if ((b = e.target.closest('[data-jvretry]'))) { rerun([x.fs[+b.getAttribute('data-jvretry')].name]); return; }
+        if (e.target.closest('[data-jvrerun]')) { rerun(x.fs.filter(function (f) { return f.st === 'Failed'; }).map(function (f) { return f.name; })); return; }
+        if (e.target.closest('[data-jvcancel]')) {
+          U.confirm({ title: 'Cancel job?', text: 'Documents already processed are kept. The others go back to their previous version.', ok: 'Cancel job', danger: true, fn: function () { var j = x.j; if (D.JOBS.indexOf(j) < 0) return; D.JOBS.splice(D.JOBS.indexOf(j), 1); D.HIST.unshift({ id: j.id, kb: j.kb, name: j.name, st: 'Cancelled', n: j.docs.length, ok: j.docs.filter(function (d) { return d[1] === 'Done'; }).length, start: j.start, dur: Math.max(1, Math.round((D.NOW - new Date(j.start)) / 60000)) + ' min', by: j.by, docs: j.docs.map(function (d) { return [d[0], d[1] === 'Done' ? 'Done' : 'Cancelled']; }) }); U.toast('Job cancelled'); draw(true); } });
+          return;
+        }
+        if (e.target.closest('[data-jvx]')) { JV.sel = null; draw(); return; }
+        var y = JV.sel != null && files(x).filter(function (z) { return z.i === JV.sel; })[0];
+        if (e.target.closest('[data-jvchunks]') && y) { window.CCDOC(y.d.id); location.hash = 'kb-' + k.id + '-content'; return; }
+        if (e.target.closest('[data-jvgraph]') && y) { window.KCDOC(y.d.id); location.hash = 'kb-' + k.id + '-correction'; return; }
+        if ((b = e.target.closest('[data-jvf]'))) { var i = +b.getAttribute('data-jvf'); JV.sel = JV.sel === i ? null : i; draw(); }
       });
     } };
   }
@@ -520,5 +652,5 @@
     return { html: head('People & agents', 'Who can use this Knowledge Base or some of its documents. People get full access as Collaborator; agents can only retrieve.', '<button type="button" class="btn btn-p" data-grant>' + I('plus') + 'Grant access</button>') + o.html, mount: o.mount };
   }
 
-  window.L2P = { overview: overview, sources: sources, doc: docDetail, construction: construction, versions: versions, access: access };
+  window.L2P = { overview: overview, sources: sources, doc: docDetail, construction: construction, job: jobView, versions: versions, access: access };
 })();

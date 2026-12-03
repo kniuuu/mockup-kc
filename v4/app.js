@@ -35,6 +35,7 @@
   function parse() {
     var h = (location.hash || '').slice(1) || 'overview', m;
     if ((m = /^kb-([a-z0-9]+)-doc-([a-z0-9]+)$/.exec(h)) && kb(m[1])) return { lvl: 2, kb: kb(m[1]), page: 'doc', doc: m[2] };
+    if ((m = /^kb-([a-z0-9]+)-job-([0-9]+)$/.exec(h)) && kb(m[1])) return { lvl: 2, kb: kb(m[1]), page: 'job', job: m[2] };
     if ((m = /^kb-([a-z0-9]+)-([a-z]+)$/.exec(h)) && kb(m[1]) && PAGE_LABEL[m[2]]) return { lvl: 2, kb: kb(m[1]), page: m[2] };
     if ((m = /^kb-([a-z0-9]+)$/.exec(h)) && kb(m[1])) return { lvl: 2, kb: kb(m[1]), page: 'overview' };
     if (window.L1P[h]) return { lvl: 1, page: h };
@@ -52,14 +53,14 @@
     }).join('') + '</nav>' + foot();
   }
   function sideL2(r) {
-    var k = r.kb, cur = r.page === 'doc' ? 'sources' : r.page;
+    var k = r.kb, cur = r.page === 'doc' ? 'sources' : r.page === 'job' ? 'construction' : r.page;
     return brand() + '<a class="back-link" href="#knowledge-bases" title="All Knowledge Bases">' + I('arrowl') + '<span class="lbl">All Knowledge Bases</span></a>' +
       '<button type="button" class="kb-switch" data-kbswitch aria-label="Switch Knowledge Base" title="' + esc(k.name) + '"><span class="kb-ico ' + k.tone + '">' + I(k.icon) + '</span><span class="lbl grow trunc" style="font-weight:600">' + esc(k.name) + '</span><span class="lbl faint">' + I('chevd') + '</span></button>' +
       '<nav class="side-scroll">' + L2.map(function (x) {
         if (x.h) return '<div class="nav-h">' + x.h + '</div>';
         if (x.id) return navItem('kb-' + k.id + '-' + x.id, x.l, x.i, cur === x.id);
         var has = x.kids.some(function (c) { return c[0] === cur; }), open = S.open[x.g] || has;
-        return '<div class="nav-grp' + (open ? ' is-open' : '') + (has ? ' has-on' : '') + '"><button type="button" class="nav-i" data-grp="' + x.g + '" data-first="kb-' + k.id + '-' + x.kids[0][0] + '" aria-expanded="' + open + '" title="' + x.l + '">' + I(x.i) + '<span class="lbl">' + x.l + '</span><span class="chev">' + I('chevr') + '</span></button><div class="nav-sub">' +
+        return '<div class="nav-grp' + (open ? ' is-open' : '') + (has ? ' has-on' : '') + '"><button type="button" class="nav-i" data-grp="' + x.g + '" aria-expanded="' + open + '" title="' + x.l + '">' + I(x.i) + '<span class="lbl">' + x.l + '</span><span class="chev">' + I('chevr') + '</span></button><div class="nav-sub">' +
           x.kids.map(function (c) { return '<a class="nav-i' + (cur === c[0] ? ' is-on' : '') + '" href="#kb-' + k.id + '-' + c[0] + '"' + (cur === c[0] ? ' aria-current="page"' : '') + '><span class="lbl">' + c[1] + '</span></a>'; }).join('') + '</div></div>';
       }).join('') + '</nav>' + foot();
   }
@@ -83,7 +84,7 @@
     kb: kb, rerender: render,
     every: function (fn, ms) { timers.push(setInterval(fn, ms)); },
     go: function (h) { if (location.hash.slice(1) === h) render(); else location.hash = h; },
-    refreshChrome: function () { var r = parse(); side.innerHTML = r.lvl === 2 ? sideL2(r) : sideL1(r); var b = top.querySelector('.bell'); if (b) { var n = unread(); b.innerHTML = I('bell') + (n ? '<span class="dot"></span>' : ''); } },
+    refreshChrome: function () { var r = parse(); side.innerHTML = r.lvl === 2 ? sideL2(r) : sideL1(r); var ka = content.querySelector('.kbh .acts'); if (ka && r.lvl === 2 && r.page !== 'doc') ka.innerHTML = hdrActs(r.kb); var b = top.querySelector('.bell'); if (b) { var n = unread(); b.innerHTML = I('bell') + (n ? '<span class="dot"></span>' : ''); } },
     setTheme: function (t) { theme = t; U.save('theme', t); applyTheme(); }, theme: function () { return theme; }
   };
   function render() {
@@ -97,13 +98,13 @@
       view('<div class="page">' + out.html + '</div>');
       document.title = out.title + ' · ECP';
     } else {
-      var k = r.kb, lab = r.page === 'doc' ? ['Sources'] : PAGE_LABEL[r.page];
+      var k = r.kb, lab = r.page === 'doc' ? ['Sources'] : r.page === 'job' ? ['Construction'] : PAGE_LABEL[r.page], sub = r.page === 'doc' || r.page === 'job';
       out = (window.L2P[r.page] || window.L2P.overview)(r);
       side.innerHTML = sideL2(r);
       var cr = [['Knowledge Bases', 'knowledge-bases'], [k.name, 'kb-' + k.id + '-overview']];
-      if (r.page !== 'overview') { cr.push([lab[0], 'kb-' + k.id + '-' + (r.page === 'doc' ? 'sources' : r.page)]); if (lab[1] && r.page !== 'doc') cr.push([lab[1]]); if (out.crumb) cr.push([out.crumb]); }
+      if (r.page !== 'overview') { cr.push([lab[0], 'kb-' + k.id + '-' + (r.page === 'doc' ? 'sources' : r.page === 'job' ? 'construction' : r.page)]); if (lab[1] && !sub) cr.push([lab[1]]); if (out.crumb) cr.push([out.crumb]); }
       if (r.page === 'overview') cr[1] = [k.name];
-      if (r.page !== 'doc' && !lab[1] && r.page !== 'overview') cr[cr.length - 1] = [lab[0]];
+      if (!sub && !lab[1] && r.page !== 'overview') cr[cr.length - 1] = [lab[0]];
       top.innerHTML = topbar(cr);
       view((out.doc ? docHeader(k, out.doc) : kbHeader(k)) + '<div class="page">' + out.html + '</div>');
       document.title = k.name + ' · ' + (lab[1] || lab[0]) + ' · ECP';
@@ -144,7 +145,11 @@
     if (t.closest('[data-mopen]')) { app.classList.add('is-mopen'); return; }
     if (app.classList.contains('is-mopen') && !t.closest('.side')) app.classList.remove('is-mopen');
     if ((b = t.closest('[data-grp]'))) {
-      if (S.collapsed && window.innerWidth > 760) { location.hash = b.getAttribute('data-first'); return; }
+      if (S.collapsed && window.innerWidth > 760) {
+        var gx = L2.filter(function (x) { return x.g === b.getAttribute('data-grp'); })[0], kid = parse().kb.id;
+        U.menu(b, [{ h: gx.l }].concat(gx.kids.map(function (c) { return { label: c[1], on: location.hash === '#kb-' + kid + '-' + c[0], fn: function () { location.hash = 'kb-' + kid + '-' + c[0]; } }; })), true);
+        return;
+      }
       var g = b.getAttribute('data-grp'), grp = b.parentNode, open = !grp.classList.contains('is-open');
       grp.classList.toggle('is-open', open); b.setAttribute('aria-expanded', open); S.open[g] = open; U.save('open', S.open); return;
     }
