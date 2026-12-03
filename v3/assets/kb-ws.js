@@ -83,7 +83,7 @@
     /* the KB's current version: green while the KB is effective, grey when it is not; opens the Phiên bản tab */
     var cur = KBAPI.get(kb.id); if (cur) { kb.ver = cur.ver; kb.active = cur.active; }   /* changed by the Phiên bản tab or the status toggle */
     var stc = $('[data-ws-status]'); stc.className = '';
-    stc.innerHTML = '<a class="chip mono ' + (kb.active ? 'chip-success' : 'chip-neutral') + '" href="kb-workspace.html?kb=' + encodeURIComponent(kb.id) + '&amp;tab=versions" data-ecp-tip title="' + (kb.active ? 'Đang hiệu lực' : 'Hết hiệu lực') + ' · phiên bản hiện tại của KB. Bấm để xem lịch sử phiên bản.">' + esc(kb.ver || 'v0.1') + '</a>';
+    stc.innerHTML = '<a class="chip mono ' + (kb.active ? 'chip-success' : 'chip-neutral') + '" href="kb-workspace.html?kb=' + encodeURIComponent(kb.id) + '&amp;tab=versions" data-ecp-tip title="' + (kb.active ? 'Đang hiệu lực' : 'Hết hiệu lực') + ' · phiên bản hiện tại của KB. Bấm để xem lịch sử phiên bản.">' + esc(kb.ver || 'v1.0') + '</a>';
     $('[data-ws-crumb]').textContent = kb.name;
     $('[data-ws-crumb]').href = 'kb-workspace.html?kb=' + kb.id;
     document.title = kb.name + ' · MSB Context Platform';

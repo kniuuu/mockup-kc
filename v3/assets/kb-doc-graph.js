@@ -44,7 +44,7 @@
 
   /* ---------- lexical layer (read-only): the structure of the text ---------- */
   var LK = ['doc', 'section', 'heading', 'para', 'chunk', 'point'];
-  var LKN = { doc: 'Tài liệu', section: 'Section', heading: 'Heading / Title', para: 'Paragraph', chunk: 'Chunk', point: 'Point' };
+  var LKN = { doc: 'Văn bản', section: 'Section', heading: 'Heading / Title', para: 'Paragraph', chunk: 'Chunk', point: 'Point' };
   var LW = { doc: 190, section: 116, heading: 108, para: 96, chunk: 90, point: 78 };
   /* lexical icons (shape + icon + label, never colour alone): document, section §, heading H, paragraph ¶, chunk, point */
   var LIC = { doc: '▤', section: '§', heading: 'H', para: '¶', chunk: '▦', point: '•' };
@@ -205,6 +205,7 @@
       '<div class="kd-gbar card" data-g-bar></div>' +
       '<div class="kd-split kd-split-g">' +
       '<section class="card kd-panel"><div class="kd-phead"><b>Biểu đồ tri thức</b><span class="muted text-sm" data-g-count></span><span class="grow"></span>' +
+        (KBS && RO && KD.DOCS && Object.keys(KD.DOCS).length ? '<select class="input input-sm kd-gdoc" data-g-doc aria-label="Lọc theo tài liệu"><option value="">Tất cả tài liệu</option>' + Object.keys(KD.DOCS).map(function (d) { return '<option value="' + d + '">' + esc(KD.DOCS[d]) + '</option>'; }).join('') + '</select>' : '') +
         '<div class="kd-glayers" role="group" aria-label="Graph layer"><span class="muted text-sm">Layer</span><button type="button" class="chip-filter" data-glayer="sem" aria-pressed="true" title="Entity và quan hệ (chỉnh sửa được)">Semantic</button><button type="button" class="chip-filter" data-glayer="lex" title="' + (KBS ? 'Tài liệu nguồn của entity, mở ra Heading / Paragraph / Chunk' : 'Tài liệu, chunk và chunk nguồn của entity') + ' (chỉ xem)" aria-pressed="' + LAYER.lex + '">Lexical</button></div>' +
         (CAND ? '<div class="segmented kd-gmode" role="group" aria-label="Chế độ xem"><button type="button" data-gmode="table" aria-pressed="true">Bảng triple</button><button type="button" data-gmode="graph" aria-pressed="false">Đồ thị</button></div>'
           : '<div class="segmented kd-gmode" role="group" aria-label="Chế độ xem"><button type="button" data-gmode="graph" aria-pressed="true">Dạng đồ thị</button><button type="button" data-gmode="table" aria-pressed="false">Dạng bảng</button></div>') +
@@ -215,7 +216,7 @@
             '<div class="kd-glegend" data-g-legend></div></div>' +
           '<div class="kd-gtable" data-g-table hidden></div>' +
           '<aside class="card kd-ginsp" data-g-insp hidden></aside></div>' +
-        '<div class="kd-pfoot"><span class="muted text-sm">Kéo nền để di chuyển, cuộn để phóng to, kéo entity để sắp xếp.' + (RO ? ' Published Graph chỉ xem: hiệu chỉnh ở Quality › Candidate Graph.' : CAND ? ' Bạn đang sửa Candidate Graph; Published Graph không đổi đến khi Publish.' : '') + '</span><span class="grow"></span><button class="btn btn-ghost btn-sm" type="button" data-g-ont>Xem ontology</button></div></section>' +
+        '<div class="kd-pfoot"><span class="muted text-sm">Kéo nền để di chuyển, cuộn để phóng to, kéo entity để sắp xếp.' + (RO ? ' Published Graph chỉ xem: hiệu chỉnh ở Quality › Knowledge Correction.' : CAND ? ' Bạn đang sửa Candidate Graph; Published Graph không đổi đến khi Publish.' : '') + '</span><span class="grow"></span><button class="btn btn-ghost btn-sm" type="button" data-g-ont>Xem ontology</button></div></section>' +
       '<section class="card kd-panel kd-epanel"><div class="kd-phead"><b>Danh sách thực thể</b><span class="muted text-sm" data-g-ecount></span><span class="grow"></span><button type="button" class="icon-btn is-sm" data-g-ecol aria-expanded="true" aria-label="Thu gọn danh sách thực thể" title="Thu gọn / mở rộng">' + KD.ICO.chev + '</button></div>' +
         '<div class="kd-ptool"><span class="kd-sbox">' + KD.ICO.search + '<input class="input input-sm" type="search" placeholder="Tìm kiếm thực thể…" data-g-q aria-label="Tìm thực thể"></span></div>' +
         '<div class="kd-pbody kd-elist" data-g-list></div></section></div>' +
@@ -232,6 +233,8 @@
       $('[data-g-adde]', pane).addEventListener('click', function () { addEdge(SEL && SEL.k === 'n' ? SEL.id : ''); });
     }
     $('[data-g-ont]', pane).addEventListener('click', ontologyDlg);
+    var gd = $('[data-g-doc]', pane);   /* Published Graph: one document's entities, and its structure in the Lexical layer */
+    if (gd) gd.addEventListener('change', function () { KD.kcDoc = gd.value; SEL = null; inspector(); entities(); fit(); tableView(); });
     $$('[data-glayer]', pane).forEach(function (b) {
       b.addEventListener('click', function () {
         var k = b.getAttribute('data-glayer'), other = k === 'sem' ? 'lex' : 'sem';
@@ -390,7 +393,7 @@
   function entities() {
     var G = S.GW, groups = {}, sel = SEL && SEL.k === 'n' ? SEL.id : null, shown = 0;
     G.nodes.forEach(function (n) { if (hit(n)) (groups[n.type] = groups[n.type] || []).push(n); });
-    $('[data-g-ecount]').textContent = G.nodes.length + ' thực thể';
+    $('[data-g-ecount]').textContent = (KD.kcDoc ? G.nodes.filter(hit).length + ' / ' : '') + G.nodes.length + ' thực thể';
     var h = Object.keys(ONT.types).filter(function (k) { return groups[k]; }).map(function (k) {
       var open = OPEN[k] !== false || !!Q; shown += groups[k].length;
       return '<div class="kd-egrp"><button type="button" class="kd-egrp-h" data-gtype="' + k + '" aria-expanded="' + open + '"><span class="kd-chev' + (open ? ' is-open' : '') + '">' + KD.ICO.chev + '</span><i class="kd-sw" style="background:' + T(k).color + '"></i><b>' + esc(T(k).label) + '</b><span class="muted">(' + groups[k].length + ')</span></button>' +
@@ -432,7 +435,7 @@
       b.innerHTML = '<div class="kd-gstat"><span class="kd-verlbl">Published Graph</span><span><b>' + S.graphVer + '</b> <span class="chip chip-success">Published</span> <span class="muted text-sm">' + esc(cur.docV) + '</span></span></div>' +
         '<div class="kd-gstat"><span class="kd-verlbl">Ontology</span><span><b>' + esc(ONT.name) + ' ' + ONT.ver + '</b></span></div>' +
         '<span class="grow"></span><span class="chip chip-neutral">Read only</span><a class="btn btn-secondary btn-sm" target="_top" data-g-toq href="' + KD.qualityHref(SEL && SEL.k !== 'l' ? SEL.id : '') + '">Hiệu chỉnh ở Quality</a>' +
-        '<div class="banner banner-info kd-gban"><b>Published Graph – Read only.</b> Muốn sửa dữ liệu tri thức, vào Quality › Candidate Graph: thay đổi chỉ lên Published Graph khi Candidate Graph được Publish.</div>';
+        '<div class="banner banner-info kd-gban"><b>Published Graph – Read only.</b> Muốn sửa dữ liệu tri thức, vào Quality › Knowledge Correction: thay đổi chỉ lên Published Graph sau khi Publish ở đó (nâng phiên bản KB).</div>';
       return;
     }
     if (CAND) {   /* Quality › Candidate Graph: edit, save as candidate, publish */

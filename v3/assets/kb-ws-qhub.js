@@ -1,25 +1,23 @@
 /* KB workspace (v3) · tab Quality: the single place to inspect, correct and govern processed knowledge.
-   Secondary tabs (?qv=): Candidate Graph (kb-graph.html in candidate mode: edit entities / relationships, save, publish),
-   Ontology (a KB created here: its own ontology, Triple builder, kb-setup.js; sample KBs: Ontology Studio embedded),
+   Secondary tabs (?qv=): Knowledge Correction = two views: instances (kb-graph.html in candidate mode: triple table / graph, publish)
+   and the Ontology (types, kb-setup.js; ?qv=ontology opens it; ontology presets of the user),
    Metadata Definition (kb-metadef.js), Nội dung tài liệu & Chunks
    (per document: parsed content → chunks → extracted entities / relationships, kb-document.html?view=quality) and
    AI Issues (kb-ws-quality.js, incl. Trùng lặp và thay thế tài liệu). The published graph is never edited here directly. */
 (function () {
   var W, pane, sub, P = window.ECP_KB;
-  var ONT_Q = { 'tin-dung-dn': 'tddn', 'the-tin-dung': 'the' };
   var SUB = [
     ['graph', 'Knowledge Correction', '<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><circle cx="9" cy="18" r="2.5"/><path d="M8.2 7.2 15.6 7.6M7 8.3l1.6 7.4M16.6 10l-5.8 6.4"/>'],
-    ['ontology', 'Ontology', '<circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M12 7v5M12 12l-6 5M12 12l6 5"/>'],
     ['meta', 'Metadata Definition', '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/>'],
     ['content', 'Nội dung tài liệu & Chunks', '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 12h6M10 16h6"/>'],
     ['issues', 'AI Issues', '<path d="M12 3 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/>']
   ];
   /* stage tabs of one document: original → parsed content → chunks → extracted entities / relationships */
-  var doc, stage;
+  var doc, stage, kcv;   /* kcv: Knowledge Correction view, 'tri' = triple of instances, 'ont' = ontology (types) */
 
   function qp(k) { return W.qs.get(k); }
   function setUrl(extra) {
-    var u = 'kb-workspace.html?kb=' + encodeURIComponent(W.kb.id) + '&tab=quality&qv=' + sub + (extra || '');
+    var u = 'kb-workspace.html?kb=' + encodeURIComponent(W.kb.id) + '&tab=quality&qv=' + (sub === 'graph' && kcv === 'ont' ? 'ontology' : sub) + (extra || '');
     try { history.replaceState(null, '', u); } catch (e) {}
   }
   function nav() {
@@ -36,22 +34,21 @@
 
   function body() {
     var b = pane.querySelector('[data-qh-body]'), q = encodeURIComponent(W.kb.id), empty = P.isEmpty(W.kb);
-    b.className = 'qh-body is-' + sub;
-    if (sub === 'ontology') {
-      if (W.kb.created && window.KBSetup) { b.innerHTML = '<div data-sw-qont></div>'; KBSetup.ontologyTab(b.firstChild); return; }
-      var o = ONT_Q[W.kb.ontology];
-      b.innerHTML = '<div class="qh-note"><b>Ontology của KB:</b> ' + W.esc(P.ontName(W.kb.ontology)) + '. Bảng là cách chính để xem và quản lý Entity Type, Relationship Type, thuộc tính và ràng buộc; nút đồ thị ở góc phải mở chế độ studio.</div>' +
-        frame('config-ontology.html?embed=1' + (o ? '&kb=' + o : ''), 'Ontology');
-      return;
-    }
+    b.className = 'qh-body is-' + sub + (sub === 'graph' && kcv === 'ont' ? ' is-ont' : '');
     if (sub === 'meta') { b.innerHTML = '<div data-sw-qont></div>'; KBSetup.metadataPanel(b.firstChild); return; }
-    if (empty) { b.innerHTML = emptyKb(); return; }
+    /* Knowledge Correction = instances (triple table / graph) and the ontology (types) behind them, one tab */
     if (sub === 'graph') {
+      b.innerHTML = '<div class="qh-kcbar"><div class="segmented" role="group" aria-label="Knowledge Correction"><button type="button" data-kcv="tri" aria-pressed="' + (kcv === 'tri') + '">Tri thức (entity &amp; relationship)</button><button type="button" data-kcv="ont" aria-pressed="' + (kcv === 'ont') + '">Ontology (type)</button></div>' +
+        '<span class="muted text-sm">' + (kcv === 'ont' ? 'Quản trị Entity Type và Relationship Type mà tri thức của KB tuân theo; lưu thành preset để dùng lại cho KB khác.' : 'Sửa trực tiếp các triple của KB; Publish để nâng phiên bản KB.') + '</span></div><div class="qh-kcbody" data-qh-kc></div>';
+      var c = b.querySelector('[data-qh-kc]');
+      if (kcv === 'ont') { c.innerHTML = '<div data-sw-qont></div>'; KBSetup.ontologyTab(c.firstChild); return; }
+      if (empty) { c.innerHTML = emptyKb(); return; }
       var x = '';
       ['sel', 'evq', 'evt', 'evs'].forEach(function (k) { if (qp(k)) x += '&' + k + '=' + encodeURIComponent(qp(k)); });
-      b.innerHTML = frame('kb-graph.html?embed=1&mode=candidate&kb=' + q + x, 'Knowledge Correction');
+      c.innerHTML = frame('kb-graph.html?embed=1&mode=candidate&kb=' + q + x, 'Knowledge Correction');
       return;
     }
+    if (empty) { b.innerHTML = emptyKb(); return; }
     if (sub === 'content') return content(b);
     b.innerHTML = '<div data-qh-issues></div>';
     W.qualityIssues(b.querySelector('[data-qh-issues]'));
@@ -91,14 +88,16 @@
 
   window.KBWS.quality = function (p) {
     W = window.KBWS; pane = p;
-    sub = qp('qv') || (qp('qg') ? 'issues' : P.isEmpty(W.kb) ? 'ontology' : 'graph');
+    sub = qp('qv') || (qp('qg') ? 'issues' : 'graph');
+    kcv = sub === 'ontology' || (sub === 'graph' && P.isEmpty(W.kb)) ? 'ont' : 'tri'; if (sub === 'ontology') sub = 'graph';
     if (!SUB.some(function (s) { return s[0] === sub; })) sub = 'graph';
     doc = qp('doc'); stage = qp('dt') || 'preview'; if (stage === 'source') stage = 'preview';
     pane.classList.add('qh-pane');
     render();
     pane.addEventListener('click', function (e) {
       var b = e.target.closest('[data-qv]');
-      if (b) { sub = b.getAttribute('data-qv'); setUrl(); render(); return; }
+      if (b) { sub = b.getAttribute('data-qv'); if (sub === 'ontology') { sub = 'graph'; kcv = 'ont'; } setUrl(); render(); return; }
+      if ((b = e.target.closest('[data-kcv]'))) { kcv = b.getAttribute('data-kcv'); setUrl(); body(); return; }
       if (e.target.closest('[data-upload-q]')) return W.upload();
       if ((b = e.target.closest('[data-qh-doc]'))) { doc = b.getAttribute('data-qh-doc'); setUrl('&doc=' + doc + '&dt=' + stage); body(); return; }
     });

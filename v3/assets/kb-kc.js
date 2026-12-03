@@ -238,7 +238,7 @@
   /* Publish → a new version of the KB */
   KD.onPublish = function (gv, note, d) {
     var c = { add: 0, mod: 0, del: 0 }; d.forEach(function (x) { c[x.act === 'Thêm' ? 'add' : x.act === 'Xóa' ? 'del' : 'mod']++; });
-    var v = P.addVersion(KD.kbId, { g: gv, note: note, ch: c, snap: KD.clone(S.GP) });
+    var v = P.addVersion(KD.kbId, { g: gv, note: note, ch: c, snap: KD.clone(S.GP), items: d.slice(0, 30).map(function (x) { var lb = ''; try { lb = KD.graphLabel(x.act === 'Xóa' ? S.GD : S.GP, x.x, x.comp); } catch (e) {} return { act: x.act, comp: x.comp, label: lb || (x.x && (x.x.name || x.x.id)) || '' }; }) });
     P.addLog(KD.kbId, { k: 'publish', t: 'Publish phiên bản ' + v.v, d: note + ' · Graph ' + gv });
     addLog('Publish ' + v.v, '', note);
     try { if (parent !== window && parent.KBWS && parent.KBWS.header) { parent.KBWS.kb.ver = v.v; parent.KBWS.header(); } } catch (e) {}

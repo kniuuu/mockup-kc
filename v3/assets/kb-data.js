@@ -97,7 +97,7 @@
   // ---------- prototype state (this browser only) ----------
   var KEY = 'ecp-kb-mock';
   function load() { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } }
-  try { if (new URLSearchParams(location.search).get('mock') === 'reset') { localStorage.removeItem(KEY); Object.keys(localStorage).forEach(function (k) { if (/^ecp-(v3-kbver|kc-log)-/.test(k)) localStorage.removeItem(k); }); } } catch (e) {}
+  try { if (new URLSearchParams(location.search).get('mock') === 'reset') { localStorage.removeItem(KEY); Object.keys(localStorage).forEach(function (k) { if (/^ecp-(v3-kbver|kc-log)-|^ecp-v3-ontpresets$/.test(k)) localStorage.removeItem(k); }); } } catch (e) {}
   var STATE = load();
   /* KBs created in this browser (Tạo Knowledge Base modal): kept in STATE.__new and listed after the sample KBs */
   (STATE.__new || []).forEach(function (kb) { KBS.push(kb); });
@@ -143,11 +143,16 @@
     var kb = get(id), l = null; try { l = JSON.parse(localStorage.getItem(verKey(id)) || 'null'); } catch (e) {}
     if (l) return l;
     if (!kb) return [];
-    if (kb.created) return [{ v: kb.ver || 'v0.1', g: 'g0', at: (kb.created && kb.created.at) || nowIso(), by: (kb.owners || [])[0] || me(), note: 'Tạo Knowledge Base', ch: null, snap: null }];
-    var m = /^v(\d+)\.(\d+)$/.exec(kb.ver || 'v1.0') || [0, 1, 0], out = [], maj = +m[1], min = +m[2], who = (kb.owners || ['nl']);
-    var notes = ['Publish Knowledge Correction: sửa hạn mức SME, thêm quan hệ phê duyệt', 'Cập nhật từ Construction: 12 tài liệu mới', 'Hiệu chỉnh entity Điều khoản theo văn bản sửa đổi', 'Phiên bản đầu tiên'];
-    for (var i = 0; i < Math.min(4, min + 1); i++) out.push({ v: 'v' + maj + '.' + (min - i), g: 'g' + (9 - i), at: new Date(Date.UTC(2026, 10, 27 - i * 21, 10, 30)).toISOString().slice(0, 16), by: who[i % who.length], note: notes[i] || 'Publish', ch: { add: 6 - i, mod: 3 + i, del: i % 2 }, snap: null });
-    return out;
+    if (kb.created) return [{ v: 'v1.0', g: 'g0', at: (kb.created && kb.created.at) || nowIso(), by: (kb.owners || [])[0] || me(), note: 'Tạo Knowledge Base', ch: null, snap: null }];
+    /* history always starts at v1.0: every minor of the current major, then one x.0 per older major */
+    var m = /^v(\d+)\.(\d+)$/.exec(kb.ver || 'v1.0') || [0, 1, 0], vs = [], maj = +m[1], min = +m[2], who = (kb.owners || ['nl']);
+    for (var j = min; j >= 0; j--) vs.push('v' + maj + '.' + j);
+    for (var k = maj - 1; k >= 1; k--) vs.push('v' + k + '.0');
+    var notes = ['Publish Knowledge Correction: sửa hạn mức SME, thêm quan hệ phê duyệt', 'Cập nhật từ Construction: 12 tài liệu mới', 'Hiệu chỉnh entity Điều khoản theo văn bản sửa đổi', 'Bổ sung tài liệu sửa đổi, cập nhật quan hệ thay thế', 'Rà soát ontology, gộp entity trùng'];
+    return vs.map(function (v, i) {
+      var last = i === vs.length - 1;
+      return { v: v, g: 'g' + (vs.length - i), at: new Date(Date.UTC(2026, 10, 27 - i * 21, 10, 30)).toISOString().slice(0, 16), by: who[i % who.length], note: last ? 'Phiên bản đầu tiên: dựng Graph từ tài liệu ban đầu' : notes[i % notes.length], ch: last ? null : { add: 6 - i % 5, mod: 3 + i % 4, del: i % 2 }, snap: null };
+    });
   }
   function addVersion(id, e) {
     var l = versions(id), kb = get(id); e.v = e.v || bumpVer((l[0] && l[0].v) || (kb && kb.ver)); e.at = e.at || nowIso(); e.by = e.by || me();
@@ -171,7 +176,7 @@
     if (new URLSearchParams(location.search).get('mock') === 'createfail') return { err: 'Không lưu được Knowledge Base (lỗi máy chủ, mã 503). Dữ liệu bạn nhập vẫn được giữ, hãy thử lại.' };
     if (all().some(function (k) { return k.name.trim().toLowerCase() === name.toLowerCase(); })) return { err: 'Đã có Knowledge Base tên "' + name + '". Hãy đặt tên khác.', field: 'name' };
     var owner = me() || 'nl', at = nowIso();
-    var kb = { id: slug(name), code: nextCode(at), name: name, desc: (o.desc || '').trim(), domain: o.domain || 'ekg', ontology: o.ontology || 'kb', srcs: [], ver: 'v0.1', owners: [owner],
+    var kb = { id: slug(name), code: nextCode(at), name: name, desc: (o.desc || '').trim(), domain: o.domain || 'ekg', ontology: o.ontology || 'kb', srcs: [], ver: 'v1.0', owners: [owner],
       stewards: [], tags: o.tags || [], meta: o.meta || [],
       counts: {}, updated: at, approval: ['changes', 'agent'], stewardAgent: false, delegations: [], created: { by: owner, at: at } };
     STATE.__new = (STATE.__new || []).concat([kb]);

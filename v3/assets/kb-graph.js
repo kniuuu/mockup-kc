@@ -143,6 +143,9 @@
   var PANE = null;
   /* parsed structure of a document: the sample document (d1) has its real blocks and chunks; the others a short generated one */
   var EXP = {}, STRUCT = {};
+  /* a document shows its structure (Văn bản → Section → Heading → Paragraph → Chunk → Point) when opened, or when it is the
+     one document the Published Graph is filtered to */
+  function open(d) { return EXP[d] !== undefined ? EXP[d] : KD.kcDoc === d && MODE !== 'candidate'; }
   function structure(d) {
     if (STRUCT[d]) return STRUCT[d];
     if (d === 'd1') {
@@ -184,21 +187,21 @@
     lexical: function (G) {
       var used = {}, nodes = [], edges = [];
       G.nodes.forEach(function (n) { (n.ev || []).forEach(function (d) { if (DOCS[d]) used[d] = 1; }); });
-      Object.keys(DOCS).filter(function (d) { return used[d]; }).forEach(function (d) {
+      Object.keys(DOCS).filter(function (d) { return used[d] && (!KD.kcDoc || d === KD.kcDoc); }).forEach(function (d) {
         var p = 'L:' + d + ':', info = { name: DOCS[d], sub: d.toUpperCase(), href: 'kb-workspace.html?kb=' + encodeURIComponent(kb.id) + '&tab=quality&qv=content&doc=' + d };
-        var t = EXP[d] ? KD.lexTree(p, info, structure(d).blocks, structure(d).chunks) : { nodes: [{ id: p + 'doc', kind: 'doc', name: info.name, sub: info.sub, href: info.href }], edges: [] };
+        var t = open(d) ? KD.lexTree(p, info, structure(d).blocks, structure(d).chunks) : { nodes: [{ id: p + 'doc', kind: 'doc', name: info.name, sub: info.sub, href: info.href }], edges: [] };
         nodes = nodes.concat(t.nodes); edges = edges.concat(t.edges);
         G.nodes.forEach(function (n, i) {
           if ((n.ev || []).indexOf(d) === -1) return;
-          if (!EXP[d]) return edges.push({ from: n.id, to: p + 'doc', type: 'MENTIONED_IN' });
+          if (!open(d)) return edges.push({ from: n.id, to: p + 'doc', type: 'MENTIONED_IN' });
           var cs = structure(d).chunks, hit = (n.evc || []).filter(function (c) { return cs.some(function (x) { return x.id === c; }); });
           (hit.length ? hit : [cs[i % cs.length].id]).forEach(function (c) { edges.push({ from: n.id, to: p + c, type: 'FROM_CHUNK' }); });
         });
       });
       return { nodes: nodes, edges: edges };
     },
-    lexOpen: function (id) { return !!EXP[id.split(':')[1]]; },
-    lexToggle: function (id) { var d = id.split(':')[1]; EXP[d] = !EXP[d]; },
+    lexOpen: function (id) { return open(id.split(':')[1]); },
+    lexToggle: function (id) { var d = id.split(':')[1]; EXP[d] = !open(d); },
     /* evidence at KB level = the source documents; a link opens that document's own graph */
     evHtml: function (ev) {
       return ev && ev.length ? ev.map(function (d) { return '<a class="link text-sm" target="_top" href="kb-workspace.html?kb=' + encodeURIComponent(kb.id) + '&amp;tab=quality&amp;qv=content&amp;doc=' + d + '">' + esc(DOCS[d] || d) + '</a>'; }).join('<br>') : '<span class="muted">Thêm thủ công, chưa có tài liệu nguồn</span>';

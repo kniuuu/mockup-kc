@@ -128,13 +128,14 @@
   }
   /* onChange(kind): called after each edit ('input' while typing, 'change' on leaving a cell, 'struct' when rows change);
      the Tạo / Chỉnh sửa popup saves on its own button, Quality › Metadata Definition and the wizard save on each change */
-  function editor(box, meta, onChange) {
+  function editor(box, meta, onChange, o) {
+    o = o || {};   /* o.headAdd: the "+ Thêm trường" button sits in the caller's header (call add()) */
     var fire = function (k) { if (onChange) onChange(k); };
     function draw(focus) {
       box.innerHTML = '<div class="table-scroll"><table class="table md-table md-ie"><caption class="sr-only">Metadata của Knowledge Base</caption><thead><tr><th scope="col">Tên trường</th><th scope="col">Key <span class="kf-info" data-ecp-tip tabindex="0" title="Hệ thống tự gợi ý khi nhập tên trường. Chữ thường không dấu, số, dấu gạch dưới.">ⓘ</span></th><th scope="col">Mô tả</th><th scope="col">Kiểu dữ liệu</th><th scope="col">Bắt buộc</th>' +
         '<th scope="col">Giá trị của KB <span class="kf-info" data-ecp-tip tabindex="0" title="Giá trị metadata của chính Knowledge Base. Tài liệu chưa có giá trị riêng cho trường này tự kế thừa giá trị của KB.">ⓘ</span></th><th scope="col"><span class="sr-only">Xóa</span></th></tr></thead><tbody>' +
         (meta.map(ieRow).join('') || '<tr><td colspan="7" class="sw-none muted text-sm">Chưa có trường metadata. Bấm "+ Thêm trường" để thêm dòng.</td></tr>') + '</tbody></table></div>' +
-        '<div class="sw-tbar"><button type="button" class="btn btn-secondary btn-sm" data-ie-add>+ Thêm trường</button>' +
+        '<div class="sw-tbar">' + (o.headAdd ? '' : '<button type="button" class="btn btn-secondary btn-sm" data-ie-add>+ Thêm trường</button>') +
         (meta.some(function (f) { return f.sys; }) ? '<span class="muted text-xs md-ielegend">' + LOCK + ' Trường mặc định bắt buộc của hệ thống</span>' : '') +
         '<span class="grow"></span><span class="muted text-sm" data-ie-count></span></div><p class="field-err" data-ie-err role="alert" hidden></p>';
       count();
@@ -168,7 +169,7 @@
     });
     box.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b || !box.contains(b)) return;
-      if (b.hasAttribute('data-ie-add')) { sync(); meta.push(F('', 'string', false)); draw(meta.length - 1); return fire('struct'); }
+      if (b.hasAttribute('data-ie-add')) return add();
       if (b.hasAttribute('data-ie-del')) { sync(); if (meta[+b.getAttribute('data-ie-del')].sys) return; meta.splice(+b.getAttribute('data-ie-del'), 1); draw(); return fire('struct'); }
       /* boolean / multi-choice controls change without an input event */
       var tr = b.closest('[data-ie]'); if (tr) setTimeout(function () { readRow(tr); fire('change'); }, 0);
@@ -202,7 +203,8 @@
       return '';
     }
     draw();
-    return { check: check, sync: sync, validate: validate };
+    function add() { sync(); meta.push(F('', 'string', false)); draw(meta.length - 1); fire('struct'); }
+    return { check: check, sync: sync, validate: validate, add: add };
   }
 
   window.KBMD = { editor: editor, TYPES: TYPES, SUGGESTED: SUGGESTED, defaults: function () { return clone(DEFAULTS); }, slug: slug, norm: norm, key: key, read: read, state: state, blank: blank, write: write, pairs: pairs,

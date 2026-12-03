@@ -185,13 +185,54 @@
         '<div>' + graph(so.o, 320, 280) + '</div></div><p class="muted text-xs">Bản sao là ontology độc lập của KB này: thay đổi sau đó ở KB nguồn không tự động áp dụng.</p>'
         : '<p class="muted sw-none">Chọn một Knowledge Base bên trái để xem Entity Type, Relationship Type và thuộc tính trước khi sao chép.</p>') + '</section></div>';
   }
+  /* ---------- Ontology presets of the user: a saved set of Entity / Relationship Types (with Triple and properties),
+     reused to start the ontology of another KB. localStorage ecp-v3-ontpresets; one sample preset to start with. ---------- */
+  var PKEY = 'ecp-v3-ontpresets', preSel = '';
+  function presets() {
+    var l = null; try { l = JSON.parse(localStorage.getItem(PKEY) || 'null'); } catch (e) {}
+    return l || [{ id: 'p-sample', name: 'Tín dụng bán lẻ (mẫu)', desc: 'Khách hàng, khoản vay, tài sản bảo đảm, lãi suất.', at: '2026-11-20T09:00', o: build(EXAMPLE) }];
+  }
+  function savePresets(l) { try { localStorage.setItem(PKEY, JSON.stringify(l)); } catch (e) {} }
+  function presetPane() {
+    var l = presets(), cur = l.filter(function (p) { return p.id === preSel; })[0] || l[0];
+    if (cur) preSel = cur.id;
+    return '<div class="sw-copy"><aside class="card sw-kbl"><ul>' + (l.map(function (p) {
+        return '<li class="sw-preli"><button type="button" data-sw-pre="' + esc(p.id) + '"' + (cur && p.id === cur.id ? ' aria-current="true"' : '') + '><b>' + esc(p.name) + '</b><span class="muted text-xs">' + p.o.ents.length + ' Entity Type · ' + p.o.rels.length + ' Relationship Type</span></button>' +
+          '<button type="button" class="icon-btn is-sm" data-sw-predel="' + esc(p.id) + '" aria-label="Xóa preset ' + esc(p.name) + '" title="Xóa preset">✕</button></li>';
+      }).join('') || '<li class="muted text-sm sw-none">Chưa có preset. Xây dựng ontology rồi bấm "Lưu làm preset".</li>') + '</ul></aside>' +
+      '<section class="card sw-prev">' + (cur ? '<div class="sw-prevh"><div><h4>' + esc(cur.name) + '</h4><span class="muted text-sm">' + esc(cur.desc || '') + (cur.desc ? ' · ' : '') + cur.o.ents.length + ' Entity Type · ' + cur.o.rels.length + ' Relationship Type</span></div><span class="grow"></span><button type="button" class="btn btn-primary btn-sm" data-sw-preuse>Dùng preset này</button></div>' +
+        '<div class="sw-prevg"><div><h5>Triple</h5><table class="table sw-tbl"><thead><tr><th>Subject</th><th>Predicate</th><th>Object</th></tr></thead><tbody>' + cur.o.triples.filter(function (t) { return t[0] && t[1] && t[2]; }).map(function (t) { return '<tr><td>' + esc(t[0]) + '</td><td><b>' + esc(t[1]) + '</b></td><td>' + esc(t[2]) + '</td></tr>'; }).join('') + '</tbody></table>' +
+        '<h5>Entity Types</h5><ul class="sw-plist">' + cur.o.ents.map(function (e) { return '<li><b>' + esc(e.n) + '</b>' + (e.props.length ? '<span class="muted text-xs">' + e.props.map(function (p) { return esc(p.n); }).join(' · ') + '</span>' : '') + '</li>'; }).join('') + '</ul></div>' +
+        '<div>' + graph(cur.o, 320, 280) + '</div></div><p class="muted text-xs">Dùng preset tạo bản sao độc lập cho KB này; sửa preset sau đó không ảnh hưởng KB.</p>'
+        : '<p class="muted sw-none">Chưa có preset Ontology nào.</p>') + '</section></div>';
+  }
+  function presetDialog(o) {
+    var d = document.createElement('dialog'); d.className = 'q-dialog'; d.setAttribute('data-i18n-skip', '');
+    d.innerHTML = '<h2>Lưu ontology làm preset</h2><div class="qd-body"><p class="muted text-sm">Preset gồm ' + o.ents.length + ' Entity Type, ' + o.rels.length + ' Relationship Type, Triple và thuộc tính. Dùng lại khi khởi tạo ontology cho KB khác.</p>' +
+      '<label class="field"><span class="field-label">Tên preset <span class="req">*</span></span><input class="input" data-pre-n maxlength="60" value="' + esc(W.kb.name) + '"></label>' +
+      '<label class="field"><span class="field-label">Mô tả</span><input class="input" data-pre-d maxlength="160" placeholder="VD: Ontology chuẩn cho văn bản tín dụng"></label><p class="field-err" data-pre-err hidden></p></div>' +
+      '<div class="qd-foot"><button type="button" class="btn btn-secondary" data-x>Hủy</button><button type="button" class="btn btn-primary" data-ok>Lưu preset</button></div>';
+    document.body.appendChild(d); d.addEventListener('close', function () { d.remove(); });
+    d.addEventListener('click', function (e) {
+      if (e.target.closest('[data-x]')) return d.close();
+      if (!e.target.closest('[data-ok]')) return;
+      var n = d.querySelector('[data-pre-n]').value.trim(), er = d.querySelector('[data-pre-err]'), l = presets();
+      if (!n) { er.textContent = 'Nhập tên preset.'; er.hidden = false; return; }
+      if (l.some(function (p) { return p.name === n; })) { er.textContent = 'Đã có preset tên này.'; er.hidden = false; return; }
+      var c = clone(o); c.from = null; c.mode = 'scratch';
+      l.unshift({ id: 'p' + Date.now().toString(36), name: n, desc: d.querySelector('[data-pre-d]').value.trim(), at: nowIso(), o: c }); savePresets(l);
+      d.close(); W.toast('Đã lưu preset "' + n + '". Chọn "Dùng preset Ontology" khi khởi tạo ontology cho KB khác.');
+    });
+    d.showModal(); d.querySelector('[data-pre-n]').select();
+  }
   function step1(inTab) {
     var o = S.ont;
     return (inTab ? '' : '<div class="sw-intro"><h3>Thiết lập Ontology cho Knowledge Base</h3><p class="muted">Mỗi Knowledge Base có ontology riêng, do Owner tạo và quản lý. Không có thư viện preset dùng chung.</p></div>') +
       '<div class="sw-modes" role="radiogroup" aria-label="Cách khởi tạo ontology">' +
         '<button type="button" role="radio" class="sw-mode" data-sw-mode="scratch" aria-checked="' + (o.mode === 'scratch') + '"><span class="sw-radio" aria-hidden="true"></span><span class="sw-mico" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 8v8M8 12h8"/></svg></span><span class="grow"><b>Tự xây dựng Ontology</b><span class="muted text-sm">Bắt đầu từ mô hình trống. Tự định nghĩa Triple, Entity Type, Relationship Type và thuộc tính.</span></span><span class="chip chip-success">Đề xuất</span></button>' +
         '<button type="button" role="radio" class="sw-mode" data-sw-mode="copy" aria-checked="' + (o.mode === 'copy') + '"><span class="sw-radio" aria-hidden="true"></span><span class="sw-mico" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></span><span class="grow"><b>Sao chép Ontology từ KB khác</b><span class="muted text-sm">Dùng ontology của một KB khác làm nền tảng, sau đó tùy chỉnh độc lập cho KB này.</span></span></button>' +
-      '</div>' + (o.mode === 'scratch' ? ontEditor(o) : o.mode === 'copy' ? copyPane() : '');
+        '<button type="button" role="radio" class="sw-mode" data-sw-mode="preset" aria-checked="' + (o.mode === 'preset') + '"><span class="sw-radio" aria-hidden="true"></span><span class="sw-mico" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4-6 4z"/></svg></span><span class="grow"><b>Dùng preset Ontology của tôi</b><span class="muted text-sm">Bộ Entity / Relationship Type bạn đã lưu làm preset từ KB khác.</span></span></button>' +
+      '</div>' + (o.mode === 'scratch' ? ontEditor(o) : o.mode === 'copy' ? copyPane() : o.mode === 'preset' ? presetPane() : '');
   }
 
   /* ---------- Step 2: Metadata Definition (the same table as Quality › Metadata Definition and the Tạo KB popup) ---------- */
@@ -422,6 +463,14 @@
       if (a('data-sw-padd')) { var kk = b.getAttribute('data-sw-padd'), it = (kk === 'ent' ? ent : rel)(O, propSel[kk]); if (it) { it.props.push(P('', 'string')); save(); rerender(); var ins = root.querySelectorAll('[data-sw-pn]'); if (ins.length) ins[ins.length - 1].focus(); } return; }
       if (a('data-sw-pdel')) { var it2 = curProp(O); if (it2) { it2.props.splice(+b.getAttribute('data-sw-pdel'), 1); save(); rerender(); } return; }
       if (a('data-sw-src')) { srcSel = b.getAttribute('data-sw-src'); return rerender(); }
+      if (a('data-sw-presave')) return presetDialog(O);
+      if (a('data-sw-pre')) { preSel = b.getAttribute('data-sw-pre'); return rerender(); }
+      if (a('data-sw-predel')) { var pid = b.getAttribute('data-sw-predel'); savePresets(presets().filter(function (p) { return p.id !== pid; })); if (preSel === pid) preSel = ''; W.toast('Đã xóa preset.'); return rerender(); }
+      if (a('data-sw-preuse')) {
+        var pr = presets().filter(function (p) { return p.id === preSel; })[0]; if (!pr) return;
+        var pc = clone(pr.o); pc.mode = 'scratch'; pc.from = { id: pr.id, name: 'preset ' + pr.name, ver: 'preset', at: new Intl.DateTimeFormat('vi', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date()) };
+        S.ont = pc; sub = 'triples'; save(); W.toast('Đã áp dụng preset "' + pr.name + '": ' + pc.ents.length + ' Entity Type, ' + pc.rels.length + ' Relationship Type.'); return rerender();
+      }
       if (a('data-sw-docopy')) {
         var k2 = KB.get(srcSel), so = k2 && srcOnt(k2); if (!so) return;
         var c = clone(so.o); c.mode = 'scratch'; c.from = { id: k2.id, name: k2.name, ver: so.ver, at: new Intl.DateTimeFormat('vi', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date()) };
@@ -541,11 +590,12 @@
   /* ---------- Quality › Ontology for a KB created here: its own ontology, edited directly ---------- */
   function ontologyTab(pane) {
     W = window.KBWS; load(); H = pane; solo = false;
+    if (!W.kb.created && !S.ont.ents.length) { var so = srcOnt(W.kb); if (so) { S.ont = clone(so.o); S.ont.mode = 'scratch'; } }   /* sample KBs: their ontology, editable here */
     if (!S.ont.mode && S.ont.ents.length) S.ont.mode = 'scratch';
     function rr() {
       var st = stat(S, 1), e = st === 'prog' ? (valid(1) || ontErr(S.ont)) : '';
       pane.innerHTML = '<div class="sw-tabhead"><div class="grow"><h2>Ontology</h2><p class="muted text-sm">Ontology riêng của Knowledge Base, do Owner tạo và quản lý. Thay đổi được lưu tự động và áp dụng cho lần chạy Construction tiếp theo.</p></div>' +
-        '<span class="chip ' + STAT[st][1] + '">' + STAT[st][0] + '</span></div>' + (e ? '<p class="sw-tabwarn text-sm" role="status">' + esc(e) + '</p>' : '') + '<div class="card sw-qont">' + step1(true) + '</div>';
+        '<span class="chip ' + STAT[st][1] + '">' + STAT[st][0] + '</span>' + (S.ont.ents.length ? '<button type="button" class="btn btn-secondary btn-sm" data-sw-presave>Lưu làm preset</button>' : '') + '</div>' + (e ? '<p class="sw-tabwarn text-sm" role="status">' + esc(e) + '</p>' : '') + '<div class="card sw-qont">' + step1(true) + '</div>';
       focusNew(pane);
     }
     RR = rr; RS = function () {};
@@ -556,15 +606,14 @@
   function metadataPanel(box) {
     W = window.KBWS; load(); H = box; solo = false;
     function rr() {
-      var e = S.meta.length ? metaErr(S.meta) : '', st = W.kb.created ? stat(S, 2) : e ? 'prog' : 'done';
       box.innerHTML = '<div class="sw-tabhead"><div class="grow"><h2>Metadata Definition</h2><p class="muted text-sm">Các trường metadata dùng chung cho tài liệu của Knowledge Base, cùng bảng với popup Tạo / Chỉnh sửa KB. Tài liệu kế thừa Giá trị của KB khi chưa có giá trị riêng. Thay đổi được lưu tự động.</p></div>' +
-        '<span class="chip ' + STAT[st][1] + '" data-md-st>' + STAT[st][0] + '</span></div><div class="card sw-qont sw-mcard" data-md-ed></div>';
+        '<button type="button" class="btn btn-primary btn-sm" data-md-add>+ Thêm trường</button></div><div class="card sw-qont sw-mcard" data-md-ed></div>';
       /* same inline table as the Tạo / Chỉnh sửa Knowledge Base popup; saved on each change */
       var ed = MD.editor(box.querySelector('[data-md-ed]'), S.meta, function (k) {
         save(); KB.save(W.kb.id, { meta: MD.pairs(S.meta) });
         if (k !== 'input') ed.validate();
-        var s2 = W.kb.created ? stat(S, 2) : (S.meta.length && metaErr(S.meta)) ? 'prog' : 'done', c = box.querySelector('[data-md-st]'); c.className = 'chip ' + STAT[s2][1]; c.textContent = STAT[s2][0];
-      });
+      }, { headAdd: true });
+      box.querySelector('[data-md-add]').addEventListener('click', function () { ed.add(); });
       ed.validate();
     }
     RR = rr; RS = function () {};
