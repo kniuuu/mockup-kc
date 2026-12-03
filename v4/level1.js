@@ -52,7 +52,7 @@
         buttons: [{ label: 'Cancel' }, { label: 'Create', cls: 'btn-p', fn: function (sc) {
           if (!U.need(sc, '#kc-n', 'Give the Knowledge Base a name.')) return false;
           var id = 'kb' + (Date.now() % 100000), tags = sc.querySelector('#kc-t').value.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
-          D.KBS.unshift({ id: id, name: sc.querySelector('#kc-n').value.trim(), desc: sc.querySelector('#kc-d').value.trim() || 'No description yet.', tags: tags, icon: 'db', tone: 't1', general: 'restricted', status: 'Active', ver: 'v0', owner: D.ME, role: 'Owner', updated: D.NOW.toISOString(), created: D.NOW.toISOString(), accessed: D.NOW.toISOString(), docs: 0, chunks: 0, ents: 0, rels: 0, lang: 'Vietnamese', source: sc.querySelector('#kc-s').value, fresh: true });
+          D.KBS.unshift({ id: id, code: 'KB_' + String(Math.max.apply(null, D.KBS.map(function (x) { return +x.code.slice(3); })) + 1).padStart(6, '0'), name: sc.querySelector('#kc-n').value.trim(), desc: sc.querySelector('#kc-d').value.trim() || 'No description yet.', tags: tags, icon: 'db', tone: 't1', general: 'restricted', status: 'Active', ver: 'v0', owner: D.ME, role: 'Owner', updated: D.NOW.toISOString(), created: D.NOW.toISOString(), accessed: D.NOW.toISOString(), docs: 0, chunks: 0, ents: 0, rels: 0, lang: 'Vietnamese', source: sc.querySelector('#kc-s').value, fresh: true });
           D.DOCS[id] = [];
           D.ACT.unshift({ at: D.NOW.toISOString(), kb: id, by: D.ME, type: 'Edit', t: 'Created Knowledge Base' });
           U.toast('Knowledge Base created'); location.hash = 'kb-' + id + '-overview';

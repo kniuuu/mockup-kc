@@ -34,14 +34,13 @@
         }).join('') + '</ol></div>' + info(k) };
     }
     var issues = k.id === 'credit' ? ['high', 'medium', 'low'].map(function (sv) { return D.ISSUES.filter(function (x) { return !x.done && x.sev === sv; }).length; }) : D.ISSUE_KB[k.id] || [0, 0, 0], open = issues[0] + issues[1] + issues[2];
-    function kpi(icon, label, val, page) { return '<a class="panel kpi" href="#kb-' + k.id + '-' + page + '"><span class="ico-sq acc">' + I(icon) + '</span><span class="l">' + label + '</span><span class="v">' + U.num(val) + '</span></a>'; }
+    function kpi(icon, label, val, page) { return '<a class="kst" href="#kb-' + k.id + '-' + page + '"><span class="ico-sq acc">' + I(icon) + '</span><span class="l">' + label + '</span><span class="v">' + U.num(val) + '</span></a>'; }
     function att(key, tone, icon, title, desc, n) { return '<button type="button" class="att" data-katt="' + key + '"><span class="ico-sq ' + tone + '">' + I(icon) + '</span><span class="att-t"><b>' + title + '</b><span class="xs muted">' + desc + '</span></span><span class="att-n ' + tone + '">' + n + '</span><span class="faint">' + I('chevr') + '</span></button>'; }
-    var h = '<div class="kpis c3">' + kpi('file', 'Documents', k.docs || ds.length, 'sources') + kpi('graph', 'Entities', k.ents, 'graph') + kpi('link', 'Relationships', k.rels, 'graph') + '</div>' +
-      info(k) +
+    var h = info(k, kpi('file', 'Documents', k.docs || ds.length, 'sources') + kpi('graph', 'Entities', k.ents, 'graph') + kpi('link', 'Relationships', k.rels, 'graph')) +
       '<section class="panel attn"><div class="panel-h"><div class="grow"><h2 class="sec">Needs attention</h2><div class="xs faint">Current state of this Knowledge Base</div></div></div>' +
-        (fail || open ? '<div class="att-row c2">' + att('failed', fail ? 'err' : 'ok', fail ? 'alert' : 'check', 'Failed documents', 'Documents that failed during processing', fail) + att('issues', issues[0] ? 'err' : open ? 'warn' : 'ok', open ? 'shieldc' : 'check', 'Open quality issues', open ? (issues[0] ? issues[0] + ' high severity · ' : '') + 'Issues to review' : 'Nothing to review', open) + '</div>'
+        (fail || open ? '<div class="att-row c2">' + att('failed', fail ? 'err' : 'ok', fail ? 'alert' : 'check', 'Failed documents', 'Documents that failed during processing', fail) + att('issues', open ? 'warn' : 'ok', open ? 'shieldc' : 'check', 'Open quality issues', open ? (issues[0] ? issues[0] + ' high severity · ' : '') + 'Issues to review' : 'Nothing to review', open) + '</div>'
           : '<div class="allclear"><span class="ico-sq ok">' + I('check') + '</span><div><b>All clear</b><div class="sm muted">No failed documents and no open quality issues.</div></div></div>') + '</section>' +
-      '<div class="grid-11">' + kbQuality(k) + kbActivity(k) + '</div>';
+      kbQuality(k);
     return { html: h, mount: function (root) {
       root.addEventListener('click', function (e) {
         var b = e.target.closest('[data-katt]'); if (!b) return;
@@ -50,35 +49,28 @@
       });
     } };
   }
-  /* KB information and KB-level custom metadata; only fields with a value are shown */
-  function info(k) {
+  /* KB information and KB-level custom metadata; only fields with a value are shown. Fields fill a 2-column grid row by row. */
+  function info(k, stats) {
     var meta = (k.kmeta || []).filter(function (m) { return m[1]; });
-    var rows = [['Owner', U.av(k.owner, true) + ' ' + esc(U.user(k.owner).name)], ['Knowledge domain', esc(k.domain || '')], ['Tags', k.tags.map(function (t) { return '<span class="tag">' + esc(t) + '</span>'; }).join(' ')]].concat(meta.map(function (m) { return [esc(m[0]), esc(m[1])]; })).filter(function (r) { return r[1]; });
+    var rows = [['Owner', U.av(k.owner, true) + ' ' + esc(U.user(k.owner).name)], ['Knowledge domain', esc(k.domain || '')], ['Tags', k.tags.map(function (t) { return '<span class="tag kvtag">' + esc(t) + '</span>'; }).join('')]].concat(meta.map(function (m) { return [esc(m[0]), esc(m[1])]; })).filter(function (r) { return r[1]; });
     return '<section class="panel"><div class="panel-h"><h2 class="sec grow">Information &amp; metadata</h2>' + (canEdit(k) ? '<button type="button" class="btn btn-g btn-sm" data-kbedit>' + I('edit') + 'Edit</button>' : '') + '</div><div class="panel-b kbinfo">' +
-      '<p class="kbinfo-d">' + (k.desc ? esc(k.desc) : '<span class="faint">No description yet.</span>') + '</p><dl class="kv">' + rows.map(function (r) { return '<div><dt>' + r[0] + '</dt><dd>' + r[1] + '</dd></div>'; }).join('') + '</dl></div></section>';
+      (stats ? '<div class="kstats">' + stats + '</div>' : '') +
+      '<div><h3 class="kbinfo-h">Description</h3><p class="kbinfo-d">' + (k.desc ? esc(k.desc) : '<span class="faint">No description yet.</span>') + '</p></div><dl class="kv">' + rows.map(function (r) { return '<div><dt>' + r[0] + '</dt><dd>' + r[1] + '</dd></div>'; }).join('') + '</dl></div></section>';
   }
   var EVF2 = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
+  /* quality band from the configured thresholds in D.QUALITY */
+  function qBand(rate) { var q = D.QUALITY; return rate >= q.good ? ['ok', 'Good'] : rate >= q.fair ? ['warn', 'Needs improvement'] : ['err', 'Poor']; }
   function kbQuality(k) {
     var e = k.id === 'credit' && window.EVALSUM ? window.EVALSUM() : D.EVAL_KB[k.id];
-    var hd = '<section class="panel"><div class="panel-h"><h2 class="sec grow">Knowledge quality</h2>' + (e ? '<a class="btn btn-g btn-sm" href="#kb-' + k.id + '-results">View evaluation' + I('arrowr') + '</a>' : '') + '</div>';
+    var hd = '<section class="panel"><div class="panel-h"><h2 class="sec grow">Knowledge quality</h2>' + (e && e.total ? '<a class="btn btn-g btn-sm" href="#kb-' + k.id + '-results">View evaluation' + I('arrowr') + '</a>' : '') + '</div>';
     if (!e || !e.total) return hd + '<div class="panel-b"><div class="empty"><span class="ico-sq">' + I('flask') + '</span><b>Not evaluated</b><span class="sm">Run an evaluation to measure how well this Knowledge Base answers questions.</span><a class="btn btn-sm" href="#kb-' + k.id + '-dataset">Open Evaluation</a></div></div></section>';
-    var rate = Math.round(e.pass / e.total * 100), r = 46, c = 2 * Math.PI * r, tone = rate >= 70 ? 'var(--ok)' : 'var(--warn)';
-    return hd + '<div class="panel-b evq"><div class="evq-top"><div class="ring" role="img" aria-label="Pass rate ' + rate + '%"><svg viewBox="0 0 108 108"><circle cx="54" cy="54" r="' + r + '" fill="none" stroke="var(--sunken)" stroke-width="9"/><circle cx="54" cy="54" r="' + r + '" fill="none" stroke="' + tone + '" stroke-width="9" stroke-linecap="round" stroke-dasharray="' + (c * rate / 100) + ' ' + c + '" transform="rotate(-90 54 54)"/></svg><span><b>' + rate + '%</b><span class="xs muted">Pass rate</span></span></div>' +
-      '<div class="evq-s"><div class="evq-n">' + e.pass + ' / ' + e.total + '</div><div class="sm muted">Questions passed in ' + esc(e.run) + '</div><div class="xs faint row" style="gap:6px;margin-top:10px">' + I('clock') + 'Last evaluation: ' + (e.at ? EVF2.format(new Date(e.at)) : '—') + '</div></div></div></div></section>';
-  }
-  var AICON = { 'Job failed': 'alert', 'Job completed': 'refresh', 'Construction completed': 'layers', 'Document uploaded': 'upload', 'Issue detected': 'shieldc', 'Issue resolved': 'check', 'Evaluation completed': 'flask', 'KB updated': 'edit', 'KB created': 'db', Edit: 'edit', Upload: 'upload', Publish: 'send', Correction: 'shieldc', Evaluation: 'flask', View: 'eye', Access: 'lock', Processing: 'layers' };
-  function kbActivity(k) {
-    var seen = {}, list = D.FEED.filter(function (a) { return a.kb === k.id; }).map(function (a) { return { at: a.at, t: a.t, type: a.type, pill: a.pill, go: a.go }; })
-      .concat(D.ACT.filter(function (a) { return a.kb === k.id && a.type !== 'View'; }).map(function (a) { return { at: a.at, t: U.user(a.by).name + ': ' + a.t, type: a.type, go: '' }; }))
-      .sort(function (a, b) { return a.at < b.at ? 1 : -1; }).filter(function (a) { var key = a.at; if (seen[key]) return false; seen[key] = 1; return true; }).slice(0, 5);
-    return '<section class="panel"><div class="panel-h"><h2 class="sec grow">Recent activities</h2><a class="btn btn-g btn-sm" href="#kb-' + k.id + '-versions" data-gologs>View all' + I('arrowr') + '</a></div><div class="list">' + (list.length ? list.map(function (a) {
-      var tone = a.pill ? a.pill[0] : '';
-      return '<' + (a.go ? 'a href="#kb-' + k.id + '-' + a.go + '"' + (a.go === 'construction' ? ' data-hist' : '') : 'div') + ' class="li act"><span class="ico-sq ' + tone + '">' + I(AICON[a.type] || 'activity') + '</span><div class="grow"><div class="sm trunc">' + esc(a.t) + '</div><div class="xs faint trunc">' + esc(a.type) + ' · ' + U.rel(a.at) + '</div></div>' + (a.pill ? '<span class="pill ' + a.pill[0] + '">' + a.pill[1] + '</span>' : '') + '</' + (a.go ? 'a' : 'div') + '>';
-    }).join('') : '<div class="empty sm"><b>No recent activity</b><span>Activity in this Knowledge Base will appear here.</span></div>') + '</div></section>';
+    var rate = Math.round(e.pass / e.total * 100), band = qBand(rate);
+    return hd + '<div class="panel-b kq"><div class="kq-top"><span class="kq-v">' + rate + '%</span><span class="pill ' + band[0] + '">' + band[1] + '</span></div>' +
+      '<div class="kq-bar" role="progressbar" aria-label="Pass rate" aria-valuenow="' + rate + '" aria-valuemin="0" aria-valuemax="100"><span class="' + band[0] + '" style="width:' + rate + '%"></span></div>' +
+      '<div class="sm muted">' + e.pass + ' / ' + e.total + ' questions passed • Last evaluation: ' + (e.at ? EVF2.format(new Date(e.at)) : '—') + '</div></div></section>';
   }
   document.addEventListener('click', function (e) {
     if (e.target.closest('[data-kbedit]')) { var m = /^#kb-([a-z0-9]+)/.exec(location.hash); KBACT.edit(APP.kb(m[1])); }
-    if (e.target.closest('[data-gologs]')) VTAB = 'log';
     if (e.target.closest('[data-goont]')) window.KCMODE = 'ont';
   });
 

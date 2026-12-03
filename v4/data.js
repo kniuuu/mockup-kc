@@ -338,6 +338,8 @@
     faq: ['Ngân hàng số', []],
     hr: ['Nhân sự', [['Applies to', 'All staff'], ['Data classification', 'Internal']]]
   };
-  KBS.forEach(function (k) { var x = KBINFO[k.id] || ['', []]; k.domain = x[0]; k.kmeta = x[1]; });
-  window.ECP = { ISSUE_KB: ISSUE_KB, EVAL_KB: EVAL_KB, SERIES: SERIES, SLA: SLA, INFLIGHT: INFLIGHT, FEED: FEED, NOW: NOW, USERS: USERS, ME: 'nl', KBS: KBS, DOCS: DOCS, CHUNKS: CHUNKS, TYPES: TYPES, NODES: NODES, EDGES: EDGES, ONT: ONT, META: META, DOCMETA: DOCMETA, ISSUES: ISSUES, JOBS: JOBS, HIST: HIST, VERS: VERS, CLOG: CLOG, WS: WS, AGENT_REG: AGENT_REG, GRANTS: GRANTS, APIS: APIS, CRIT: CRIT, QS: QS, GOLDEN: GOLDEN, ACT: ACT, NOTI: NOTI, ago: ago };
+  KBS.forEach(function (k, i) { var x = KBINFO[k.id] || ['', []]; k.domain = x[0]; k.kmeta = x[1]; k.code = 'KB_' + String(1234 + i).padStart(6, '0'); });
+  /* Knowledge quality bands (pass rate %, configured): >= good is Good, >= fair is Needs improvement, below is Poor */
+  var QUALITY = { good: 80, fair: 60 };
+  window.ECP = { QUALITY: QUALITY, ISSUE_KB: ISSUE_KB, EVAL_KB: EVAL_KB, SERIES: SERIES, SLA: SLA, INFLIGHT: INFLIGHT, FEED: FEED, NOW: NOW, USERS: USERS, ME: 'nl', KBS: KBS, DOCS: DOCS, CHUNKS: CHUNKS, TYPES: TYPES, NODES: NODES, EDGES: EDGES, ONT: ONT, META: META, DOCMETA: DOCMETA, ISSUES: ISSUES, JOBS: JOBS, HIST: HIST, VERS: VERS, CLOG: CLOG, WS: WS, AGENT_REG: AGENT_REG, GRANTS: GRANTS, APIS: APIS, CRIT: CRIT, QS: QS, GOLDEN: GOLDEN, ACT: ACT, NOTI: NOTI, ago: ago };
 })();
