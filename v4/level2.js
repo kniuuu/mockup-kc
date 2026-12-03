@@ -343,7 +343,7 @@
   /* ---------- Settings · People & agents (same component as Level 1 Access management, locked to this KB) ---------- */
   function access(r) {
     var o = window.ACCESSUI(r.kb.id);
-    return { html: head('People & agents', 'Who can use this Knowledge Base or some of its documents. People get full access as Collaborator; agents can only query.', '<button type="button" class="btn btn-p" data-grant>' + I('plus') + 'Grant access</button>') + o.html, mount: o.mount };
+    return { html: head('People & agents', 'Who can use this Knowledge Base or some of its documents. People get full access as Collaborator; agents can only retrieve.', '<button type="button" class="btn btn-p" data-grant>' + I('plus') + 'Grant access</button>') + o.html, mount: o.mount };
   }
 
   window.L2P = { overview: overview, sources: sources, doc: docDetail, construction: construction, versions: versions, access: access };

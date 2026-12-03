@@ -9,8 +9,13 @@
     hn: { name: 'Hoài Nam', email: 'nam.hoai@msb.com.vn', dept: 'Ngân hàng số', c: 'c2' },
     vd: { name: 'Vũ Dũng', email: 'dung.vu@msb.com.vn', dept: 'Vận hành', c: 'c3' },
     bt: { name: 'Bùi Thảo', email: 'thao.bui@msb.com.vn', dept: 'Khối Tín dụng', c: 'c4' },
+    qa: { name: 'Quách An', email: 'an.quach@fecredit.com.vn', dept: 'FE Credit', c: 'c3', ws: 'fe' },
+    dk: { name: 'Đỗ Khánh', email: 'khanh.do@msbs.com.vn', dept: 'MSB Securities', c: 'c4', ws: 'msbs' },
     sys: { name: 'System', email: '', dept: '', c: '' }
   };
+  /* every user belongs to one workspace; people can only be granted access inside the KB owner's workspace */
+  var WS = { hq: 'MSB Hội sở', fe: 'FE Credit', msbs: 'MSB Securities' };
+  Object.keys(USERS).forEach(function (id) { USERS[id].ws = USERS[id].ws || 'hq'; });
   function ago(min) { return new Date(NOW.getTime() - min * 60000).toISOString(); }
 
   var KBS = [
@@ -195,24 +200,21 @@
   ];
 
   /* ---------- people access ---------- */
-  /* AI agents that can be granted read access to a KB or to specific documents */
-  var AGENTS = {
-    ag1: { name: 'Credit Copilot', desc: 'Assistant for credit officers in the branch network', owner: 'nl' },
-    ag2: { name: 'Contact Center Chatbot', desc: 'Answers customer questions on mBank and the hotline', owner: 'hn' },
-    ag3: { name: 'AML Screening Agent', desc: 'Checks transactions against KYC/AML policy', owner: 'lh' }
-  };
-  /* access granted to other people (full access, as Collaborator) and agents (query only); docs = null means the whole KB */
+  /* Agent IDs registered with the platform (used to validate a grant); anything else is rejected */
+  var AGENT_REG = { 'AGT-SVC-101': 'Credit Copilot', 'AGT-SVC-102': 'Contact Center Chatbot', 'AGT-SVC-103': 'AML Screening Agent', 'AGT-SVC-104': 'Branch Assistant', 'AGT-SVC-105': 'HR Helpdesk Bot' };
+  /* access granted to other people (full access, as Collaborator) and agents (retrieve only); docs = null means the whole KB.
+     Agent grants carry aid (Agent ID), name, idt ('bound' with uid, or 'anon') */
   var GRANTS = [
     { id: 1, kb: 'credit', kind: 'user', who: 'bt', docs: null, by: 'nl', at: ago(43000) },
     { id: 2, kb: 'credit', kind: 'user', who: 'lh', docs: null, by: 'nl', at: ago(30000) },
     { id: 3, kb: 'credit', kind: 'user', who: 'pm', docs: ['d1', 'd7'], by: 'nl', at: ago(9000) },
     { id: 4, kb: 'credit', kind: 'user', who: 'hn', docs: ['d4'], by: 'bt', at: ago(4400) },
-    { id: 5, kb: 'credit', kind: 'agent', who: 'ag1', docs: null, by: 'nl', at: ago(20000) },
-    { id: 6, kb: 'credit', kind: 'agent', who: 'ag2', docs: ['d1', 'd2', 'd6'], by: 'nl', at: ago(7000) },
+    { id: 5, kb: 'credit', kind: 'agent', aid: 'AGT-SVC-101', name: 'Credit Copilot', idt: 'bound', uid: 'U-024518', docs: null, by: 'nl', at: ago(20000) },
+    { id: 6, kb: 'credit', kind: 'agent', aid: 'AGT-SVC-102', name: 'Contact Center Chatbot', idt: 'anon', docs: ['d1', 'd2', 'd6'], by: 'nl', at: ago(7000) },
     { id: 7, kb: 'digital', kind: 'user', who: 'bt', docs: null, by: 'nl', at: ago(60000) },
-    { id: 8, kb: 'digital', kind: 'agent', who: 'ag2', docs: null, by: 'nl', at: ago(12000) },
+    { id: 8, kb: 'digital', kind: 'agent', aid: 'AGT-SVC-102', name: 'Contact Center Chatbot', idt: 'anon', docs: null, by: 'nl', at: ago(12000) },
     { id: 9, kb: 'kyc', kind: 'user', who: 'nl', docs: null, by: 'lh', at: ago(4600) },
-    { id: 10, kb: 'kyc', kind: 'agent', who: 'ag3', docs: null, by: 'lh', at: ago(50000) },
+    { id: 10, kb: 'kyc', kind: 'agent', aid: 'AGT-SVC-103', name: 'AML Screening Agent', idt: 'anon', docs: null, by: 'lh', at: ago(50000) },
     { id: 11, kb: 'deposit', kind: 'user', who: 'nl', docs: null, by: 'pm', at: ago(30000) },
     { id: 12, kb: 'card', kind: 'user', who: 'nl', docs: null, by: 'pm', at: ago(2900) },
     { id: 13, kb: 'core', kind: 'user', who: 'nl', docs: null, by: 'vd', at: ago(40000) },
@@ -325,5 +327,5 @@
     { at: ago(21600), kb: 'card', type: 'KB created', t: 'Phạm Mai created Knowledge Base “Sản phẩm thẻ tín dụng”', go: 'overview' }
   ];
 
-  window.ECP = { ISSUE_KB: ISSUE_KB, EVAL_KB: EVAL_KB, SERIES: SERIES, SLA: SLA, INFLIGHT: INFLIGHT, FEED: FEED, NOW: NOW, USERS: USERS, ME: 'nl', KBS: KBS, DOCS: DOCS, CHUNKS: CHUNKS, TYPES: TYPES, NODES: NODES, EDGES: EDGES, ONT: ONT, META: META, DOCMETA: DOCMETA, ISSUES: ISSUES, JOBS: JOBS, HIST: HIST, VERS: VERS, CLOG: CLOG, AGENTS: AGENTS, GRANTS: GRANTS, APIS: APIS, CRIT: CRIT, QS: QS, GOLDEN: GOLDEN, ACT: ACT, NOTI: NOTI, ago: ago };
+  window.ECP = { ISSUE_KB: ISSUE_KB, EVAL_KB: EVAL_KB, SERIES: SERIES, SLA: SLA, INFLIGHT: INFLIGHT, FEED: FEED, NOW: NOW, USERS: USERS, ME: 'nl', KBS: KBS, DOCS: DOCS, CHUNKS: CHUNKS, TYPES: TYPES, NODES: NODES, EDGES: EDGES, ONT: ONT, META: META, DOCMETA: DOCMETA, ISSUES: ISSUES, JOBS: JOBS, HIST: HIST, VERS: VERS, CLOG: CLOG, WS: WS, AGENT_REG: AGENT_REG, GRANTS: GRANTS, APIS: APIS, CRIT: CRIT, QS: QS, GOLDEN: GOLDEN, ACT: ACT, NOTI: NOTI, ago: ago };
 })();
