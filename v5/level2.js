@@ -59,7 +59,7 @@
       (stats ? '<div class="kstats">' + stats + '</div>' : '') +
       '<div><h3 class="kbinfo-h">Description</h3><p class="kbinfo-d">' + (k.desc ? esc(k.desc) : '<span class="faint">No description yet.</span>') + '</p></div><dl class="kv">' + rows.map(function (r) { return '<div><dt>' + r[0] + '</dt><dd>' + r[1] + '</dd></div>'; }).join('') + '</dl></div></section>';
   }
-  var EVF2 = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
+  var EVF2 = new Intl.DateTimeFormat(window.LOC, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
   /* quality band from the configured thresholds in D.QUALITY */
   function qBand(rate) { var q = D.QUALITY; return rate >= q.good ? ['ok', 'Good'] : rate >= q.fair ? ['warn', 'Needs improvement'] : ['err', 'Poor']; }
   function kbQuality(k) {

@@ -190,7 +190,7 @@
       });
     } };
   }
-  var EVF = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
+  var EVF = new Intl.DateTimeFormat(window.LOC, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
   function quality(S) {
     var ep = sum(S.ev, function (x) { return x.e.pass; }), et = sum(S.ev, function (x) { return x.e.total; }), rate = et ? Math.round(ep / et * 100) : null;
     if (rate == null) return '<div class="panel-b"><div class="empty"><span class="ico-sq">' + I('flask') + '</span><b>Not evaluated</b><span class="sm">None of your Knowledge Bases has been evaluated yet. Run an evaluation from a Knowledge Base\'s Evaluation module.</span></div></div>';
@@ -360,7 +360,7 @@
 
   /* ---------- Settings (personal) ---------- */
   /* profile and platform permissions come from MSB IAM and are read-only here */
-  var PREF = window.PREF = { lang: U.load('lang', 'English'), tz: 'Asia/Ho_Chi_Minh', nt: { processing: [true, true], share: [true, true], permission: [true, false], approval: [true, true], publish: [true, false] } };
+  var PREF = window.PREF = { lang: window.LANG === 'vi' ? 'Tiếng Việt' : 'English', tz: 'Asia/Ho_Chi_Minh', nt: { processing: [true, true], share: [true, true], permission: [true, false], approval: [true, true], publish: [true, false] } };
   var IAM = { id: 'MSB-024518', title: 'Chuyên viên phân tích tín dụng', unit: 'Phòng Thẩm định tín dụng KHDN · Hội sở', manager: 'Trần Minh', synced: D.ago(42) };
   function ro(label, val) { return '<div class="ro"><span class="xs faint">' + label + '</span><span>' + val + '</span></div>'; }
   function account() {
@@ -385,7 +385,7 @@
       root.addEventListener('click', function (e) {
         var b;
         if ((b = e.target.closest('[data-sec]'))) { e.preventDefault(); root.querySelectorAll('[data-sec]').forEach(function (x) { x.classList.toggle('is-on', x === b); }); root.querySelector('#' + b.getAttribute('data-sec')).scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-        if (e.target.closest('[data-save]')) { PREF.lang = root.querySelector('#pr-l').value; U.save('lang', PREF.lang); PREF.tz = root.querySelector('#pr-tz').value; U.toast('Preferences saved'); return; }
+        if (e.target.closest('[data-save]')) { var nl = root.querySelector('#pr-l').value; PREF.tz = root.querySelector('#pr-tz').value; if (nl !== PREF.lang) { window.setLang(nl === 'Tiếng Việt' ? 'vi' : 'en'); return; } U.toast('Preferences saved'); return; }
         if ((b = e.target.closest('[data-theme-set]'))) { APP.setTheme(b.getAttribute('data-theme-set')); root.querySelectorAll('[data-theme-set]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); return; }
         if ((b = e.target.closest('[data-nsw]'))) { var p = b.getAttribute('data-nsw').split(':'), v = !PREF.nt[p[0]][+p[1]]; PREF.nt[p[0]][+p[1]] = v; b.setAttribute('aria-checked', v); U.toast('Notification preference saved'); return; }
       });

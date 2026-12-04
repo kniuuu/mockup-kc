@@ -64,7 +64,7 @@
   function I(n, cls) { return '<svg class="i' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + (P[n] || P.file) + '</svg>'; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
-  var RTF = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+  var RTF = new Intl.RelativeTimeFormat(window.LANG === 'vi' ? 'vi' : 'en', { numeric: 'auto' });
   function rel(iso) {
     var m = Math.round((new Date(iso) - D.NOW) / 60000), a = Math.abs(m);
     if (a < 1) return 'just now';
@@ -73,11 +73,11 @@
     if (a < 10080) return RTF.format(Math.round(m / 1440), 'day');
     return date(iso);
   }
-  var DF = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' });
-  var DTF = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
+  var DF = new Intl.DateTimeFormat(window.LOC, { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' });
+  var DTF = new Intl.DateTimeFormat(window.LOC, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
   function date(iso) { return DF.format(new Date(iso)); }
   function dtime(iso) { return DTF.format(new Date(iso)); }
-  var NF = new Intl.NumberFormat('en-US');
+  var NF = new Intl.NumberFormat(window.LANG === 'vi' ? 'vi-VN' : 'en-US');
   function num(n) { return NF.format(n); }
   function pct(v) { return v == null ? '—' : Math.round(v * 100) + '%'; }
   function user(id) { return D.USERS[id] || { name: id, c: '' }; }

@@ -127,7 +127,7 @@
       (ed ? '<button type="button" class="btn btn-p" data-kbupload>' + I('upload') + '<span class="lbl">Upload</span></button>' : '') + '<button type="button" class="btn btn-i" data-kbmore aria-label="More actions">' + I('more') + '</button>';
   }
   /* Document Detail: the header shows the open document instead of the KB (breadcrumb still names the KB) */
-  var UPF = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Ho_Chi_Minh' });
+  var UPF = new Intl.DateTimeFormat(window.LOC, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Ho_Chi_Minh' });
   function docHeader(k, d) {
     var ed = k.role === 'Owner' || k.role === 'Collaborator';
     return '<div class="kbh"><div class="kbh-in"><span class="kb-ico lg ft" title="' + esc(d.type) + ' file">' + I('file') + '<b>' + esc(d.type) + '</b></span><div class="grow"><div class="row wrap" style="gap:8px"><h1 class="trunc">' + esc(d.name) + '</h1>' + U.st(d.draft ? 'Draft' : d.status) + '<span class="ver">' + esc(d.ver) + '</span></div>' +
@@ -154,8 +154,8 @@
     if ((b = t.closest('[data-kbcopy]'))) { window.COPY(b.getAttribute('data-kbcopy'), 'KB ID copied'); return; }
     if ((b = t.closest('[data-kbswitch]'))) { U.closeMenu(); closeBell(); kbPop ? closeKbPop() : openKbPop(b); return; }
     if ((b = t.closest('[data-me]'))) {
-      var u = U.user(D.ME), lang = (window.PREF && window.PREF.lang) || 'English';
-      function setLang(l) { if (window.PREF) window.PREF.lang = l; U.save('lang', l); U.toast(l === 'Tiếng Việt' ? 'Đã chuyển sang Tiếng Việt' : 'Language set to English'); }
+      var u = U.user(D.ME), lang = window.LANG === 'vi' ? 'Tiếng Việt' : 'English';
+      function setLang(l) { if (l !== lang) window.setLang(l === 'Tiếng Việt' ? 'vi' : 'en'); }
       U.menu(b, [{ h: u.name + ' · ' + u.email }, { label: 'View profile', icon: 'user', fn: function () { location.hash = 'account'; } }, '-', { h: 'Theme' },
         { label: 'System', icon: 'monitor', on: theme === 'system', fn: function () { APP.setTheme('system'); } }, { label: 'Light', icon: 'sun', on: theme === 'light', fn: function () { APP.setTheme('light'); } }, { label: 'Dark', icon: 'moon', on: theme === 'dark', fn: function () { APP.setTheme('dark'); } },
         '-', { h: 'Language' }, { label: 'Tiếng Việt', icon: 'globe', on: lang === 'Tiếng Việt', fn: function () { setLang('Tiếng Việt'); } }, { label: 'English', icon: 'globe', on: lang === 'English', fn: function () { setLang('English'); } },
