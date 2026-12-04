@@ -99,7 +99,7 @@
   function preview(nodes, edges, sel, opt) {
     if (!nodes.length) return { html: '<div class="empty sm"><b>Nothing to show</b><span>No entities match the filters.</span></div>', mount: function () {} };
     var xs = nodes.map(function (n) { return n.x; }), ys = nodes.map(function (n) { return n.y; });
-    var x0 = Math.min.apply(null, xs) - 100, y0 = Math.min.apply(null, ys) - 30, w = Math.max(420, Math.max.apply(null, xs) - x0 + 100), h = Math.max(300, Math.max.apply(null, ys) - y0 + 50);
+    var x0 = Math.min.apply(null, xs) - 140, y0 = Math.min.apply(null, ys) - 30, w = Math.max(420, Math.max.apply(null, xs) - x0 + 140), h = Math.max(300, Math.max.apply(null, ys) - y0 + 50);
     var ns = nodes.map(function (n) { return { id: n.id, n: n.n, k: n.k, x: n.x - x0, y: n.y - y0, r: n.r }; });
     return U.graph({ nodes: ns, edges: edges, w: w, h: h, sel: sel, onSelect: opt.onSelect });
   }

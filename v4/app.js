@@ -43,7 +43,7 @@
   }
 
   /* ---------- sidebar ---------- */
-  function brand() { return '<a class="brand" href="#overview" aria-label="MSB Context Platform home"><img class="logo logo-light" src="assets/msb_logo_black.svg" alt="MSB" height="20"><img class="logo logo-dark" src="assets/msb_logo_white.svg" alt="MSB" height="20"><img class="logo-symbol" src="assets/msb_symbol.svg" alt="MSB" width="34" height="20"><span class="brand-name">Context<br>Platform</span></a>'; }
+  function brand() { return '<a class="brand" href="#overview" aria-label="MSB Context Platform home"><img class="logo logo-light" src="assets/msb_logo_black.svg" alt="MSB" height="32"><img class="logo logo-dark" src="assets/msb_logo_white.svg" alt="MSB" height="32"><img class="logo-symbol" src="assets/msb_symbol.svg" alt="MSB" height="32"><span class="brand-name">Context Platform</span></a>'; }
   function navItem(href, label, icon, on, extra) { return '<a class="nav-i' + (on ? ' is-on' : '') + '" href="#' + href + '"' + (on ? ' aria-current="page"' : '') + ' title="' + esc(label) + '">' + I(icon) + '<span class="lbl">' + esc(label) + '</span>' + (extra || '') + '</a>'; }
   function sideL1(r) {
     var n = unread();
@@ -72,7 +72,7 @@
     return '<button type="button" class="btn btn-g btn-i menu-btn" data-mopen aria-label="Open navigation">' + I('menu') + '</button>' +
       '<nav class="crumbs grow" aria-label="Breadcrumb">' + crumbs.map(function (c, i) {
         var last = i === crumbs.length - 1;
-        return (i ? I('chevr') : '') + (last ? '<b class="trunc">' + esc(c[0]) + '</b>' : '<a class="trunc' + (i < crumbs.length - 2 ? ' hide-m' : '') + '" href="#' + c[1] + '">' + esc(c[0]) + '</a>');
+        return (i ? (i <= crumbs.length - 2 ? '<span class="hide-m" style="display:contents">' + I('chevr') + '</span>' : I('chevr')) : '') + (last ? '<b class="trunc">' + esc(c[0]) + '</b>' : '<a class="trunc' + (i < crumbs.length - 2 ? ' hide-m' : '') + '" href="#' + c[1] + '">' + esc(c[0]) + '</a>');
       }).join('') + '</nav>' +
       '<button type="button" class="btn btn-g btn-i bell" data-bell aria-haspopup="dialog" aria-label="Notifications' + (n ? ', ' + n + ' unread' : '') + '">' + I('bell') + (n ? '<span class="dot"></span>' : '') + '</button>' +
       '<button type="button" class="avatar" data-me aria-label="Account menu">' + U.initials(U.user(D.ME).name) + '</button>';
