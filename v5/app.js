@@ -99,7 +99,7 @@
       var k = r.kb, lab = r.page === 'doc' ? ['Sources'] : r.page === 'job' ? ['Construction'] : PAGE_LABEL[r.page], sub = r.page === 'doc' || r.page === 'job';
       out = (window.L2P[r.page] || window.L2P.overview)(r);
       side.innerHTML = sideL2(r);
-      var cr = [['Knowledge Bases', 'knowledge-bases'], [k.name, 'kb-' + k.id + '-overview']];
+      var cr = [['Context Platform', 'knowledge-bases'], [k.name, 'kb-' + k.id + '-overview']];
       if (r.page !== 'overview') { cr.push([lab[0], 'kb-' + k.id + '-' + (r.page === 'doc' ? 'sources' : r.page === 'job' ? 'construction' : r.page)]); if (lab[1] && !sub) cr.push([lab[1]]); if (out.crumb) cr.push([out.crumb]); }
       if (r.page === 'overview') cr[1] = [k.name];
       if (!sub && !lab[1] && r.page !== 'overview') cr[cr.length - 1] = [lab[0]];

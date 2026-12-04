@@ -259,7 +259,7 @@
   function kbs() {
     var sum = function (f) { return D.KBS.reduce(function (a, k) { return a + (k[f] || 0); }, 0); };
     var stats = [['Knowledge Bases', D.KBS.length], ['Documents', sum('docs')], ['Entities', sum('ents')], ['Relationships', sum('rels')]], me = U.user(D.ME).name.split(' ').pop();
-    var h = '<div class="page-h kbp-h"><h1>Knowledge Bases</h1><label class="search kbp-q"><span class="sr">Search Knowledge Bases</span>' + I('search') + '<input class="inp" id="kb-q" placeholder="Search Knowledge Bases" value="' + esc(F.q) + '" autocomplete="off"></label>' +
+    var h = '<div class="page-h kbp-h"><h1>Context Platform</h1><label class="search kbp-q"><span class="sr">Search Knowledge Bases</span>' + I('search') + '<input class="inp" id="kb-q" placeholder="Search Knowledge Bases" value="' + esc(F.q) + '" autocomplete="off"></label>' +
       '<div class="acts ov-acts"><button type="button" class="btn btn-p" data-create>' + I('plus') + '<span class="l-full">Create Knowledge Base</span><span class="l-short">Create KB</span></button></div></div>' +
       '<section class="kbh-hero"><div class="kbh-copy"><h2>Hi ' + esc(me) + ', <span>welcome back.</span></h2><p>Open a Knowledge Base to manage its sources, check quality and test answers.</p>' +
         '<div class="kbh-recent"><span class="xs muted">Recently updated</span><div class="kbh-rcs">' + D.KBS.slice().sort(function (a, b) { return a.updated < b.updated ? 1 : -1; }).slice(0, 3).map(function (k) {
@@ -272,7 +272,7 @@
       '<select class="sel" id="kb-up" aria-label="Last updated"><option value="">Updated any time</option><option value="d1"' + (F.upd === 'd1' ? ' selected' : '') + '>Last 24 hours</option><option value="d7"' + (F.upd === 'd7' ? ' selected' : '') + '>Last 7 days</option><option value="d30"' + (F.upd === 'd30' ? ' selected' : '') + '>Last 30 days</option></select>' +
       '<span class="grow"></span><span class="muted sm" data-kb-count></span><div class="seg ico" role="group" aria-label="View"><button type="button" data-view="grid" aria-pressed="' + (F.view === 'grid') + '" aria-label="Grid view">' + I('grid') + '</button><button type="button" data-view="list" aria-pressed="' + (F.view === 'list') + '" aria-label="List view">' + I('listv') + '</button></div></div>' +
       '<div data-kb-res></div></section>';
-    return { title: 'Knowledge Bases', crumbs: [['Knowledge Bases']], html: h, mount: function (root) {
+    return { title: 'Context Platform', crumbs: [['Context Platform']], html: h, mount: function (root) {
       var box = root.querySelector('[data-kb-res]'), g3 = root.querySelector('[data-g3d]'); if (g3) spin(g3);
       function draw() {
         var list = filtered();
