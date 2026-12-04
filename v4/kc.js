@@ -108,25 +108,22 @@
   /* =================== page =================== */
   function correction(r) {
     var k = r.kb;
-    var h = L.head('Knowledge Correction', 'Review and correct the knowledge graph.') +
-      '<div class="kc-lay"><div class="seg" role="group" aria-label="Correction area"><button type="button" data-km="inst">Instance (Entity &amp; Relationship)</button><button type="button" data-km="ont">Ontology (Type)</button></div><span class="kc-sep"></span><span class="xs faint">Layer</span><div class="seg" role="group" aria-label="Graph layer" data-kclay></div><span class="xs muted grow" data-kclayd></span></div><div data-kcban></div><div data-kbody></div>';
+    var h = L.head('Knowledge Correction', '') +
+      '<div class="kc-lay"><div class="seg" role="group" aria-label="Correction area"><button type="button" data-km="inst">Instance (Entity &amp; Relationship)</button><button type="button" data-km="ont">Ontology (Type)</button></div></div><div data-kcban></div><div data-kbody></div>';
     return { html: h, mount: function (root) {
       var body = root.querySelector('[data-kbody]');
       function draw() {
         var ed = L.canEdit(k) && D.KG[KC.layer].st !== 'running', m = window.KCMODE;
-        root.querySelector('.page-h p').textContent = m === 'inst' ? 'Review and correct the entities and relationships in each graph layer. Changes are saved, re-run and confirmed before they are published.' : 'Define the Entity Types and Triples that instances follow. Apply the ontology to regenerate instances.';
         root.querySelectorAll('[data-km]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-km') === m); });
-        root.querySelector('[data-kclay]').innerHTML = ['lex', 'sem'].map(function (l) { var K = D.KG[l], dot = K.st === 'review' || K.chg.length || K.ont.length ? '<span class="cc-dot"></span>' : ''; return '<button type="button" data-kl="' + l + '" aria-pressed="' + (KC.layer === l) + '">' + LAYERS[l] + ' layer' + dot + '</button>'; }).join('');
-        root.querySelector('[data-kclayd]').textContent = KC.layer === 'lex' ? 'Document structure built by the system: Document, Organization, Section, Chunk and the links between documents.' : 'Knowledge extracted with your ontology: entities, relationships and their attributes.';
         root.querySelector('[data-kcban]').innerHTML = banner(k, KC.layer, L.canEdit(k)) + (m === 'ont' ? ontBanner(k, KC.layer, L.canEdit(k)) : '');
         if (m === 'inst') inst(body, k, ed, draw); else ont(body, k, ed, draw);
       }
       draw();
+      root.addEventListener('change', function (e) { if (e.target.id === 'kc-l') { KC.layer = e.target.value; KC.sel = null; KC.osel = null; KC.doc = ''; draw(); } });
       APP.every(function () { if (root.isConnected && D.KG[KC.layer].st === 'running') draw(); }, 1500);
       root.addEventListener('click', function (e) {
         var b, l = KC.layer, K = D.KG[l];
         if ((b = e.target.closest('[data-km]'))) { window.KCMODE = b.getAttribute('data-km'); draw(); return; }
-        if ((b = e.target.closest('[data-kl]'))) { KC.layer = b.getAttribute('data-kl'); KC.sel = null; KC.osel = null; KC.doc = ''; draw(); return; }
         if (e.target.closest('[data-kcchg]')) return changesDlg(l);
         if (e.target.closest('[data-kcdis]')) {
           U.confirm({ title: 'Discard ' + K.chg.length + ' changes?', text: 'The ' + LAYERS[l].toLowerCase() + ' graph goes back to the published version.', ok: 'Discard', danger: true, fn: function () {
@@ -163,13 +160,15 @@
     return '<div class="kc-st edit"><span class="ico-sq warn">' + I('branch') + '</span><div class="grow sm"><b>' + K.ont.length + ' ontology change' + (K.ont.length > 1 ? 's' : '') + ' not applied.</b><div class="xs muted">Apply to run the ' + (l === 'sem' ? 'semantic' : 'lexical') + ' graph pipeline. New instances and attribute values appear in Instance for review before they are published.</div></div>' + (ed && K.st !== 'running' ? '<button type="button" class="btn btn-p btn-sm" data-kcapply>' + I('play') + 'Apply ontology</button>' : '') + '</div>';
   }
 
+  /* graph layer filter, first on the toolbar row of both tabs */
+  function laySel() { return '<select class="sel" id="kc-l" aria-label="Graph layer">' + ['lex', 'sem'].map(function (l) { var K = D.KG[l], p = K.st === 'review' || K.chg.length || K.ont.length; return '<option value="' + l + '"' + (KC.layer === l ? ' selected' : '') + '>' + LAYERS[l] + ' layer' + (p ? ' · changes pending' : '') + '</option>'; }).join('') + '</select>'; }
   /* =================== Instance =================== */
   function inst(body, k, ed, redraw) {
     var l = KC.layer, g = G(l), q = norm(KC.q);
     var docsUsed = {}; g.edges.forEach(function (e) { docsUsed[e.doc] = 1; }); if (KC.doc) docsUsed[KC.doc] = 1;
     var es = g.edges.filter(function (e) { var s = byId(l, e.s), o = byId(l, e.o); return s && o && (!q || norm(s.n + ' ' + e.r + ' ' + o.n).indexOf(q) !== -1) && (!KC.doc || e.doc === KC.doc); });
     var sel = KC.sel, selN = sel && sel.t === 'n' ? sel.id : null;
-    var tb = '<div class="toolbar"><label class="search"><span class="sr">Search triples</span>' + I('search') + '<input class="inp" id="kc-q" placeholder="Search entities or relationships" value="' + esc(KC.q) + '"></label><select class="sel" id="kc-d" aria-label="Document"><option value="">All documents</option>' + opts(Object.keys(docsUsed).map(function (d) { return [d, L.docName(d)]; }), KC.doc) + '</select><span class="grow"></span>' +
+    var tb = '<div class="toolbar">' + laySel() + '<label class="search"><span class="sr">Search triples</span>' + I('search') + '<input class="inp" id="kc-q" placeholder="Search entities or relationships" value="' + esc(KC.q) + '"></label><select class="sel" id="kc-d" aria-label="Document"><option value="">All documents</option>' + opts(Object.keys(docsUsed).map(function (d) { return [d, L.docName(d)]; }), KC.doc) + '</select><span class="grow"></span>' +
       (ed ? '<button type="button" class="btn" data-kcaddn>' + I('plus') + 'Add entity</button><button type="button" class="btn" data-kcadde>' + I('plus') + 'Add triple</button>' : '') + '</div>';
     var rows = es.map(function (e) {
       var s = byId(l, e.s), o = byId(l, e.o), on = sel && sel.t === 'e' && sel.id === e.id, rel2 = selN && (e.s === selN || e.o === selN);
@@ -183,7 +182,7 @@
     var STRUCT = { has_section: 1, has_chunk: 1, next_chunk: 1 };
     var pv = preview(gn.map(function (n) { return { id: n.id, n: n.n, k: tk(l, tn(l, n)) + (missing(l, n).length && l === 'sem' ? ' is-warn' : ''), x: n.x, y: n.y, r: l === 'lex' && n.type === 'Chunk' ? 7 : 10 }; }),
       es.map(function (e) { return { id: e.id, s: e.s, o: e.o, r: STRUCT[e.r] && !(sel && sel.id === e.id) ? '' : e.r }; }), sel, { onSelect: function (t, id) { KC.sel = { t: t, id: id }; redraw(); } });
-    body.innerHTML = tb + '<div class="kc-split"><section class="panel kc-tp"><div class="cc-ph"><b class="grow">Triples <span class="cnt-chip">' + es.length + '</span></b><span class="xs faint">Subject · Relationship · Object</span></div><div class="kc-tbl">' +
+    body.innerHTML = tb + '<div class="kc-split"><section class="panel kc-tp"><div class="cc-ph"><b class="grow">Triples <span class="cnt-chip">' + es.length + '</span></b></div><div class="kc-tbl">' +
       (KC.doc && !es.length && !q ? '<div class="empty"><b>No ' + LAYERS[l].toLowerCase() + ' graph for this document yet</b><span class="sm">' + esc(L.docName(KC.doc)) + ' has not been through this pipeline, or nothing was found.</span><button type="button" class="btn btn-sm" data-kcall>Show all documents</button></div>'
         : '<table class="tbl"><thead><tr><th>Subject</th><th>Relationship</th><th>Object</th><th>Source</th><th><span class="sr">Actions</span></th></tr></thead><tbody>' + (rows || '<tr><td colspan="5"><div class="empty sm">No triples match.</div></td></tr>') + '</tbody></table>') + '</div></section>' +
       '<aside class="panel kc-gp"><div class="cc-ph"><b class="grow">Graph preview</b><span class="xs faint">' + gn.length + ' entities · ' + es.length + ' relationships</span><button type="button" class="btn btn-g btn-i btn-sm" data-kexp aria-label="Expand graph" title="Expand">' + I('ext') + '</button></div><div class="kc-gb">' + pv.html + legend(Object.keys(present).map(function (t) { return [t, tk(l, t), present[t]]; })) + '</div><div class="kc-det">' + detail(k, l, ed) + '</div></aside></div>';
@@ -391,7 +390,7 @@
     var trs = O.triples.map(function (t, i) { return { t: t, i: i }; }).filter(function (x) { return !q || norm(x.t.join(' ')).indexOf(q) !== -1; });
     if (S && S.t === 'ent' && !ent(l, S.id)) S = KC.osel = null;
     if (S && S.t === 'tri' && !O.triples[S.i]) S = KC.osel = null;
-    var tb = '<div class="toolbar"><div class="seg" role="group" aria-label="Ontology section"><button type="button" data-kos="ent" aria-pressed="' + (sec === 'ent') + '">Entity Types <span class="cnt-chip">' + O.ents.length + '</span></button><button type="button" data-kos="tri" aria-pressed="' + (sec === 'tri') + '">Triple <span class="cnt-chip">' + O.triples.length + '</span></button></div>' +
+    var tb = '<div class="toolbar">' + laySel() + '<div class="seg" role="group" aria-label="Ontology section"><button type="button" data-kos="ent" aria-pressed="' + (sec === 'ent') + '">Entity Types <span class="cnt-chip">' + O.ents.length + '</span></button><button type="button" data-kos="tri" aria-pressed="' + (sec === 'tri') + '">Triple <span class="cnt-chip">' + O.triples.length + '</span></button></div>' +
       '<label class="search"><span class="sr">Search by type name</span>' + I('search') + '<input class="inp" id="ko-q" placeholder="Search ' + (sec === 'ent' ? 'entity types' : 'triples') + ' by type name" value="' + esc(KC.oq) + '"></label><span class="grow"></span>' +
       (ed ? (sec === 'ent' ? '<button type="button" class="btn btn-p" data-koaddn>' + I('plus') + 'Add Entity Type</button>' : '<button type="button" class="btn btn-p" data-koadde>' + I('plus') + 'Add Triple</button>') : '') + '</div>';
     var act = function (edAttr, delAttr, label, canDel) { return '<td class="act">' + (ed ? '<button type="button" class="btn btn-g btn-i btn-sm" ' + edAttr + ' aria-label="Edit ' + esc(label) + '" title="Edit">' + I('edit') + '</button>' + (canDel ? '<button type="button" class="btn btn-g btn-i btn-sm" ' + delAttr + ' aria-label="Delete ' + esc(label) + '" title="Delete">' + I('trash') + '</button>' : '') : '') + '</td>'; };
@@ -401,7 +400,7 @@
         return '<tr class="click' + (S && S.t === 'ent' && S.id === t.n ? ' is-sel' : '') + (t.active === false ? ' is-off' : '') + '" data-kot="' + esc(t.n) + '"><td class="nm"><span class="tdot ' + tk(l, t.n) + '"></span>' + esc(t.n) + '</td><td class="sm muted">' + (t.d ? esc(t.d) : '<span class="faint">—</span>') + '</td>' + act('data-koen="' + esc(t.n) + '"', 'data-kodn="' + esc(t.n) + '"', t.n, !t.sys) + '</tr>';
       }).join('') || '<tr><td colspan="3"><div class="empty sm"><b>No entity types match "' + esc(KC.oq) + '"</b></div></td></tr>') + '</tbody></table></div>';
     } else {
-      table = '<div class="cc-ph"><b class="grow">Triple <span class="cnt-chip">' + (q ? trs.length + ' / ' + O.triples.length : O.triples.length) + '</span></b><span class="xs faint">Subject type · Relationship · Object type</span></div><div class="kc-tbl"><table class="tbl kc-otbl"><thead><tr><th>Name</th><th>Description</th><th><span class="sr">Actions</span></th></tr></thead><tbody>' + (trs.map(function (x) {
+      table = '<div class="cc-ph"><b class="grow">Triple <span class="cnt-chip">' + (q ? trs.length + ' / ' + O.triples.length : O.triples.length) + '</span></b></div><div class="kc-tbl"><table class="tbl kc-otbl"><thead><tr><th>Name</th><th>Description</th><th><span class="sr">Actions</span></th></tr></thead><tbody>' + (trs.map(function (x) {
         var t = x.t, rt = rel(l, t[1]) || {};
         return '<tr class="click' + (S && S.t === 'tri' && S.i === x.i ? ' is-sel' : '') + (rt.active === false ? ' is-off' : '') + '" data-kor="' + x.i + '"><td class="nm"><div class="kc-tn"><span class="tdot ' + tk(l, t[0]) + '"></span>' + esc(t[0]) + '<span class="pill acc">' + esc(t[1]) + '</span><span class="tdot ' + tk(l, t[2]) + '"></span>' + esc(t[2]) + '</div></td><td class="sm muted">' + (rt.d ? esc(rt.d) : '<span class="faint">—</span>') + '</td>' + act('data-koe="' + x.i + '"', 'data-kod="' + x.i + '"', t.join(' → '), !sys) + '</tr>';
       }).join('') || '<tr><td colspan="3"><div class="empty sm"><b>No triples match "' + esc(KC.oq) + '"</b></div></td></tr>') + '</tbody></table></div>';

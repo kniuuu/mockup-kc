@@ -168,10 +168,10 @@
 
   /* =================== Quality › Content & Chunks =================== */
   /* CPUB/PPUB: published chunks / parse-result edits per document (the sample chunks by default); CDR: the open draft per document */
-  var CDOC = 'd1', CSEL = null, CQ = '', CT = 'parsed', CHQ = '', CPQ = '', CV = { q: '', i: 0, z: 100, p: 1 }, PEDIT = null;
+  var CDOC = 'd1', CSEL = null, CT = 'parsed', CHQ = '', CPQ = '', CV = { q: '', i: 0, z: 100, p: 1 }, PEDIT = null;
   var CPUB = {}, PPUB = {}, CDR = {};
   var DPAGE_IDS = ['CH-001', 'CH-002', 'CH-003', 'CH-004', 'CH-005', 'CH-006', 'CH-007', 'CH-008'];
-  window.CCDOC = function (id) { CDOC = id; CSEL = null; CQ = ''; CT = 'chunks'; CHQ = ''; CPQ = ''; PEDIT = null; };
+  window.CCDOC = function (id) { CDOC = id; CSEL = null; CT = 'chunks'; CHQ = ''; CPQ = ''; PEDIT = null; };
   function chunksOf(d) { return CDR[d.id] ? CDR[d.id].chunks : CPUB[d.id] || D.CHUNKS; }
   function parseOf(d) { return CDR[d.id] ? CDR[d.id].parse : PPUB[d.id] || {}; }
   function blocks(d) { var pe = parseOf(d); return DPAGE_IDS.map(function (id) { var c = D.CHUNKS.filter(function (x) { return x.id === id; })[0]; return { id: id, h: c.h, p: c.p, t: pe[id] != null ? pe[id] : c.t, base: c.t, ed: pe[id] != null }; }); }
@@ -183,6 +183,10 @@
     while ((j = low.indexOf(nq, i)) !== -1) { out += esc(t.slice(i, j)) + '<mark class="dv-hit">' + esc(t.slice(j, j + q.length)) + '</mark>'; i = j + q.length; }
     return out + esc(t.slice(i));
   }
+  var CCPOP = null;
+  function ccPopClose() { if (CCPOP) { CCPOP.remove(); CCPOP = null; } }
+  document.addEventListener('click', function (e) { if (CCPOP && !CCPOP.contains(e.target) && !e.target.closest('[data-ccsw]')) ccPopClose(); }, true);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && CCPOP) ccPopClose(); });
   function content(r) {
     var k = r.kb, edit = L.canEdit(k);
     function dlist() { return L.docs(k).filter(function (d) { return d.chunks || d.id === CDOC; }); }
@@ -190,15 +194,28 @@
     if (!ds.length) return { html: L.head('Content & Chunks', '') + '<div class="panel empty"><b>No processed documents yet</b><span class="sm">Content and chunks appear after documents are processed.</span></div>' };
     if (!ds.some(function (d) { return d.id === CDOC; })) CDOC = ds[0].id;
     var h = L.head('Content & Chunks', 'Check what was parsed from each document and how it was split into chunks.') +
-      '<div class="cc"><aside class="panel cc-docs"><div class="cc-dh"><b>Documents <span class="cnt-chip">' + ds.length + '</span></b><label class="search"><span class="sr">Search documents</span>' + I('search') + '<input class="inp inp-sm" id="cc-q" placeholder="Search documents" value="' + esc(CQ) + '"></label></div><div class="list cc-dl" data-cdl></div></aside><div class="cc-main" data-cmain></div></div>';
+      '<div class="cc-main" data-cmain></div>';
     return { html: h, mount: function (root) {
       var main = root.querySelector('[data-cmain]');
       function cur() { return dlist().filter(function (x) { return x.id === CDOC; })[0]; }
-      function list() {
-        var q = norm(CQ);
-        root.querySelector('[data-cdl]').innerHTML = dlist().filter(function (d) { return !q || norm(d.name).indexOf(q) !== -1; }).map(function (d) {
-          return '<button type="button" class="li' + (d.id === CDOC ? ' is-sel' : '') + '" data-cd="' + d.id + '"><span class="ftype">' + I('file') + '<b>' + esc(d.type) + '</b></span><div class="grow" style="min-width:0"><div class="sm cc-dn">' + esc(d.name) + '</div><div class="xs faint"><span class="mono">' + L.docCode(d) + '</span> · ' + esc(d.ver.replace(' draft', '')) + (d.draft ? ' <span class="cc-dot" title="Draft"></span>' : '') + (d.status === 'Review' ? ' · <span class="st warn">Review chunks</span>' : '') + '</div></div></button>';
-        }).join('') || '<div class="empty sm">No documents match.</div>';
+      /* document switcher on the title, same pattern as the Knowledge Base switcher */
+      function docPop(anchor) {
+        if (CCPOP) return ccPopClose();
+        var el = document.createElement('div'); el.className = 'npop kbpop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Switch document');
+        el.innerHTML = '<div class="kbpop-s"><label class="search"><span class="sr">Search documents</span>' + I('search') + '<input class="inp" id="ccp-q" placeholder="Search documents..." autocomplete="off"></label></div><div class="kbpop-l" role="listbox"></div>';
+        function fill(q) {
+          q = norm(q || '');
+          el.querySelector('.kbpop-l').innerHTML = dlist().filter(function (d) { return !q || norm(d.name).indexOf(q) !== -1; }).map(function (d) {
+            var on = d.id === CDOC;
+            return '<button type="button" class="kbpop-i' + (on ? ' is-on' : '') + '" role="option" aria-selected="' + on + '" data-cd="' + d.id + '"><span class="ftype">' + I('file') + '<b>' + esc(d.type) + '</b></span><span class="grow" style="min-width:0"><span class="trunc" style="display:block">' + esc(d.name) + '</span><span class="xs faint" style="font-weight:400"><span class="mono">' + L.docCode(d) + '</span> · ' + esc(d.ver.replace(' draft', '')) + (d.draft ? ' · Draft' : '') + (d.status === 'Review' ? ' · Review chunks' : '') + '</span></span>' + (on ? I('check') : '') + '</button>';
+          }).join('') || '<div class="ac-empty">No documents match</div>';
+        }
+        fill(''); document.body.appendChild(el);
+        var r = anchor.getBoundingClientRect(); el.style.top = (r.bottom + 6) + 'px'; el.style.left = Math.max(8, r.left) + 'px'; el.style.width = Math.min(460, Math.max(340, r.width)) + 'px';
+        el.querySelector('#ccp-q').addEventListener('input', function (e) { fill(e.target.value); });
+        el.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'ccp-q') { var f = el.querySelector('[data-cd]'); if (f) f.click(); } });
+        el.addEventListener('click', function (e) { var b = e.target.closest('[data-cd]'); if (!b) return; ccPopClose(); CDOC = b.getAttribute('data-cd'); CSEL = null; PEDIT = null; CV = { q: '', i: 0, z: 100, p: 1 }; draw(); });
+        CCPOP = el; el.querySelector('#ccp-q').focus();
       }
       /* ----- doc head, tabs, note and the version bar ----- */
       function frame(d) {
@@ -206,7 +223,7 @@
         var ch = chunksOf(d), ents = D.NODES.filter(function (n) { return n.doc === d.id; }).length + D.EDGES.filter(function (e) { return e.doc === d.id; }).length;
         var pubV = d.draft ? d.ver.replace(' draft', '').replace(/\d+/, function (x) { return +x - 1; }) : d.ver, dr = CDR[d.id], nch = dr ? dr.log.length : d.draft ? 1 : 0;
         var notes = { parsed: 'The parse result is the text read from the original file. Fix OCR or layout mistakes here. Affected chunks are rebuilt when you save and re-run.', chunks: 'Chunks are what search and the APIs retrieve. Edit, add, delete or drag to reorder. Changes stay in a draft: save and re-run the pipeline, then confirm to publish the version.', ent: 'Entities and relationships extracted from this document. Correct them in Knowledge Correction.' };
-        main.innerHTML = '<section class="panel cc-head"><div class="cc-hr"><span class="ftype lg">' + I('file') + '<b>' + esc(d.type) + '</b></span><div class="grow" style="min-width:0"><div class="row wrap" style="gap:8px"><h2 class="cc-t">' + esc(d.name) + '</h2><span class="ver">' + esc(d.ver) + '</span></div>' +
+        main.innerHTML = '<section class="panel cc-head"><div class="cc-hr"><span class="ftype lg">' + I('file') + '<b>' + esc(d.type) + '</b></span><div class="grow" style="min-width:0"><div class="row wrap" style="gap:8px"><button type="button" class="cc-sw" data-ccsw aria-haspopup="dialog" title="Switch document"><h2 class="cc-t">' + esc(d.name) + '</h2>' + I('chevd') + '</button><span class="ver">' + esc(d.ver) + '</span></div>' +
           '<div class="xs faint cc-meta"><span class="mono">' + L.docCode(d) + '</span><span>Source: ' + esc(d.src) + '</span><span>Updated by ' + esc(U.user(d.by).name) + ' · ' + window.UPF(d.updated) + '</span></div></div>' +
           '<div class="cc-st">' + (d.draft ? U.st('Draft', 'Draft ' + d.ver.replace(' draft', '')) : d.status === 'Published' ? U.st('Published', pubV + ' In use') : U.st(d.status, d.status === 'Review' ? 'Review chunks' : d.status)) + '<a class="btn btn-sm" href="#kb-' + k.id + '-doc-' + d.id + '">' + I('ext') + 'Open document</a></div></div>' +
           '<div class="tabs" role="tablist">' + [['parsed', 'Parsed content', ''], ['chunks', 'Chunks', d.chunks ? ch.length : ''], ['ent', 'Entity & Relationship', ents]].map(function (t) { return '<button type="button" role="tab" data-ctb="' + t[0] + '" aria-selected="' + (CT === t[0]) + '">' + t[1] + (t[2] !== '' ? ' <span class="cnt-chip">' + t[2] + '</span>' : '') + '</button>'; }).join('') + '</div></section>' +
@@ -280,7 +297,7 @@
             '<div class="chk-t">' + esc(c.h) + '</div><p class="chk-p">' + esc(c.t) + '</p><div class="chk-a"><button type="button" class="btn btn-g btn-sm" data-ckd="' + c.id + '">' + I('eye') + 'Detail</button>' + (edit ? '<button type="button" class="btn btn-g btn-sm" data-cke="' + c.id + '">' + I('edit') + 'Edit</button><button type="button" class="btn btn-g btn-sm btn-d" data-ckx="' + c.id + '">' + I('trash') + 'Delete</button>' : '') + '</div></div>';
         }).join('') || '<div class="empty sm">No chunks match.</div>';
       }
-      function draw() { var d = cur(); list(); frame(d); }
+      function draw() { frame(cur()); }
       function into(sel, box) { var el = main.querySelector(sel), b = main.querySelector(box); if (el && b) b.scrollTop = el.offsetTop - b.offsetTop - 12; }
       function pick(id, from) { CSEL = id; var d = cur(); segs(d); cards(d); if (from !== 'seg') into('[data-ps="' + id + '"]', '[data-sbox]'); if (from !== 'card') into('[data-ck="' + id + '"]', '[data-cbox]'); }
       /* every edit goes into the document's draft and the KB change log */
@@ -325,14 +342,13 @@
       APP.every(function () { var d = cur(); if (!root.isConnected || !d || !d.cjob) return; var sig = d.id + d.status + d.cstage; if (SIG && sig !== SIG) { SIG = sig; draw(); return; } SIG = sig; var bb = main.querySelector('.cc-bar'); if (bb && d.cstage === 'running') bb.outerHTML = bar(d, d.ver, 0); }, 1500);
       root.addEventListener('input', function (e) {
         var id = e.target.id, d = cur(), pos = e.target.selectionStart;
-        if (id === 'cc-q') { CQ = e.target.value; list(); return; }
         if (id === 'cc-pq') { CPQ = e.target.value; if (CT === 'parsed') main.querySelector('[data-pbox]').innerHTML = pblocks(d, blocks(d)); else segs(d); }
         if (id === 'cc-cq') { CHQ = e.target.value; cards(d); }
         if (id === 'cc-pq' || id === 'cc-cq') { var n = document.getElementById(id); n.focus(); n.setSelectionRange(pos, pos); }
       });
       root.addEventListener('click', function (e) {
         var b, d = cur();
-        if ((b = e.target.closest('[data-cd]'))) { CDOC = b.getAttribute('data-cd'); CSEL = null; PEDIT = null; CV = { q: '', i: 0, z: 100, p: 1 }; draw(); return; }
+        if ((b = e.target.closest('[data-ccsw]'))) return docPop(b);
         if ((b = e.target.closest('[data-ctb]'))) { CT = b.getAttribute('data-ctb'); PEDIT = null; frame(d); return; }
         if (e.target.closest('[data-cccmp]')) return compareDlg(d);
         if (e.target.closest('[data-ccchg]')) return changesDlg(d);
@@ -609,6 +625,11 @@
   var RUNS = [{ id: 'RUN-14', n: 'After v2.3', at: D.ago(4300), f: 1 }, { id: 'RUN-13', n: 'Baseline v2.2', at: D.ago(39500), f: 0.9 }], CURRUN = 'RUN-14';
   function apiN(id) { return D.APIS[id].n; }
   function evalHead(title, p, extra) { return L.head(title, p, extra + '<button type="button" class="btn btn-p" data-evrun>' + I('play') + 'Run evaluation</button>'); }
+  function scoreCustom() {
+    Object.keys(D.METRICS).forEach(function (api) { D.METRICS[api].filter(function (m) { return m.custom; }).forEach(function (m) {
+      D.QS.filter(function (q) { return q.api === api && Object.keys(q.m).length && q.m[m.id] == null; }).forEach(function (q, i) { var h = (q.id.charCodeAt(3) * 7 + i * 13 + m.n.length) % 30; q.m[m.id] = m.unit ? Math.round((0.6 + h / 10) * 10) / 10 : Math.min(1, (68 + h) / 100); });
+    }); });
+  }
   function runEval(k) {
     var ds0 = DS.filter(function (d) { return d.id === CURDS; })[0], nq = tcOf(CURDS).length;
     if (!nq) { U.toast(ds0.n + ' has no test cases to run yet'); return; }
@@ -616,7 +637,7 @@
     var p = 0, t = setInterval(function () {
       p += 10; var bar = sc.el.querySelector('[data-evp]'); if (!bar) return clearInterval(t);
       bar.style.width = p + '%'; sc.el.querySelector('[data-evt]').textContent = 'Test case ' + Math.max(1, Math.ceil(p / 100 * nq)) + ' of ' + nq;
-      if (p >= 100) { clearInterval(t); var id = 'RUN-' + (15 + RUNS.length - 2); RUNS.unshift({ id: id, n: 'Manual run', at: D.NOW.toISOString(), f: 1.02 }); CURRUN = id; sc.close(); D.ACT.unshift({ at: D.NOW.toISOString(), kb: k.id, by: D.ME, type: 'Evaluation', t: 'Ran evaluation ' + id }); U.toast(id + ' finished'); location.hash = 'kb-' + k.id + '-results'; APP.rerender(); }
+      if (p >= 100) { clearInterval(t); scoreCustom(); var id = 'RUN-' + (15 + RUNS.length - 2); RUNS.unshift({ id: id, n: 'Manual run', at: D.NOW.toISOString(), f: 1.02 }); CURRUN = id; sc.close(); D.ACT.unshift({ at: D.NOW.toISOString(), kb: k.id, by: D.ME, type: 'Evaluation', t: 'Ran evaluation ' + id }); U.toast(id + ' finished'); location.hash = 'kb-' + k.id + '-results'; APP.rerender(); }
     }, 220);
   }
   document.addEventListener('click', function (e) { if (e.target.closest('[data-evrun]')) { var m = /^#kb-([a-z0-9]+)/.exec(location.hash); runEval(APP.kb(m[1])); } });
@@ -642,15 +663,14 @@
   function dataset(r) {
     var k = r.kb, ed = L.canEdit(k), sel = {};
     var h = evalHead('Dataset & Test Cases', 'Test cases for each Evaluation API in Explorer, grouped into datasets. Open a test case to see its details.', ed ? '<button type="button" class="btn" data-dscreate aria-haspopup="menu">' + I('plus') + 'Create' + I('chevd') + '</button>' : '') +
-      '<div class="tabs" role="tablist" aria-label="Evaluation APIs" data-dstabs></div>' +
-      '<div class="toolbar"><select class="sel" id="ds-d" aria-label="Dataset"></select><label class="search"><span class="sr">Search questions</span>' + I('search') + '<input class="inp" id="ds-q" placeholder="Search questions" value="' + esc(DQ) + '"></label><span class="grow"></span><span class="muted sm" data-dsn></span></div>' +
+      '<div class="toolbar"><select class="sel" id="ds-a" aria-label="API">' + opts(Object.keys(D.APIS).map(function (a) { return [a, apiN(a)]; }), DAPI) + '</select><select class="sel" id="ds-d" aria-label="Dataset"></select><label class="search"><span class="sr">Search questions</span>' + I('search') + '<input class="inp" id="ds-q" placeholder="Search questions" value="' + esc(DQ) + '"></label><span class="grow"></span><span class="muted sm" data-dsn></span></div>' +
       '<div class="bulk" data-dsbulk hidden></div><div class="panel" data-dst></div>';
     return { html: h, mount: function (root) {
       var box = root.querySelector('[data-dst]'), bulk = root.querySelector('[data-dsbulk]'), dsel = root.querySelector('#ds-d');
       function draw() {
         var cur = curDs(DAPI), all = cur ? tcOf(cur) : [], q = norm(DQ.trim()), rows = all.filter(function (x) { return !q || norm(x.q).indexOf(q) !== -1; }), lr = cur && dsLast(cur);
         if (cur) CURDS = cur;
-        root.querySelector('[data-dstabs]').innerHTML = Object.keys(D.APIS).map(function (api) { return '<button type="button" role="tab" data-dsapi="' + api + '" aria-selected="' + (api === DAPI) + '">' + esc(apiN(api)) + ' <span class="cnt-chip">' + D.QS.filter(function (x) { return x.api === api; }).length + '</span></button>'; }).join('');
+        root.querySelector('#ds-a').value = DAPI;
         dsel.innerHTML = dsOf(DAPI).map(function (x) { return '<option value="' + x.id + '"' + (x.id === cur ? ' selected' : '') + '>' + esc(x.n) + ' · ' + x.ver + '</option>'; }).join('') || '<option>No datasets</option>';
         dsel.disabled = !cur;
         root.querySelector('[data-dsn]').textContent = cur ? all.length + ' test case' + (all.length === 1 ? '' : 's') + ' · ' + all.filter(function (x) { return x.gid; }).length + ' in Golden Set' + (lr ? ' · last run ' + lr.p + ' / ' + lr.n + ' passed' : '') : '';
@@ -668,6 +688,7 @@
       draw();
       root.querySelector('#ds-q').addEventListener('input', function (e) { DQ = e.target.value; draw(); });
       dsel.onchange = function (e) { DSEL[DAPI] = CURDS = e.target.value; sel = {}; draw(); };
+      root.querySelector('#ds-a').onchange = function (e) { DAPI = e.target.value; DQ = ''; root.querySelector('#ds-q').value = ''; sel = {}; draw(); };
       function createMenu(b) {
         var d = DS.filter(function (x) { return x.id === curDs(DAPI); })[0];
         U.menu(b, [{ h: apiN(DAPI) + (d ? ' · ' + d.n : '') }, { label: 'Create Dataset', icon: 'plus', fn: function () { dsDlg(DAPI, draw); } }, { label: 'Add Test Case', icon: 'edit', fn: function () { if (!d) { U.toast('Create a dataset for this API first'); dsDlg(DAPI, draw); return; } tcDlg(null, draw, d.id); } }, { label: 'Suggest Test Cases from Documents', icon: 'spark', fn: function () { if (!d) { U.toast('Create a dataset for this API first'); return; } var xs = (SUGS[DAPI] || []).filter(function (x) { return !D.QS.some(function (q) { return q.q === x.q; }) && !SUG.some(function (y) { return y.q === x.q; }); }).map(function (x) { return Object.assign({ api: DAPI, ds: d.id }, x); }); SUG = SUG.concat(xs); U.toast(xs.length ? xs.length + ' test case' + (xs.length > 1 ? 's' : '') + ' suggested. Review them above the table' : 'No new suggestions for this API'); draw(); } }]);
@@ -676,7 +697,6 @@
       root.addEventListener('click', function (e) {
         var b;
         if ((b = e.target.closest('[data-dscreate]'))) return createMenu(b);
-        if ((b = e.target.closest('[data-dsapi]'))) { DAPI = b.getAttribute('data-dsapi'); DQ = ''; root.querySelector('#ds-q').value = ''; sel = {}; draw(); return; }
         if (e.target.closest('[data-dsnew]')) return dsDlg(DAPI, draw);
         if ((b = e.target.closest('[data-sacc]'))) { var s = SUG.splice(+b.getAttribute('data-sacc'), 1)[0]; D.QS.push({ id: nextQ(), api: s.api, ds: s.ds, q: s.q, exp: s.exp, src: s.src, m: {} }); bumpDs(s.ds); U.toast('Test case added'); draw(); return; }
         if ((b = e.target.closest('[data-sdis]'))) { SUG.splice(+b.getAttribute('data-sdis'), 1); draw(); return; }
@@ -696,6 +716,16 @@
   }
   function tcTry(q, k) { API = q.api; PQ[API] = q.q; PRES[API] = null; location.hash = 'kb-' + k.id + '-playground'; }
   function tcDel(q, redraw) { var d = DS.filter(function (y) { return y.id === q.ds; })[0]; U.confirm({ title: 'Delete ' + q.id + '?', text: 'The test case is removed from ' + esc(d.n) + '.', ok: 'Delete', danger: true, fn: function () { setGold(q, false); D.QS.splice(D.QS.indexOf(q), 1); bumpDs(d.id); U.toast('Test case deleted'); redraw(); } }); }
+  /* last result: verdict, then one bar per measured metric with its threshold marked */
+  function lastRes(x, v, j) {
+    var ms = MS(x.api).filter(function (m) { return v[m.id] != null; }), rq = ms.filter(function (m) { return m.req; }), met = rq.filter(function (m) { return meets(m, v[m.id]); }).length;
+    return '<div class="lr-v ' + (j === 'Pass' ? 'ok' : j === 'Fail' ? 'err' : '') + '">' + I(j === 'Pass' ? 'check' : j === 'Fail' ? 'x' : 'alert') + '<b>' + (j === 'none' ? 'Not scored' : j === 'Pass' ? 'Passed' : 'Failed') + '</b><span class="sm muted">' + met + ' of ' + rq.length + ' required metrics met</span></div>' +
+      '<div class="lr">' + ms.map(function (m) {
+        var x0 = v[m.id], ok = meets(m, x0), c = ok ? 'ok' : m.req ? 'err' : 'warn';
+        var bar = m.unit ? '<span class="xs faint">needs ' + rule(m) + '</span>' : '<span class="lr-b"><i class="' + c + '" style="width:' + Math.round(x0 * 100) + '%"></i><em style="left:' + Math.round(m.th * 100) + '%" title="Threshold ' + rule(m) + '"></em></span>';
+        return '<div class="lr-r"><span class="sm">' + esc(m.n) + (m.req ? '' : ' <span class="xs faint">optional</span>') + '</span>' + bar + '<b class="sm lr-n ' + c + '">' + fmtM(m, x0) + '</b></div>';
+      }).join('') + '</div>';
+  }
   /* detail drawer: every field of one test case, with its Golden Set switch and last result */
   function tcView(id, redraw, ed, k, gold) {
     var x = D.QS.filter(function (y) { return y.id === id; })[0], d = DS.filter(function (y) { return y.id === x.ds; })[0];
@@ -704,7 +734,7 @@
       return '<section class="kc-is"><h3 class="kcf-gt">Test case</h3><dl class="kc-attrs ds-dl"><dt>Question</dt><dd>' + esc(x.q) + '</dd><dt>Expected answer</dt><dd>' + (x.exp ? esc(x.exp) : '<span class="faint">—</span>') + '</dd><dt>Expected source</dt><dd class="mono sm">' + (x.src ? esc(x.src) : '<span class="faint">—</span>') + '</dd></dl></section>' +
         '<section class="kc-is"><h3 class="kcf-gt">Tests</h3><dl class="kc-attrs ds-dl"><dt>API</dt><dd>' + esc(apiN(x.api)) + '<div class="xs faint mono">' + esc(D.APIS[x.api].path) + '</div></dd><dt>Dataset</dt><dd>' + esc(d.n) + ' <span class="ver">' + d.ver + '</span></dd></dl></section>' +
         '<section class="kc-is"><h3 class="kcf-gt">Golden Set</h3><div class="kcf-sw"><div class="grow"><label for="tc-g" style="font-weight:500">In Golden Set</label><div class="xs faint">' + (g ? 'Kept as ' + g.id + ' with its approved answer.' : 'Add it to keep evaluations consistent across versions.') + '</div></div><button type="button" class="switch" role="switch" id="tc-g" data-dsg="' + x.id + '" aria-checked="' + !!x.gid + '" aria-label="In Golden Set"' + (ed ? '' : ' disabled') + '></button></div></section>' +
-        '<section class="kc-is"><h3 class="kcf-gt">Last result</h3>' + (v ? '<div class="row" style="gap:8px;margin-bottom:8px">' + U.st(j === 'none' ? '' : j, j === 'none' ? 'Not scored' : j) + '<span class="xs faint">' + run.id + ' · ' + run.n + '</span></div><div class="mchips">' + MS(x.api).filter(function (m) { return v[m.id] != null; }).map(function (m) { var ok = meets(m, v[m.id]); return '<span class="mchip ' + (ok ? 'ok' : m.req ? 'err' : 'warn') + '">' + I(ok ? 'check' : m.req ? 'x' : 'alert') + esc(m.n) + ' <b>' + fmtM(m, v[m.id]) + '</b></span>'; }).join('') + '</div>' : '<p class="sm faint">Not evaluated yet. It runs with the next evaluation.</p>') + '</section>';
+        '<section class="kc-is"><h3 class="kcf-gt">Last result <span class="xs faint" style="text-transform:none;font-weight:400;letter-spacing:0">' + run.id + '</span></h3>' + (v ? lastRes(x, v, j) : '<p class="sm faint">Not evaluated yet. It runs with the next evaluation.</p>') + '</section>';
     }
     U.modal({ drawer: true, title: 'Test case ' + x.id, sub: esc(apiN(x.api)) + ' · ' + esc(d.n), body: '<div class="form" data-tcb>' + body() + '</div>',
       buttons: [{ label: 'Try in Explorer', fn: function () { tcTry(x, k); } }].concat(ed ? [{ label: 'Delete', cls: 'btn-g btn-d', fn: function () { tcDel(x, redraw); } }, { label: 'Edit', cls: 'btn-p', fn: function () { tcDlg(x.id, redraw); } }] : [{ label: 'Close' }]),
@@ -827,10 +857,10 @@
         all.forEach(function (q) { V[q.id] = vals(q, run); J[q.id] = judge(q, V[q.id]); });
         root.querySelector('[data-rtabs]').innerHTML = Object.keys(D.METRICS).map(function (api) { var S = sum(api); return '<button type="button" role="tab" data-rapi="' + api + '" aria-selected="' + (api === RAPI) + '">' + esc(apiN(api)) + (S.ok == null ? '' : U.st(S.ok ? 'Pass' : 'Fail', S.rate + '%')) + '</button>'; }).join('');
         var ms = MS(RAPI), qs = all.filter(function (q) { return q.api === RAPI; }), S = sum(RAPI);
-        var set = '<section class="panel"><div class="panel-h" style="flex-wrap:wrap;row-gap:8px"><div class="grow"><h2 class="sec">Metrics</h2><div class="xs faint">A question passes when every required metric meets its threshold.</div></div><label class="row sm" style="gap:8px">API passes at<select class="sel sel-sm" data-rtgt aria-label="Target pass rate">' + [60, 70, 75, 80, 85, 90, 95, 100].map(function (t) { return '<option value="' + t + '"' + (t === D.APIPASS[RAPI] ? ' selected' : '') + '>' + t + '%</option>'; }).join('') + '</select></label>' + (S.rate == null ? '' : '<span class="sm">Now <b>' + S.rate + '%</b></span>' + U.st(S.ok ? 'Pass' : 'Fail')) + '</div>' +
+        var set = '<section class="panel"><div class="panel-h" style="flex-wrap:wrap;row-gap:8px"><div class="grow"><h2 class="sec">Metrics</h2><div class="xs faint">A question passes when every required metric meets its threshold.</div></div><button type="button" class="btn btn-sm" data-madd>' + I('plus') + 'Add metric</button><label class="row sm" style="gap:8px">API passes at<select class="sel sel-sm" data-rtgt aria-label="Target pass rate">' + [60, 70, 75, 80, 85, 90, 95, 100].map(function (t) { return '<option value="' + t + '"' + (t === D.APIPASS[RAPI] ? ' selected' : '') + '>' + t + '%</option>'; }).join('') + '</select></label>' + (S.rate == null ? '' : '<span class="sm">Now <b>' + S.rate + '%</b></span>' + U.st(S.ok ? 'Pass' : 'Fail')) + '</div>' +
           '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Metric</th><th>Type</th><th class="n">Threshold</th><th class="n">Average</th><th>Status</th></tr></thead><tbody>' + ms.map(function (m) {
             var a = avg(m);
-            return '<tr class="click" data-rm="' + m.id + '"><td class="ttl" style="white-space:nowrap">' + esc(m.n) + '</td><td>' + (m.req ? '<span class="pill acc">Required</span>' : '<span class="muted sm">Optional</span>') + '</td><td class="n">' + rule(m) + '</td><td class="n">' + (a == null ? '—' : fmtM(m, Math.round(a * 100) / 100)) + '</td><td>' + mst(m, a) + '</td></tr>';
+            return '<tr class="click" data-rm="' + m.id + '"><td class="ttl" style="white-space:nowrap">' + esc(m.n) + (m.custom ? ' <span class="pill">Custom</span>' : '') + '</td><td>' + (m.req ? '<span class="pill acc">Required</span>' : '<span class="muted sm">Optional</span>') + '</td><td class="n">' + rule(m) + '</td><td class="n">' + (a == null ? '—' : fmtM(m, Math.round(a * 100) / 100)) + '</td><td>' + mst(m, a) + '</td></tr>';
           }).join('') + '</tbody></table></div></section>';
         var list = qs.filter(function (q) { return RF === 'all' || J[q.id] === RF; });
         var res = '<section class="panel"><div class="panel-h" style="flex-wrap:wrap;row-gap:8px"><div class="grow"><h2 class="sec">Results</h2><div class="xs faint">' + run.id + ' · ' + run.n + ' · ' + U.dtime(run.at) + (S.n ? ' · ' + S.p + ' of ' + S.n + ' passed' : '') + '</div></div><div class="seg" role="group" aria-label="Filter results">' + [['all', 'All'], ['Pass', 'Passed'], ['Fail', 'Failed']].map(function (f) { return '<button type="button" data-rf="' + f[0] + '" aria-pressed="' + (RF === f[0]) + '">' + f[1] + '</button>'; }).join('') + '</div></div>' +
@@ -841,13 +871,28 @@
         root.querySelector('[data-rs]').innerHTML = set + res;
       }
       function mDlg(m) {
-        var a = avg(m), n = all.filter(function (q) { return q.api === RAPI && V[q.id][m.id] != null; }).length;
-        U.modal({ drawer: true, title: m.n, sub: esc(apiN(RAPI)), body: '<div class="form"><p class="sm muted">' + esc(m.d) + (GT[m.id] ? ' Needs an expected answer in the test case.' : '') + '</p>' +
+        var add = !m, cu = add || m.custom, a = add ? null : avg(m), n = add ? 0 : all.filter(function (q) { return q.api === RAPI && V[q.id][m.id] != null; }).length;
+        if (add) m = { n: '', d: '', op: '>=', th: 0.8, req: false, by: 'LLM judge', custom: true };
+        var thv = m.unit ? m.th : Math.round(m.th * 100);
+        U.modal({ drawer: true, title: add ? 'Add metric' : m.n, sub: esc(apiN(RAPI)) + (cu ? ' · custom metric' : ''), body: '<div class="form">' +
+          (cu ? '<label class="fld">Name<input class="inp" id="mm-n" value="' + esc(m.n) + '" placeholder="e.g. Tone compliance"></label><label class="fld">Description<span class="hint">What a good score means</span><textarea class="ta" id="mm-d" placeholder="The answer uses the bank\'s formal tone.">' + esc(m.d) + '</textarea></label>' +
+            '<div class="form-2"><label class="fld">Measured by<select class="sel" id="mm-b">' + opts(['LLM judge', 'Compare with expected answer', 'Rule or script'], m.by) + '</select></label><label class="fld">Unit<select class="sel" id="mm-u"' + (add ? '' : ' disabled') + '>' + opts([['', 'Score (%)'], ['s', 'Seconds']], m.unit || '') + '</select></label></div>'
+            : '<p class="sm muted">' + esc(m.d) + (GT[m.id] ? ' Needs an expected answer in the test case.' : '') + '</p>') +
           '<div class="row"><div class="grow"><div style="font-weight:500">Required</div><div class="xs faint">A question fails when a required metric misses its threshold. Optional metrics only raise a warning.</div></div><button type="button" class="switch" role="switch" id="mm-r" aria-checked="' + !!m.req + '" aria-label="Required"></button></div>' +
-          '<label class="fld">Pass when the score is ' + (m.op === '<=' ? 'at most' : 'at least') + '<select class="sel" id="mm-t">' + thOpts(m) + '</select></label>' +
-          '<section class="kc-is"><h3 class="kcf-gt">In ' + run.id + '</h3><dl class="kc-attrs ds-dl"><dt>Average</dt><dd>' + (a == null ? '—' : fmtM(m, Math.round(a * 100) / 100)) + '</dd><dt>Status</dt><dd>' + mst(m, a) + '</dd><dt>Questions measured</dt><dd>' + n + '</dd></dl></section></div>',
-          buttons: [{ label: 'Cancel' }, { label: 'Save', cls: 'btn-p', fn: function (sc) { m.req = sc.querySelector('#mm-r').getAttribute('aria-checked') === 'true'; m.th = +sc.querySelector('#mm-t').value; U.toast('Metric updated. Results re-scored'); draw(); } }],
-          mount: function (sc) { sc.querySelector('#mm-r').onclick = function (e) { var b = e.currentTarget; b.setAttribute('aria-checked', b.getAttribute('aria-checked') !== 'true'); }; } });
+          '<div class="form-2"><label class="fld">Pass when<select class="sel" id="mm-o"' + (cu ? '' : ' disabled') + '>' + opts([['>=', 'Score is at least'], ['<=', 'Score is at most']], m.op) + '</select></label><label class="fld">Threshold<span class="row" style="gap:6px"><input class="inp" style="flex:1;min-width:0" type="number" id="mm-t" min="0" step="' + (m.unit ? '0.1' : '1') + '"' + (m.unit ? '' : ' max="100"') + ' value="' + thv + '"><span class="sm faint" data-mmu>' + (m.unit ? 's' : '%') + '</span></span></label></div>' +
+          (add ? '<p class="xs faint">The metric is scored from the next evaluation run.</p>' : '<section class="kc-is"><h3 class="kcf-gt">In ' + run.id + '</h3><dl class="kc-attrs ds-dl"><dt>Average</dt><dd>' + (a == null ? '—' : fmtM(m, Math.round(a * 100) / 100)) + '</dd><dt>Status</dt><dd>' + mst(m, a) + '</dd><dt>Questions measured</dt><dd>' + n + '</dd></dl></section>') + '</div>',
+          buttons: (cu && !add ? [{ label: 'Delete', cls: 'btn-g btn-d', fn: function () { U.confirm({ title: 'Delete metric?', text: '"' + esc(m.n) + '" is removed from ' + esc(apiN(RAPI)) + ' and from its results.', ok: 'Delete', danger: true, fn: function () { var L0 = D.METRICS[RAPI]; L0.splice(L0.indexOf(m), 1); U.toast('Metric deleted'); draw(); } }); } }] : []).concat([{ label: 'Cancel' }, { label: add ? 'Add metric' : 'Save', cls: 'btn-p', fn: function (sc) {
+            if (cu && !U.need(sc, '#mm-n', 'Name the metric.')) return false;
+            var t = parseFloat(sc.querySelector('#mm-t').value);
+            if (cu) { m.n = sc.querySelector('#mm-n').value.trim(); m.d = sc.querySelector('#mm-d').value.trim(); m.by = sc.querySelector('#mm-b').value; m.op = sc.querySelector('#mm-o').value; if (add) { m.unit = sc.querySelector('#mm-u').value || undefined; m.id = 'cm' + Date.now() % 100000; D.METRICS[RAPI].push(m); } }
+            if (!isNaN(t)) m.th = m.unit ? t : Math.max(0, Math.min(100, t)) / 100;
+            m.req = sc.querySelector('#mm-r').getAttribute('aria-checked') === 'true';
+            U.toast(add ? 'Metric added. It is scored from the next run' : 'Metric updated. Results re-scored'); draw();
+          } }]),
+          mount: function (sc) {
+            sc.querySelector('#mm-r').onclick = function (e) { var b = e.currentTarget; b.setAttribute('aria-checked', b.getAttribute('aria-checked') !== 'true'); };
+            var u = sc.querySelector('#mm-u'); if (u && add) u.onchange = function () { var s1 = u.value === 's', t = sc.querySelector('#mm-t'); sc.querySelector('[data-mmu]').textContent = s1 ? 's' : '%'; t.step = s1 ? '0.1' : '1'; t.value = s1 ? 2 : 80; if (s1) t.removeAttribute('max'); else t.max = 100; sc.querySelector('#mm-o').value = s1 ? '<=' : '>='; };
+          } });
       }
       draw();
       root.querySelector('#rn').onchange = function (e) { CURRUN = e.target.value; draw(); };
@@ -855,6 +900,7 @@
       root.addEventListener('click', function (e) {
         var b;
         if ((b = e.target.closest('[data-rapi]'))) { RAPI = b.getAttribute('data-rapi'); RF = 'all'; draw(); return; }
+        if (e.target.closest('[data-madd]')) return mDlg(null);
         if ((b = e.target.closest('[data-rm]'))) return mDlg(MS(RAPI).filter(function (m) { return m.id === b.getAttribute('data-rm'); })[0]);
         if ((b = e.target.closest('[data-rf]'))) { RF = b.getAttribute('data-rf'); draw(); return; }
         if ((b = e.target.closest('[data-rq]'))) {

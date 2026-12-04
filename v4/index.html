@@ -461,15 +461,17 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 2px; border-radi
 .pp-go { margin-top: 6px; } .pp-grp > .pp-b > .row .pp-go { margin-top: 0; }
 
 /* content & chunks */
-.cc { display: grid; grid-template-columns: 272px minmax(0, 1fr); gap: 16px; align-items: start; }
-.cc-docs { position: sticky; top: 16px; display: flex; flex-direction: column; max-height: calc(100vh - 120px); overflow: hidden; }
-.cc-dh { display: flex; flex-direction: column; gap: 10px; padding: 14px 14px 12px; border-bottom: 1px solid var(--line); }
-.cc-dh .search { width: 100%; }
-.cc-dl { overflow: auto; }
-.cc-dl .li { padding: 10px 14px; gap: 10px; align-items: flex-start; text-align: left; }
-.cc-dl .li.is-sel { background: var(--accent-soft); } .cc-dl .li.is-sel .cc-dn { font-weight: 600; }
-.cc-dn { font-weight: 500; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .cc-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); vertical-align: middle; margin-left: 2px; }
+.cc-sw { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; margin: -3px -6px; padding: 3px 6px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cc-sw:hover { background: var(--hover); } .cc-sw > svg { width: 16px; height: 16px; flex: none; color: var(--fg-3); }
+.lr-v { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border-radius: 8px; background: var(--sunken); margin-bottom: 10px; }
+.lr-v svg { width: 16px; height: 16px; } .lr-v.ok { background: var(--ok-soft); } .lr-v.ok svg, .lr-v.ok b { color: var(--ok); } .lr-v.err { background: var(--err-soft); } .lr-v.err svg, .lr-v.err b { color: var(--err); }
+.lr { display: flex; flex-direction: column; gap: 8px; }
+.lr-r { display: grid; grid-template-columns: minmax(0, 1fr) 110px 52px; align-items: center; gap: 10px; }
+.lr-b { position: relative; height: 6px; border-radius: 3px; background: var(--sunken); }
+.lr-b i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--ok); } .lr-b i.err { background: var(--err); } .lr-b i.warn { background: var(--warn); }
+.lr-b em { position: absolute; top: -3px; width: 2px; height: 12px; margin-left: -1px; background: var(--fg-2); border-radius: 1px; }
+.lr-n { text-align: right; font-variant-numeric: tabular-nums; } .lr-n.err { color: var(--err); } .lr-n.warn { color: var(--warn); }
 .cc-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .cc-head { padding: 0 18px; }
 .cc-hr { display: flex; gap: 12px; align-items: flex-start; padding: 16px 0 12px; }
@@ -612,7 +614,6 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 2px; border-radi
 .kc-tbl tr.is-off td { opacity: .55; }
 .kc-tbl .ttl { display: block; min-width: 120px; } .kc-tbl .ttl .tdot { margin-right: 6px; }
 .kc-tbl td.sm .trunc { max-width: 150px !important; }
-.kc-sep { width: 1px; height: 24px; background: var(--line); }
 .modal.wide:has(.kc-big) { width: min(1100px, calc(100vw - 32px)); } .kc-big .gwrap svg { max-height: 70vh; }
 .kc-gp { position: sticky; top: 16px; display: flex; flex-direction: column; max-height: calc(100vh - 120px); overflow: auto; }
 .kc-gb { padding: 12px 14px; }
@@ -810,7 +811,7 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 2px; border-radi
 @media (max-width: 1080px) {
   .pg-res, .vsplit, .jv.has-side, .cc, .cc-2, .kc-split { grid-template-columns: minmax(0, 1fr); }
   .kc-gp { position: static; max-height: none; } .kc-tbl { max-height: 520px; min-height: 0; }
-  .cc-docs { position: static; max-height: 300px; } .cc-box, .dv.is-box .dv-pages { height: auto; max-height: 520px; min-height: 0; }
+  .cc-box, .dv.is-box .dv-pages { height: auto; max-height: 520px; min-height: 0; }
   .jv-side { position: static; max-height: none; }
   .jsum { grid-template-columns: repeat(3, minmax(0, 1fr)); } .jsum > div:nth-child(4) { border-left: 0; } .jsum > div:nth-child(n+4) { border-top: 1px solid var(--line); }
   .split, .grid-32, .grid-11, .att-row.c2, .att-row.c3 { grid-template-columns: minmax(0, 1fr); }
