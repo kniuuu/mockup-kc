@@ -200,7 +200,7 @@
       if ((b = e.target.closest('[data-ked]'))) return delTriple(k, l, b.getAttribute('data-ked'), redraw);
       if ((b = e.target.closest('[data-kgo]'))) { KC.sel = { t: 'n', id: b.getAttribute('data-kgo') }; redraw(); return; }
       if (e.target.closest('[data-kdx]')) { KC.sel = null; redraw(); return; }
-      if (e.target.closest('[data-kexp]')) { var big = body.querySelector('.kc-gb').cloneNode(true); U.modal({ wide: true, title: 'Graph preview · ' + LAYERS[l] + ' layer', sub: gn.length + ' entities · ' + es.length + ' relationships', body: '<div class="kc-big">' + big.innerHTML + '</div>' }); return; }
+      if (e.target.closest('[data-kexp]')) { var big = body.querySelector('.kc-gb').cloneNode(true); var bg = big.querySelector('[data-graph]'); if (bg) U.gzReset(bg); U.modal({ wide: true, title: 'Graph preview · ' + LAYERS[l] + ' layer', sub: gn.length + ' entities · ' + es.length + ' relationships', body: '<div class="kc-big">' + big.innerHTML + '</div>' }); return; }
       if ((b = e.target.closest('[data-ke]'))) { var id = b.getAttribute('data-ke'); KC.sel = KC.sel && KC.sel.id === id ? null : { t: 'e', id: id }; redraw(); }
     };
     var cur = body.querySelector('tr.is-sel'); if (cur) { var box = body.querySelector('.kc-tbl'); if (cur.offsetTop < box.scrollTop + 40 || cur.offsetTop > box.scrollTop + box.clientHeight - 40) box.scrollTop = cur.offsetTop - 80; }
@@ -211,7 +211,7 @@
       var n = byId(l, sel.id); if (!n) return '';
       var at = attrs(l, tn(l, n)), es = G(l).edges.filter(function (e) { return e.s === n.id || e.o === n.id; });
       return '<div class="kc-dh"><span class="tdot ' + tk(l, tn(l, n)) + '"></span><div class="grow" style="min-width:0"><div class="xs faint">' + esc(tn(l, n)) + ' · entity</div><b>' + esc(n.n) + '</b></div>' + (ed ? '<button type="button" class="btn btn-sm" data-kar="' + n.id + '" title="Add a relationship from this entity">' + I('plus') + 'Relationship</button><button type="button" class="btn btn-sm" data-ken="' + n.id + '">' + I('edit') + 'Edit</button>' : '') + '<button type="button" class="btn btn-g btn-i btn-sm" data-kdx aria-label="Clear selection">' + I('x') + '</button></div>' +
-        '<dl class="kc-attrs">' + (at.length ? at.map(function (a) { var v = n.a && n.a[a[0]]; return '<dt>' + esc(a[0]) + (a[2] ? ' <span class="faint">· from ' + esc(a[2]) + '</span>' : '') + '</dt><dd>' + (v ? esc(v) : '<span class="kc-miss">Empty · reported in AI Issues</span>') + '</dd>'; }).join('') : '<dt>Attributes</dt><dd class="faint">None defined for this type</dd>') + '<dt>Source</dt><dd><a class="lnk" href="#kb-' + k.id + '-doc-' + n.doc + '">' + esc(L.docName(n.doc)) + '</a>' + (n.ch ? ' · <span class="mono">' + n.ch + '</span>' : '') + '</dd></dl>' +
+        '<dl class="kc-attrs">' + (at.length ? at.map(function (a) { var v = n.a && n.a[a[0]]; return '<dt>' + esc(a[0]) + (a[2] ? ' <span class="faint">· from ' + esc(a[2]) + '</span>' : '') + '</dt><dd>' + (v ? esc(v) : '<span class="kc-miss">Empty</span>') + '</dd>'; }).join('') : '<dt>Attributes</dt><dd class="faint">None defined for this type</dd>') + '<dt>Source</dt><dd><a class="lnk" href="#kb-' + k.id + '-doc-' + n.doc + '">' + esc(L.docName(n.doc)) + '</a>' + (n.ch ? ' · <span class="mono">' + n.ch + '</span>' : '') + '</dd></dl>' +
         '<div class="xs faint" style="margin-top:8px">' + es.length + ' relationship' + (es.length === 1 ? '' : 's') + '</div>';
     }
     var e = G(l).edges.filter(function (x) { return x.id === sel.id; })[0]; if (!e) return '';
@@ -268,7 +268,7 @@
   function attrGroups(l, type, vals) {
     var at = attrs(l, type); if (!at.length) return grp('Attributes', '<p class="sm faint wide">The Entity Type "' + esc(type) + '" defines no attributes.</p>');
     var row = function (x) { return fld(x[0], { dt: x[1], wide: WIDE[x[0]], for: 'f-ea-' + esc(x[0]).replace(/\W/g, '_'), ctl: ctl(l, type, x, (vals || {})[x[0]], 'ea') }); };
-    var gs = GROUPS[l + '|' + type], note = 'Empty values are reported in AI Issues';
+    var gs = GROUPS[l + '|' + type], note = 'Empty values are flagged for review';
     if (gs) return gs.map(function (g) { return grp(g[0], at.filter(function (x) { return g[1].indexOf(x[0]) !== -1; }).map(row).join('')); }).join('');
     var own = at.filter(function (x) { return !x[2]; }), from = {};
     at.filter(function (x) { return x[2]; }).forEach(function (x) { (from[x[2]] = from[x[2]] || []).push(x); });
@@ -412,7 +412,7 @@
     var gsel = S ? (S.t === 'tri' ? { t: 'e', id: 'r' + S.i } : { t: 'n', id: 'T:' + S.id }) : null;
     var pv = U.graph({ nodes: tnodes, edges: tedges, w: 760, h: 420, sel: gsel, onSelect: function (t, id) { if (t === 'n') { KC.osec = 'ent'; KC.osel = { t: 'ent', id: id.slice(2) }; } else if (/^r\d+$/.test(id)) { KC.osec = 'tri'; KC.osel = { t: 'tri', i: +id.slice(1) }; } redraw(); } });
     body.innerHTML = tb + '<div class="kc-split"><section class="panel kc-tp">' + table + '</section>' +
-      '<aside class="panel kc-gp"><div class="cc-ph"><b class="grow">' + (S ? 'Detail inspector' : 'Ontology preview') + '</b><span class="xs faint">' + O.ents.length + ' entity types · ' + O.triples.length + ' triples</span></div>' +
+      '<aside class="panel kc-gp"><div class="cc-ph"><b class="grow">' + (S ? 'Detail inspector' : 'Ontology preview') + '</b><span class="xs faint">' + O.ents.length + ' entity types · ' + O.triples.length + ' triples</span><button type="button" class="btn btn-g btn-i btn-sm" data-koexp aria-label="Expand graph" title="Expand">' + I('ext') + '</button></div>' +
       (S ? '<div class="kc-det kc-insp">' + inspector(k, l, ed, S, cnt, ninst) + '</div>' : '') +
       '<div class="kc-gb' + (S ? ' is-sub' : '') + '">' + (S ? '<div class="xs faint" style="margin-bottom:6px">Ontology preview</div>' : '') + pv.html + '<div class="kc-leg"><span><i class="lg-line"></i>Triple</span><span><i class="lg-line dash"></i>Inherits from</span><span><span class="tdot k5" style="opacity:.45"></span>Inactive</span></div></div>' +
       (!S ? '<div class="empty sm" style="padding:0 14px 14px"><span>Select ' + (sec === 'ent' ? 'an entity type' : 'a triple') + ' to see its complete details.</span></div>' : '') +
@@ -429,6 +429,7 @@
     }
     body.onclick = function (e) {
       var b;
+      if (e.target.closest('[data-koexp]')) { var og = body.querySelector('.kc-gb [data-graph]').cloneNode(true); U.modal({ wide: true, title: 'Ontology preview · ' + LAYERS[l] + ' layer', sub: O.ents.length + ' entity types · ' + O.triples.length + ' triples', body: '<div class="kc-big"></div>' }); var hb = document.querySelector('.modal .kc-big'); if (hb) { U.gzReset(og); hb.appendChild(og); } return; }
       if ((b = e.target.closest('[data-kos]'))) { KC.osec = b.getAttribute('data-kos'); KC.osel = null; redraw(); return; }
       if (e.target.closest('[data-koaddn]')) return entTypeDlg(k, l, null, redraw);
       if (e.target.closest('[data-koadde]')) return relTypeDlg(k, l, null, redraw);
@@ -454,14 +455,14 @@
       return '<div class="kc-dh"><span class="tdot ' + tk(l, t.n) + '"></span><div class="grow" style="min-width:0"><div class="xs faint">Entity Type · ' + LAYERS[l] + ' layer' + (t.sys ? ' · system type' : '') + '</div><b>' + esc(t.n) + '</b></div>' + (ed ? '<button type="button" class="btn btn-sm" data-koen="' + esc(t.n) + '">' + I('edit') + 'Edit</button>' : '') + close + '</div>' +
         sec('Overview', '<dl class="kc-attrs"><dt>Description</dt><dd>' + (t.d ? esc(t.d) : '<span class="faint">—</span>') + '</dd><dt>Status</dt><dd>' + U.st(t.active === false ? 'Inactive' : 'Active') + '</dd><dt>PII</dt><dd>' + (t.pii ? '<span class="pill warn kc-pii">PII</span> Values masked for roles without PII access' : 'No') + '</dd><dt>Instances</dt><dd>' + ninst(t.n) + '</dd></dl>') +
         sec('Inheritance', '<dl class="kc-attrs"><dt>Inherits from</dt><dd>' + ((t.parents || []).length ? t.parents.map(function (p) { return '<button type="button" class="lnk" data-kogo="' + esc(p) + '">' + esc(p) + '</button>'; }).join(', ') : '<span class="faint">—</span>') + '</dd><dt>Inherited by</dt><dd>' + (kids.length ? kids.map(function (p) { return '<button type="button" class="lnk" data-kogo="' + esc(p) + '">' + esc(p) + '</button>'; }).join(', ') : '<span class="faint">—</span>') + '</dd></dl>') +
-        sec('Attributes · ' + at.length, ptable(at, true) + '<p class="xs faint" style="margin-top:6px">Empty values on instances are reported in AI Issues.</p>') +
+        sec('Attributes · ' + at.length, ptable(at, true) + '<p class="xs faint" style="margin-top:6px">Empty values on instances are flagged for review.</p>') +
         sec('Used in triples · ' + used.length, used.length ? '<div class="kc-ul">' + used.map(function (y) { return '<button type="button" class="kc-tn lnk-row" data-kogt="' + y.i + '">' + esc(y.x[0]) + '<span class="pill acc">' + esc(y.x[1]) + '</span>' + esc(y.x[2]) + '</button>'; }).join('') + '</div>' : '<p class="sm faint">Not used in any triple</p>');
     }
     var tr = O.triples[S.i], rt = rel(l, tr[1]) || { n: tr[1], d: '', props: [], active: true }, same = O.triples.map(function (x, i) { return { x: x, i: i }; }).filter(function (y) { return y.x[1] === tr[1] && y.i !== S.i; });
     return '<div class="kc-dh"><span class="pill acc">' + esc(tr[1]) + '</span><div class="grow" style="min-width:0"><div class="xs faint">Triple · ' + LAYERS[l] + ' layer' + (rt.sys ? ' · system type' : '') + '</div><b class="sm">' + esc(tr.join(' → ')) + '</b></div>' + (ed ? '<button type="button" class="btn btn-sm" data-koe="' + S.i + '">' + I('edit') + 'Edit</button>' : '') + close + '</div>' +
       sec('Overview', '<dl class="kc-attrs"><dt>Relationship</dt><dd>' + esc(rt.n) + '</dd><dt>Description</dt><dd>' + (rt.d ? esc(rt.d) : '<span class="faint">—</span>') + '</dd><dt>Status</dt><dd>' + U.st(rt.active === false ? 'Inactive' : 'Active') + '</dd><dt>Instances</dt><dd>' + cnt(tr) + '</dd></dl>') +
       sec('Constraints', '<dl class="kc-attrs"><dt>Source entity type</dt><dd><button type="button" class="lnk" data-kogo="' + esc(tr[0]) + '"><span class="tdot ' + tk(l, tr[0]) + '"></span>' + esc(tr[0]) + '</button></dd><dt>Target entity type</dt><dd><button type="button" class="lnk" data-kogo="' + esc(tr[2]) + '"><span class="tdot ' + tk(l, tr[2]) + '"></span>' + esc(tr[2]) + '</button></dd></dl>') +
-      sec('Relationship properties · ' + rt.props.length, ptable(rt.props) + '<p class="xs faint" style="margin-top:6px">Empty values on instances are reported in AI Issues.</p>') +
+      sec('Relationship properties · ' + rt.props.length, ptable(rt.props) + '<p class="xs faint" style="margin-top:6px">Empty values on instances are flagged for review.</p>') +
       (same.length ? sec('Same relationship in other triples', '<div class="kc-ul">' + same.map(function (y) { return '<button type="button" class="kc-tn lnk-row" data-kogt="' + y.i + '">' + esc(y.x[0]) + '<span class="pill acc">' + esc(y.x[1]) + '</span>' + esc(y.x[2]) + '</button>'; }).join('') + '</div>') : '');
   }
   function propRows(list) { return (list.length ? list : [['', 'Text']]).map(function (p) { return '<div class="kc-arow" data-arow><input class="inp inp-sm grow" placeholder="Name" value="' + esc(p[0]) + '" aria-label="Attribute name"><select class="sel sel-sm" aria-label="Data type">' + opts(ODT, p[1]) + '</select><button type="button" class="btn btn-g btn-i btn-sm" data-arm aria-label="Remove">' + I('x') + '</button></div>'; }).join(''); }
@@ -485,7 +486,7 @@
       grp('Status', sw('et-a', t ? t.active !== false : true, 'Active', 'Inactive types are kept but not extracted or used in validation') + sw('et-p', t && t.pii, 'PII', 'Values are personal data: masked in Explorer and the APIs for roles without PII access')) +
       grp('Inheritance', '<div class="fld wide"><span class="kcf-h" style="margin-bottom:6px">Choose existing Entity Types. Their attributes are inherited.</span><div class="kc-par">' + (O.ents.filter(function (x) { return !t || x.n !== t.n; }).map(function (x) { return '<button type="button" class="gchip" data-par="' + esc(x.n) + '" aria-pressed="' + !!(t && t.parents && t.parents.indexOf(x.n) !== -1) + '"><span class="tdot ' + tk(l, x.n) + '"></span>' + esc(x.n) + '</button>'; }).join('') || '<span class="sm faint">No other types yet</span>') + '</div>' +
         (inh.length ? '<div class="kc-inh" style="margin-top:10px">' + inh.map(function (a) { return '<span class="tag">' + esc(a[0]) + ' · ' + a[1] + ' <span class="faint">from ' + esc(a[2]) + '</span></span>'; }).join('') + '</div>' : '') + '</div>') +
-      grp('Attributes', rowsFld('Attributes', 'Every instance of this type gets a value for each attribute when the pipeline runs. Empty values are reported in AI Issues.', t ? t.props : [], 'Add attribute')) + '</div>',
+      grp('Attributes', rowsFld('Attributes', 'Every instance of this type gets a value for each attribute when the pipeline runs. Empty values are flagged for review.', t ? t.props : [], 'Add attribute')) + '</div>',
       buttons: [{ label: 'Cancel' }].concat(t && !sys ? [{ label: 'Delete type', cls: 'btn-g btn-d', fn: function () { setTimeout(function () { U.confirm({ title: 'Delete ' + esc(t.n) + '?', text: 'The type and the triples that use it are removed from the ontology.', ok: 'Delete', danger: true, fn: function () { O.ents.splice(O.ents.indexOf(t), 1); O.triples = O.triples.filter(function (x) { return x[0] !== t.n && x[2] !== t.n; }); O.ents.forEach(function (x) { x.parents = (x.parents || []).filter(function (p) { return p !== t.n; }); }); KC.osel = null; ontTrack(k, l, 'Deleted', 'Entity type ' + t.n); U.toast('Entity type deleted'); redraw(); } }); }); } }] : []).concat([{ label: t ? 'Save' : 'Add Entity Type', cls: 'btn-p', fn: function (sc) {
         var nm = sc.querySelector('#et-n').value.trim();
         if (!nm) { ferr(sc, 'n', 'Name is required.'); return false; }
@@ -510,7 +511,7 @@
         '<div class="kcf-h wide" data-rtsum></div>' +
         fld('Description', { wide: true, for: 'rt-d', ctl: '<textarea class="ta" id="rt-d" rows="2">' + esc(rt ? rt.d : '') + '</textarea>' })) +
       grp('Status', sw('rt-a', rt ? rt.active !== false : true, 'Active', 'Inactive relationships are not extracted')) +
-      grp('Relationship properties', rowsFld('Relationship properties', 'Every relationship of this triple gets a value for each property when the pipeline runs. Empty values are reported in AI Issues.', rt ? rt.props : [], 'Add property')) + '</div>',
+      grp('Relationship properties', rowsFld('Relationship properties', 'Every relationship of this triple gets a value for each property when the pipeline runs. Empty values are flagged for review.', rt ? rt.props : [], 'Add property')) + '</div>',
       buttons: [{ label: 'Cancel' }, { label: tr ? 'Save' : 'Add Triple', cls: 'btn-p', fn: function (sc) {
         var nm = sc.querySelector('#rt-n').value.trim(), ss = picked(sc, 's'), os = picked(sc, 'o');
         ferr(sc, 'n', nm ? '' : 'Relationship is required.'); ferr(sc, 's', ss.length ? '' : 'Choose at least one source entity type.'); ferr(sc, 'o', os.length ? '' : 'Choose at least one target entity type.');

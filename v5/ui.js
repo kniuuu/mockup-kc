@@ -185,7 +185,8 @@
       s += '<g class="g-node ' + (n.k || '') + (on ? ' is-sel' : '') + '" data-gn="' + n.id + '" tabindex="0" role="button" aria-label="' + esc(n.n) + '"><circle cx="' + n.x + '" cy="' + n.y + '" r="' + r + '"/><text x="' + n.x + '" y="' + (n.y + r + 14) + '" text-anchor="middle">' + esc(n.n.length > 30 ? n.n.slice(0, 29) + '…' : n.n) + '</text></g>';
     });
     s += '<line class="g-drag" data-gd x1="0" y1="0" x2="0" y2="0" style="display:none"/></svg>';
-    var html = '<div class="gwrap' + (o.link ? ' is-link' : '') + '" data-graph>' + s + (o.link ? '<div class="gtip">Drag from one entity to another to create a relationship</div>' : '') + '</div>';
+    var zb = '<div class="gzoom" role="group" aria-label="Zoom"><button type="button" data-gz="out" aria-label="Zoom out" title="Zoom out">−</button><span data-gzv>100%</span><button type="button" data-gz="in" aria-label="Zoom in" title="Zoom in">+</button><button type="button" data-gz="fit" aria-label="Reset zoom" title="Reset zoom">' + I('refresh') + '</button></div>';
+    var html = '<div class="gwrap' + (o.link ? ' is-link' : '') + '" data-graph>' + s + zb + (o.link ? '<div class="gtip">Drag from one entity to another to create a relationship</div>' : '') + '</div>';
     function mount(root) {
       var wrap = root.querySelector('[data-graph]'); if (!wrap) return;
       var svg = wrap.querySelector('svg'), line = svg.querySelector('[data-gd]'), from = null;
@@ -212,6 +213,42 @@
     }
     return { html: html, mount: mount };
   }
+  /* graph zoom and pan, delegated so it also works on graphs copied into the expanded view */
+  function gzVB(svg) { if (!svg.dataset.vb) svg.dataset.vb = svg.getAttribute('viewBox'); return svg.getAttribute('viewBox').split(' ').map(Number); }
+  function gzSet(svg, vb) {
+    var b = svg.dataset.vb.split(' ').map(Number), z = b[2] / vb[2];
+    svg.setAttribute('viewBox', vb.map(function (v) { return Math.round(v * 10) / 10; }).join(' '));
+    var w = svg.closest('.gwrap'), l = w && w.querySelector('[data-gzv]'); if (l) l.textContent = Math.round(z * 100) + '%';
+    if (w) w.classList.toggle('is-z', z > 1.01);
+  }
+  function gzStep(svg, f, cx, cy) {
+    var vb = gzVB(svg), b = svg.dataset.vb.split(' ').map(Number), z = b[2] / vb[2], nz = Math.max(.5, Math.min(4, z * f)), k = z / nz;
+    if (cx == null) { cx = vb[0] + vb[2] / 2; cy = vb[1] + vb[3] / 2; }
+    gzSet(svg, [cx - (cx - vb[0]) * k, cy - (cy - vb[1]) * k, vb[2] * k, vb[3] * k]);
+  }
+  function gzReset(wrap) { var svg = wrap.querySelector('svg'); if (svg && svg.dataset.vb) gzSet(svg, svg.dataset.vb.split(' ').map(Number)); }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-gz]'); if (!b) return;
+    var svg = b.closest('.gwrap').querySelector('svg'), a = b.getAttribute('data-gz'); gzVB(svg);
+    if (a === 'fit') gzSet(svg, svg.dataset.vb.split(' ').map(Number)); else gzStep(svg, a === 'in' ? 1.25 : .8);
+  });
+  document.addEventListener('wheel', function (e) {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    var svg = e.target.closest && e.target.closest('.gwrap svg'); if (!svg) return;
+    e.preventDefault(); gzVB(svg);
+    var p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; p = p.matrixTransform(svg.getScreenCTM().inverse());
+    gzStep(svg, e.deltaY < 0 ? 1.15 : 1 / 1.15, p.x, p.y);
+  }, { passive: false });
+  var gzPan = null;
+  document.addEventListener('pointerdown', function (e) {
+    var svg = e.target.closest && e.target.closest('.gwrap svg'); if (!svg || e.target.closest('[data-gn],[data-ge]')) return;
+    gzVB(svg); gzPan = { svg: svg, x: e.clientX, y: e.clientY, vb: svg.getAttribute('viewBox').split(' ').map(Number) }; svg.closest('.gwrap').classList.add('is-pan');
+  });
+  document.addEventListener('pointermove', function (e) {
+    if (!gzPan) return;
+    var s = gzPan.vb[2] / gzPan.svg.clientWidth; gzSet(gzPan.svg, [gzPan.vb[0] - (e.clientX - gzPan.x) * s, gzPan.vb[1] - (e.clientY - gzPan.y) * s, gzPan.vb[2], gzPan.vb[3]]);
+  });
+  document.addEventListener('pointerup', function () { if (gzPan) { gzPan.svg.closest('.gwrap').classList.remove('is-pan'); gzPan = null; } });
   /* lay nodes on a circle when they have no coordinates */
   function ring(nodes, w, h) {
     var cx = w / 2, cy = h / 2, R = Math.min(w, h) / 2 - 50;
@@ -220,5 +257,5 @@
   }
 
   function closeAll() { while (stack.length) stack[stack.length - 1].close(); }
-  window.UI = { closeAll: closeAll, I: I, esc: esc, rel: rel, date: date, dtime: dtime, num: num, pct: pct, user: user, av: av, who: who, st: st, load: load, save: save, toast: toast, menu: menu, closeMenu: closeMenu, modal: modal, confirm: confirmDlg, need: need, pager: pager, graph: graph, ring: ring, initials: initials };
+  window.UI = { closeAll: closeAll, I: I, esc: esc, rel: rel, date: date, dtime: dtime, num: num, pct: pct, user: user, av: av, who: who, st: st, load: load, save: save, toast: toast, menu: menu, closeMenu: closeMenu, modal: modal, confirm: confirmDlg, need: need, pager: pager, graph: graph, gzReset: gzReset, ring: ring, initials: initials };
 })();

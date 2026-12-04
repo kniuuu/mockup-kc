@@ -17,7 +17,7 @@
     { h: 'Workspace' },
     { id: 'overview', l: 'Overview', i: 'grid' }, { id: 'sources', l: 'Sources', i: 'file' }, { id: 'construction', l: 'Construction', i: 'layers' },
     { h: 'Knowledge management' },
-    { g: 'quality', l: 'Quality', i: 'shieldc', kids: [['content', 'Content & Chunks'], ['correction', 'Knowledge Correction'], ['issues', 'AI Issues']] },
+    { g: 'quality', l: 'Quality', i: 'shieldc', kids: [['content', 'Content & Chunks'], ['correction', 'Knowledge Correction']] /* AI Issues hidden for now */ },
     { id: 'metadata', l: 'Metadata Definition', i: 'tag' },
     { h: 'Discovery & testing' },
     { id: 'playground', l: 'Explorer', i: 'compass' },

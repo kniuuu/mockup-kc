@@ -1564,7 +1564,15 @@
 "Relation recall": "Relation recall",
 "Relation precision": "Relation precision",
 "Knowledge Graph": "Knowledge Graph",
-"Golden Set": "Golden Set"
+"Golden Set": "Golden Set",
+"Reset zoom": "Đặt lại zoom",
+"Zoom": "Zoom",
+"Empty values are flagged for review": "Giá trị trống được đánh dấu để rà soát",
+"Empty values on instances are flagged for review.": "Giá trị trống trên instance được đánh dấu để rà soát.",
+"Empty values are flagged for review.": "Giá trị trống được đánh dấu để rà soát.",
+"Check content and chunks, then correct entities and relationships.": "Kiểm tra nội dung và chunk, sau đó hiệu chỉnh thực thể, quan hệ.",
+"Fix entities, relationships and types.": "Sửa thực thể, quan hệ và loại.",
+"Empty": "Trống"
 };
   var keys = Object.keys(VI).sort(function (a, b) { return b.length - a.length; });
   /* word boundaries only where a phrase starts or ends with a letter or digit */

@@ -757,7 +757,7 @@
   var GUIDES = [
     ['book', 't1', 'Getting started', 'Create a Knowledge Base, add documents and invite your team.', ['Open Knowledge Bases and choose Create Knowledge Base.', 'Name the KB and choose its access scope: Workspace or Restricted.', 'Upload documents in Sources. Processing runs automatically in Construction.', 'Invite people in Settings › People access.']],
     ['file', 't2', 'Managing documents', 'Upload, sync, preview and version the documents in a KB.', ['Sources lists every document with its status and version.', 'Open a document to see its preview, chunks, graph, metadata and history.', 'Edits create a draft. Publish Version makes it the version used for search.']],
-    ['shieldc', 't3', 'Correcting knowledge', 'Review AI Issues and fix entities, relationships and types.', ['AI Issues lists problems by severity. Open one to see the source passage.', 'Knowledge Correction › Instance lets you edit triples or draw new relationships.', 'Publish creates a new KB version with your corrections.']],
+    ['shieldc', 't3', 'Correcting knowledge', 'Fix entities, relationships and types.', ['Knowledge Correction › Instance lets you edit triples or draw new relationships.', 'Publish creates a new KB version with your corrections.']],
     ['flask', 't4', 'Evaluating quality', 'Build test questions and measure retrieval and answers.', ['Add questions in Dataset & Test Cases, or let ECP suggest them from documents.', 'Choose criteria and passing thresholds in Criteria & Results.', 'Run the evaluation and inspect each question that failed.']]
   ];
   var FAQ = [
