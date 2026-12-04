@@ -401,45 +401,59 @@
     } };
   }
 
-  /* =================== Quality › AI Issues =================== */
-  var SEV = 'high', ISSEL = null, ITYPE = '';
-  window.ISSEV = function (s) { SEV = s; ISSEL = null; ITYPE = ''; };
+  /* =================== Quality › AI Issues: filter toolbar and table like Sources; an issue opens in a drawer =================== */
+  var SEV = '', ITYPE = '', IQ = '', ISTAT = 'open', SEVN = { high: 'High', medium: 'Medium', low: 'Low' }, SEVO = { high: 0, medium: 1, low: 2 };
+  window.ISSEV = function (s) { SEV = s; ITYPE = ''; IQ = ''; ISTAT = 'open'; };
   function issues(r) {
-    var k = r.kb, edit = L.canEdit(k), open = D.ISSUES.filter(function (x) { return !x.done; });
-    var c = { high: 0, medium: 0, low: 0 }; open.forEach(function (x) { c[x.sev]++; });
-    var types = {}; open.forEach(function (x) { types[x.type] = 1; });
-    var h = L.head('AI Issues', 'Problems ECP found in documents and extracted knowledge, grouped by severity.', '<span class="muted sm">' + D.ISSUES.filter(function (x) { return x.done; }).length + ' resolved</span>') +
-      '<div class="row wrap" style="gap:12px"><div class="tabs grow" role="tablist">' + [['high', 'High'], ['medium', 'Medium'], ['low', 'Low']].map(function (t) { return '<button type="button" role="tab" data-sev="' + t[0] + '" aria-selected="' + (SEV === t[0]) + '"><span class="sev ' + t[0] + '">' + t[1] + '</span> <span class="cnt-chip">' + c[t[0]] + '</span></button>'; }).join('') + '</div><select class="sel sel-sm" id="is-t" aria-label="Issue type"><option value="">All issue types</option>' + opts(Object.keys(types), ITYPE) + '</select></div>' +
-      '<div class="split" data-ib></div>';
+    var k = r.kb, edit = L.canEdit(k), types = {};
+    D.ISSUES.forEach(function (x) { types[x.type] = 1; });
+    var h = L.head('AI Issues', 'Problems ECP found in documents and extracted knowledge. Open an issue to see what is wrong and how to fix it.') +
+      '<div class="toolbar sfl"><label class="search"><span class="sr">Search issues</span>' + I('search') + '<input class="inp" id="is-q" placeholder="Search issues" value="' + esc(IQ) + '"></label>' +
+      '<select class="sel" id="is-s" aria-label="Severity"><option value="">All severities</option>' + opts([['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], SEV) + '</select>' +
+      '<select class="sel" id="is-t" aria-label="Issue type"><option value="">All issue types</option>' + opts(Object.keys(types), ITYPE) + '</select>' +
+      '<select class="sel" id="is-st" aria-label="Status">' + opts([['open', 'Open'], ['done', 'Resolved'], ['all', 'All statuses']], ISTAT) + '</select>' +
+      '<button type="button" class="btn btn-g btn-sm" data-isclr>Clear filters</button><span class="grow"></span><span class="muted sm" data-isn></span></div><div class="panel" data-ib></div>';
     return { html: h, mount: function (root) {
       var box = root.querySelector('[data-ib]');
+      function filtered() {
+        var q = norm(IQ.trim());
+        return D.ISSUES.filter(function (x) { return (ISTAT === 'all' || (ISTAT === 'done') === !!x.done) && (!SEV || x.sev === SEV) && (!ITYPE || x.type === ITYPE) && (!q || norm(x.id + ' ' + x.t + ' ' + L.docName(x.doc)).indexOf(q) !== -1); })
+          .sort(function (a, b) { return SEVO[a.sev] - SEVO[b.sev]; });
+      }
       function draw() {
-        var list = D.ISSUES.filter(function (x) { return !x.done && x.sev === SEV && (!ITYPE || x.type === ITYPE); });
-        if (!list.some(function (x) { return x.id === ISSEL; })) ISSEL = list.length ? list[0].id : null;
-        var s = D.ISSUES.filter(function (x) { return x.id === ISSEL; })[0], ch = s && D.CHUNKS.filter(function (x) { return x.id === s.ch; })[0];
-        box.innerHTML = '<div class="panel" style="min-width:0"><div class="list">' + (list.length ? list.map(function (x) {
-          return '<button type="button" class="li" data-is="' + x.id + '" style="align-items:flex-start;' + (x.id === ISSEL ? 'background:var(--hover)' : '') + '"><span class="sev ' + x.sev + '" style="margin-top:3px"></span><div class="grow"><div class="t">' + esc(x.t) + '</div><div class="xs faint trunc">' + x.type + ' · ' + esc(L.docName(x.doc)) + '</div></div><span class="mono faint">' + x.id + '</span></button>';
-        }).join('') : '<div class="empty"><span class="ico-sq ok">' + I('check') + '</span><b>No open issues here</b><span class="sm">Nothing to review at this severity.</span></div>') + '</div></div>' +
-          (s ? '<aside class="panel sticky"><div class="panel-h"><div class="grow"><div class="row"><span class="sev ' + s.sev + '">' + s.sev[0].toUpperCase() + s.sev.slice(1) + '</span><span class="xs faint">· ' + s.type + ' · ' + s.id + '</span></div><b style="display:block;margin-top:4px">' + esc(s.t) + '</b></div></div><div class="panel-b" style="display:flex;flex-direction:column;gap:14px">' +
-            '<dl class="dl" style="grid-template-columns:90px 1fr"><dt>Document</dt><dd>' + esc(L.docName(s.doc)) + '</dd>' + (s.ch ? '<dt>Location</dt><dd class="mono">' + s.ch + '</dd>' : '') + '</dl>' +
-            (ch ? '<blockquote style="margin:0;padding:10px 12px;background:var(--sunken);border-radius:8px" class="sm">' + esc(ch.t) + '</blockquote>' : '') +
-            '<div><div class="xs faint" style="margin-bottom:3px">What is wrong</div><p class="sm">' + esc(s.d) + '</p></div><div><div class="xs faint" style="margin-bottom:3px">Suggested fix</div><p class="sm">' + esc(s.fix) + '</p></div>' +
-            '<div class="row wrap" style="padding-top:12px;border-top:1px solid var(--line)"><a class="btn btn-sm" href="#kb-' + k.id + '-doc-' + s.doc + '">' + I('file') + 'Open source document</a>' + (edit ? '<a class="btn btn-sm" href="#kb-' + k.id + '-correction" data-toinst>' + I('edit') + 'Edit</a><span class="grow"></span><button type="button" class="btn btn-p btn-sm" data-resolve>' + I('check') + 'Resolve</button>' : '') + '</div></div></aside>' : '<div></div>');
+        var list = filtered(), any = IQ || SEV || ITYPE || ISTAT !== 'open';
+        root.querySelector('[data-isn]').textContent = list.length + ' issue' + (list.length === 1 ? '' : 's');
+        root.querySelector('[data-isclr]').hidden = !any;
+        box.innerHTML = list.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>ID</th><th>Issue</th><th>Severity</th><th>Type</th><th>Document</th><th>Status</th></tr></thead><tbody>' + list.map(function (x) {
+          return '<tr class="click" data-is="' + x.id + '"><td class="mono faint" style="white-space:nowrap">' + x.id + '</td><td class="ttl" style="min-width:260px">' + esc(x.t) + '</td><td><span class="sev ' + x.sev + '">' + SEVN[x.sev] + '</span></td><td class="sm" style="white-space:nowrap">' + esc(x.type) + '</td><td class="sm muted" style="min-width:180px">' + esc(L.docName(x.doc)) + '</td><td>' + (x.done ? '<span class="pill ok">' + esc(x.done) + '</span>' : '<span class="pill">Open</span>') + '</td></tr>';
+        }).join('') + '</tbody></table></div>' : '<div class="empty"><span class="ico-sq ok">' + I('check') + '</span><b>No issues match</b><span class="sm">' + (any ? 'Change the filters to see more issues.' : 'Nothing to review.') + '</span>' + (any ? '<button type="button" class="btn btn-sm" data-isclr style="margin-top:6px">Clear filters</button>' : '') + '</div>';
       }
       draw();
-      root.querySelector('#is-t').onchange = function (e) { ITYPE = e.target.value; draw(); };
+      root.querySelector('#is-q').addEventListener('input', function (e) { IQ = e.target.value; draw(); });
+      [['#is-s', function (v) { SEV = v; }], ['#is-t', function (v) { ITYPE = v; }], ['#is-st', function (v) { ISTAT = v; }]].forEach(function (x) { root.querySelector(x[0]).onchange = function (e) { x[1](e.target.value); draw(); }; });
       root.addEventListener('click', function (e) {
         var b;
-        if ((b = e.target.closest('[data-sev]'))) { SEV = b.getAttribute('data-sev'); root.querySelectorAll('[data-sev]').forEach(function (x) { x.setAttribute('aria-selected', x === b); }); draw(); return; }
-        if ((b = e.target.closest('[data-is]'))) { ISSEL = b.getAttribute('data-is'); draw(); return; }
-        if (e.target.closest('[data-toinst]')) { var s0 = D.ISSUES.filter(function (x) { return x.id === ISSEL; })[0]; if (s0 && s0.node) window.KCNODE(s0.node); else window.KCMODE = 'inst'; return; }
-        if (e.target.closest('[data-resolve]')) {
-          var s = D.ISSUES.filter(function (x) { return x.id === ISSEL; })[0];
-          U.modal({ title: 'Resolve ' + s.id, sub: esc(s.t), body: '<div class="form"><label class="fld">Resolution<select class="sel" id="rs-a"><option>Fixed</option><option>Not an issue</option><option>Will fix later</option></select></label><label class="fld">Note<span class="hint">Optional, visible in the change log</span><textarea class="ta" id="rs-n"></textarea></label></div>',
-            buttons: [{ label: 'Cancel' }, { label: 'Resolve', cls: 'btn-p', fn: function (sc) { s.done = sc.querySelector('#rs-a').value; log('Resolved', 'AI Issue', s.id + ' · ' + s.t); U.toast(s.id + ' resolved'); APP.rerender(); } }] });
-        }
+        if (e.target.closest('[data-isclr]')) { IQ = SEV = ITYPE = ''; ISTAT = 'open'; APP.rerender(); return; }
+        if ((b = e.target.closest('[data-is]'))) isDlg(b.getAttribute('data-is'), k, edit);
       });
     } };
+  }
+  function isDlg(id, k, edit) {
+    var s = D.ISSUES.filter(function (x) { return x.id === id; })[0], ch = s.ch && D.CHUNKS.filter(function (x) { return x.id === s.ch; })[0], open = edit && !s.done;
+    U.modal({ drawer: true, title: s.t, sub: '<span class="sev ' + s.sev + '">' + SEVN[s.sev] + '</span> <span class="xs faint">· ' + esc(s.type) + ' · ' + s.id + '</span>', body: '<div class="form">' +
+      '<section class="kc-is"><h3 class="kcf-gt">Where</h3><dl class="kc-attrs ds-dl"><dt>Document</dt><dd><a class="lnk" href="#kb-' + k.id + '-doc-' + s.doc + '">' + esc(L.docName(s.doc)) + '</a></dd>' + (s.ch ? '<dt>Chunk</dt><dd class="mono sm">' + s.ch + '</dd>' : '') + '<dt>Status</dt><dd>' + (s.done ? '<span class="pill ok">Resolved · ' + esc(s.done) + '</span>' : 'Open') + '</dd></dl>' +
+      (ch ? '<blockquote style="margin:10px 0 0;padding:10px 12px;background:var(--sunken);border-radius:8px" class="sm">' + esc(ch.t) + '</blockquote>' : '') + '</section>' +
+      '<section class="kc-is"><h3 class="kcf-gt">What is wrong</h3><p class="sm">' + esc(s.d) + '</p></section>' +
+      '<section class="kc-is"><h3 class="kcf-gt">Suggested fix</h3><p class="sm">' + esc(s.fix) + '</p>' + (edit ? '<a class="btn btn-sm" style="margin-top:10px" href="#kb-' + k.id + '-correction" data-toinst>' + I('edit') + 'Edit in Knowledge Correction</a>' : '') + '</section>' +
+      (open ? '<section class="kc-is"><h3 class="kcf-gt">Resolve</h3><div class="form"><label class="fld">Resolution<select class="sel" id="rs-a"><option>Fixed</option><option>Not an issue</option><option>Will fix later</option></select></label><label class="fld">Note<span class="hint">Optional, visible in the change log</span><textarea class="ta" id="rs-n"></textarea></label></div></section>' : '') + '</div>',
+      buttons: open ? [{ label: 'Close' }, { label: 'Resolve', cls: 'btn-p', fn: function (sc) { s.done = sc.querySelector('#rs-a').value; log('Resolved', 'AI Issue', s.id + ' · ' + s.t); U.toast(s.id + ' resolved'); APP.rerender(); } }] : [{ label: 'Close' }],
+      mount: function (sc) {
+        sc.addEventListener('click', function (e) {
+          var a = e.target.closest('.modal-b a[href^="#"]'); if (!a) return;
+          if (a.hasAttribute('data-toinst')) { if (s.node) window.KCNODE(s.node); else window.KCMODE = 'inst'; }
+          sc.remove();
+        });
+      } });
   }
 
   /* =================== Explorer (API Playground with the published graph focused on the result) =================== */
@@ -503,7 +517,7 @@
     var k = r.kb, groups = {};
     Object.keys(D.APIS).forEach(function (id) { var a = D.APIS[id]; (groups[a.g] = groups[a.g] || []).push(id); });
     var h = L.head('Explorer', 'Try the Knowledge Base APIs on the published version. Run an API to see its answer and the part of the published graph it used.') +
-      '<div class="split l"><nav class="panel api-list" style="padding:6px" aria-label="APIs">' + Object.keys(groups).map(function (g) { return '<div class="h">' + esc(g) + '</div>' + groups[g].map(function (id) { return '<button type="button" data-api="' + id + '" aria-pressed="' + (API === id) + '"><b>' + D.APIS[id].n + '</b><span>' + D.APIS[id].path.split(' ')[0] + ' /' + D.APIS[id].path.split('/').pop() + '</span></button>'; }).join(''); }).join('') + '</nav><div data-pgx style="display:flex;flex-direction:column;gap:16px;min-width:0"></div></div>';
+      '<div data-pgx style="display:flex;flex-direction:column;gap:16px;min-width:0"></div>';
     return { html: h, mount: function (root) {
       var box = root.querySelector("[data-pgx]");
       function draw() {
@@ -511,7 +525,7 @@
         var params = API === 'generate' ? '<label class="fld" style="flex-direction:row;align-items:center;gap:8px">Top K<select class="sel sel-sm" id="pp-k">' + opts(['3', '5', '8'], String(PK)) + '</select></label><span class="row sm" style="gap:8px">Use Knowledge Graph<button type="button" class="switch" role="switch" id="pp-g" aria-checked="' + PGRAPH + '" aria-label="Use Knowledge Graph context"></button></span>' :
           API === 'hybrid' ? '<label class="fld" style="flex-direction:row;align-items:center;gap:8px">Top K<select class="sel sel-sm" id="pp-k">' + opts(['3', '5', '8'], String(PK)) + '</select></label>' :
           API === 'explore' ? '<label class="fld" style="flex-direction:row;align-items:center;gap:8px">Depth<select class="sel sel-sm" id="pp-h">' + opts([['1', '1 hop'], ['2', '2 hops']], String(PHOP)) + '</select></label>' : '';
-        box.innerHTML = '<section class="panel"><div class="panel-h"><div class="grow"><h2 class="sec">' + a.n + '</h2><div class="mono faint" style="margin-top:2px">' + a.path.replace('{kb}', k.id) + '</div></div><button type="button" class="btn btn-sm" data-curl>' + I('copy') + 'Copy cURL</button></div><div class="panel-b form"><p class="sm muted">' + a.d + '</p>' +
+        box.innerHTML = '<section class="panel"><div class="panel-h" style="flex-wrap:wrap;row-gap:8px"><label class="pg-api"><span class="sr">API</span><select class="sel" id="pp-api" aria-label="API">' + Object.keys(groups).map(function (g) { return '<optgroup label="' + esc(g) + '">' + groups[g].map(function (id) { return '<option value="' + id + '"' + (id === API ? ' selected' : '') + '>' + esc(D.APIS[id].n) + '</option>'; }).join('') + '</optgroup>'; }).join('') + '</select></label><span class="grow mono faint trunc" style="min-width:0">' + a.path.replace('{kb}', k.id) + '</span><button type="button" class="btn btn-sm" data-curl>' + I('copy') + 'Copy cURL</button></div><div class="panel-b form"><p class="sm muted">' + a.d + '</p>' +
           '<label class="fld">' + (API === 'generate' || API === 'hybrid' ? 'Question or keywords' : 'Concept') + '<' + (API === 'generate' ? 'textarea class="ta" style="min-height:60px"' : 'input class="inp"') + ' id="pp-q" placeholder="' + esc(a.ph) + '"' + (API === 'generate' ? '>' + esc(q) + '</textarea>' : ' value="' + esc(q) + '">') + '</label>' +
           '<div class="row wrap" style="gap:16px">' + params + '<span class="grow"></span><button type="button" class="btn btn-p" data-run>' + I('play') + 'Run</button></div></div></section>' + (res ? result(res, k) : '<div class="panel empty sm"><b>Run the API to see its response</b><span>Processing steps, citations and the raw request and response appear here.</span></div>');
       }
@@ -571,14 +585,13 @@
         if ((b = e.target.closest('[data-pgf]'))) { PGF.ctx = b.getAttribute('data-pgf') === '1'; regraph(); return; }
         if ((b = e.target.closest('[data-pgt]'))) { var t = b.getAttribute('data-pgt'); PGF.off[t] = !PGF.off[t]; regraph(); return; }
         if (e.target.closest('[data-pgall]')) { PGF.off = {}; regraph(); return; }
-        if ((b = e.target.closest('[data-api]'))) { var qi = box.querySelector('#pp-q'); if (qi) PQ[API] = qi.value; API = b.getAttribute('data-api'); PTAB = 'response'; root.querySelectorAll('[data-api]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); draw(); return; }
         if ((b = e.target.closest('[data-tocrit]'))) { RAPI = b.getAttribute('data-tocrit'); return; }
         if ((b = e.target.closest('[data-pt]'))) { PTAB = b.getAttribute('data-pt'); var qv = box.querySelector('#pp-q').value; draw(); box.querySelector('#pp-q').value = qv; return; }
         if (e.target.closest('#pp-g')) { PGRAPH = !PGRAPH; e.target.closest('#pp-g').setAttribute('aria-checked', PGRAPH); return; }
         if (e.target.closest('[data-run]')) { var q = box.querySelector('#pp-q').value.trim(); PQ[API] = q; var rb = e.target.closest('[data-run]'); rb.disabled = true; rb.innerHTML = I('refresh') + 'Running…'; setTimeout(function () { PRES[API] = run(API, q); PTAB = 'response'; draw(); }, 450); return; }
         if (e.target.closest('[data-curl]')) { var q2 = box.querySelector('#pp-q').value.trim(), a = D.APIS[API]; COPY('curl -X ' + a.path.split(' ')[0] + ' "https://ecp.msb.com.vn/api' + a.path.split(' ')[1].replace('{kb}', k.id) + '" \\\n  -H "Authorization: Bearer $ECP_TOKEN" -H "Content-Type: application/json" \\\n  -d \'' + JSON.stringify(payload(k, API, q2)) + '\'', 'cURL copied'); }
       });
-      root.addEventListener('change', function (e) { if (e.target.id === 'pp-k') PK = +e.target.value; if (e.target.id === 'pp-h') PHOP = +e.target.value; });
+      root.addEventListener('change', function (e) { if (e.target.id === 'pp-api') { var qi = box.querySelector('#pp-q'); if (qi) PQ[API] = qi.value; API = e.target.value; PTAB = 'response'; draw(); return; } if (e.target.id === 'pp-k') PK = +e.target.value; if (e.target.id === 'pp-h') PHOP = +e.target.value; });
       root.addEventListener('keydown', function (e) { if (e.target.id === 'pp-q' && e.key === 'Enter' && (e.ctrlKey || e.metaKey || e.target.tagName === 'INPUT')) { e.preventDefault(); box.querySelector('[data-run]').click(); } });
     } };
   }
@@ -590,9 +603,9 @@
     { id: 'ret', api: 'hybrid', n: 'Retrieval · core set', ver: 'v2' }, { id: 'ent', api: 'entity', n: 'Concept lookup set', ver: 'v1' },
     { id: 'exp', api: 'explore', n: 'Relationship discovery set', ver: 'v1' }, { id: 'rel', api: 'rel', n: 'Approval relationships', ver: 'v1' }
   ];
-  var CURDS = 'core', DQ = '', SUG = [], DAPI = 'generate', DSEL = {}, DGF = 'all', DTC = null, DBULK = {};
+  var CURDS = 'core', DQ = '', SUG = [], DAPI = 'generate', DSEL = {};
   D.QS.forEach(function (q) { if (!q.ds || !DS.some(function (d) { return d.id === q.ds && d.api === q.api; })) q.ds = DS.filter(function (d) { return d.api === q.api; })[0].id; });
-  [['Q-03', 'G-01'], ['Q-06', 'G-03'], ['Q-09', 'G-04']].forEach(function (x) { var q = D.QS.filter(function (y) { return y.id === x[0]; })[0], g = D.GOLDEN.filter(function (y) { return y.id === x[1]; })[0]; if (q && g) q.gid = g.id; });
+  [['Q-03', 'G-01'], ['Q-06', 'G-03'], ['Q-09', 'G-04']].forEach(function (x) { var q = D.QS.filter(function (y) { return y.id === x[0]; })[0], g = D.GOLDEN.filter(function (y) { return y.id === x[1]; })[0]; if (q && g) { q.gid = g.id; g.api = q.api; } });
   var RUNS = [{ id: 'RUN-14', n: 'After v2.3', at: D.ago(4300), f: 1 }, { id: 'RUN-13', n: 'Baseline v2.2', at: D.ago(39500), f: 0.9 }], CURRUN = 'RUN-14';
   function apiN(id) { return D.APIS[id].n; }
   function evalHead(title, p, extra) { return L.head(title, p, extra + '<button type="button" class="btn btn-p" data-evrun>' + I('play') + 'Run evaluation</button>'); }
@@ -616,7 +629,7 @@
   function nextQ() { var n = D.QS.reduce(function (m, q) { return Math.max(m, +q.id.slice(2) || 0); }, 0) + 1; return 'Q-' + (n < 10 ? '0' : '') + n; }
   function bumpDs(dsid) { var d = DS.filter(function (x) { return x.id === dsid; })[0]; if (d) d.ver = 'v' + ((parseInt(d.ver.slice(1), 10) || 0) + 1); }
   function setGold(q, on) {
-    if (on && !q.gid) { var g = { id: 'G-' + String(D.GOLDEN.reduce(function (m, y) { return Math.max(m, +y.id.slice(2) || 0); }, 0) + 1).padStart(2, '0'), q: q.q, a: q.exp, src: q.src, tag: 'General', upd: D.NOW.toISOString() }; D.GOLDEN.push(g); q.gid = g.id; }
+    if (on && !q.gid) { var g = { id: 'G-' + String(D.GOLDEN.reduce(function (m, y) { return Math.max(m, +y.id.slice(2) || 0); }, 0) + 1).padStart(2, '0'), q: q.q, a: q.exp, src: q.src, api: q.api, tag: 'General', upd: D.NOW.toISOString() }; D.GOLDEN.push(g); q.gid = g.id; }
     if (!on && q.gid) { D.GOLDEN = D.GOLDEN.filter(function (g) { return g.id !== q.gid; }); q.gid = null; }
   }
   var SUGS = {
@@ -627,88 +640,83 @@
     rel: [{ q: 'Giới hạn bởi', exp: 'Điều 8 — Giới hạn bởi → Vốn tự có.', src: 'd1 · CH-003' }]
   };
   function dataset(r) {
-    var k = r.kb, ed = L.canEdit(k);
-    var h = evalHead('Dataset & Test Cases', 'Test cases for each Evaluation API in Explorer, grouped into datasets.', ed ? '<button type="button" class="btn" data-dscreate aria-haspopup="menu">' + I('plus') + 'Create' + I('chevd') + '</button>' : '') +
-      '<div class="toolbar"><label class="search"><span class="sr">Search questions</span>' + I('search') + '<input class="inp" id="ds-q" value="' + esc(DQ) + '"></label><div class="seg" role="group" aria-label="Show"><button type="button" data-dgf="all" aria-pressed="' + (DGF === 'all') + '">All test cases</button><button type="button" data-dgf="gold" aria-pressed="' + (DGF === 'gold') + '">' + I('star') + 'Golden Set only</button></div></div><div class="panel ds-acc" data-dsacc></div>';
+    var k = r.kb, ed = L.canEdit(k), sel = {};
+    var h = evalHead('Dataset & Test Cases', 'Test cases for each Evaluation API in Explorer, grouped into datasets. Open a test case to see its details.', ed ? '<button type="button" class="btn" data-dscreate aria-haspopup="menu">' + I('plus') + 'Create' + I('chevd') + '</button>' : '') +
+      '<div class="tabs" role="tablist" aria-label="Evaluation APIs" data-dstabs></div>' +
+      '<div class="toolbar"><select class="sel" id="ds-d" aria-label="Dataset"></select><label class="search"><span class="sr">Search questions</span>' + I('search') + '<input class="inp" id="ds-q" placeholder="Search questions" value="' + esc(DQ) + '"></label><span class="grow"></span><span class="muted sm" data-dsn></span></div>' +
+      '<div class="bulk" data-dsbulk hidden></div><div class="panel" data-dst></div>';
     return { html: h, mount: function (root) {
-      var host = root.querySelector('[data-dsacc]');
+      var box = root.querySelector('[data-dst]'), bulk = root.querySelector('[data-dsbulk]'), dsel = root.querySelector('#ds-d');
       function draw() {
-        var qi = root.querySelector('#ds-q'); qi.placeholder = DAPI ? 'Search questions in ' + apiN(DAPI) : 'Expand an API to search its questions'; qi.disabled = !DAPI;
-        root.querySelectorAll('[data-dgf]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-dgf') === DGF); });
-        host.innerHTML = Object.keys(D.APIS).map(function (api) {
-          var ds = dsOf(api), n = D.QS.filter(function (q) { return q.api === api; }).length, open = DAPI === api;
-          var head = '<button type="button" class="ds-h" data-dsapi="' + api + '" aria-expanded="' + open + '"><span class="ds-chev">' + I('chevr') + '</span><span class="grow" style="min-width:0"><b>' + esc(apiN(api)) + '</b><span class="xs faint mono ds-path">' + esc(D.APIS[api].path) + '</span></span><span class="xs muted ds-cnt">' + n + ' test case' + (n === 1 ? '' : 's') + ' · ' + ds.length + ' dataset' + (ds.length === 1 ? '' : 's') + '</span></button>';
-          return '<section class="ds-sec' + (open ? ' is-open' : '') + '">' + head + (open ? '<div class="ds-b">' + body(api) + '</div>' : '') + '</section>';
-        }).join('');
-      }
-      function body(api) {
-        var ds = dsOf(api), cur = curDs(api);
-        if (!ds.length) return '<div class="empty sm"><b>No datasets for this API yet</b><span>Create a dataset, then add test cases to it.</span>' + (ed ? '<button type="button" class="btn btn-sm" data-dsnew>' + I('plus') + 'Create dataset</button>' : '') + '</div>';
-        var tabs = '<div class="ds-list" role="tablist" aria-label="Datasets">' + ds.map(function (d) {
-          var tc = tcOf(d.id), g = tc.filter(function (q) { return q.gid; }).length, lr = dsLast(d.id);
-          return '<button type="button" role="tab" class="ds-it' + (d.id === cur ? ' is-sel' : '') + '" aria-selected="' + (d.id === cur) + '" data-dssel="' + d.id + '"><span class="row" style="gap:6px"><b class="sm grow">' + esc(d.n) + '</b><span class="ver">' + d.ver + '</span></span><span class="xs faint">' + tc.length + ' test case' + (tc.length === 1 ? '' : 's') + ' · ' + g + ' in Golden Set</span><span class="xs">' + (lr ? '<span class="muted">Last run ' + lr.run + ':</span> ' + U.st(lr.p === lr.n ? 'Pass' : 'Fail', lr.p + ' / ' + lr.n + ' passed') : '<span class="faint">Not evaluated yet</span>') + '</span></button>';
-        }).join('') + '</div>';
-        var q = norm(DQ.trim()), all = tcOf(cur), rows = all.filter(function (x) { return (!q || norm(x.q).indexOf(q) !== -1) && (DGF === 'all' || x.gid); });
-        if (DTC && !all.some(function (x) { return x.id === DTC; })) DTC = null;
-        Object.keys(DBULK).forEach(function (id) { if (!all.some(function (x) { return x.id === id; })) delete DBULK[id]; });
-        var sel = Object.keys(DBULK), allOn = rows.length && rows.every(function (x) { return DBULK[x.id]; });
+        var cur = curDs(DAPI), all = cur ? tcOf(cur) : [], q = norm(DQ.trim()), rows = all.filter(function (x) { return !q || norm(x.q).indexOf(q) !== -1; }), lr = cur && dsLast(cur);
+        if (cur) CURDS = cur;
+        root.querySelector('[data-dstabs]').innerHTML = Object.keys(D.APIS).map(function (api) { return '<button type="button" role="tab" data-dsapi="' + api + '" aria-selected="' + (api === DAPI) + '">' + esc(apiN(api)) + ' <span class="cnt-chip">' + D.QS.filter(function (x) { return x.api === api; }).length + '</span></button>'; }).join('');
+        dsel.innerHTML = dsOf(DAPI).map(function (x) { return '<option value="' + x.id + '"' + (x.id === cur ? ' selected' : '') + '>' + esc(x.n) + ' · ' + x.ver + '</option>'; }).join('') || '<option>No datasets</option>';
+        dsel.disabled = !cur;
+        root.querySelector('[data-dsn]').textContent = cur ? all.length + ' test case' + (all.length === 1 ? '' : 's') + ' · ' + all.filter(function (x) { return x.gid; }).length + ' in Golden Set' + (lr ? ' · last run ' + lr.p + ' / ' + lr.n + ' passed' : '') : '';
+        Object.keys(sel).forEach(function (id) { if (!rows.some(function (x) { return x.id === id; })) delete sel[id]; });
+        var ids = Object.keys(sel), allOn = rows.length && rows.every(function (x) { return sel[x.id]; });
+        bulk.hidden = !(ed && ids.length);
+        bulk.innerHTML = '<b class="sm">' + ids.length + ' selected</b><button type="button" class="btn btn-sm" data-dsgb="1">' + I('star') + 'Add to Golden Set</button><button type="button" class="btn btn-sm" data-dsgb="0">Remove from Golden Set</button><span class="grow"></span><button type="button" class="btn btn-g btn-sm" data-dsclr>Clear selection</button>';
+        if (!cur) { box.innerHTML = '<div class="empty"><b>No datasets for ' + esc(apiN(DAPI)) + ' yet</b><span class="sm">Create a dataset, then add test cases to it.</span>' + (ed ? '<button type="button" class="btn btn-sm" data-dsnew style="margin-top:6px">' + I('plus') + 'Create dataset</button>' : '') + '</div>'; return; }
         var sug = SUG.filter(function (x) { return x.ds === cur; });
-        var bulk = ed && sel.length ? '<div class="ds-bulk"><b class="sm">' + sel.length + ' selected</b><button type="button" class="btn btn-sm" data-dsgb="1">' + I('star') + 'Add to Golden Set</button><button type="button" class="btn btn-sm" data-dsgb="0">Remove from Golden Set</button><span class="grow"></span><button type="button" class="btn btn-g btn-sm" data-dsclr>Clear selection</button></div>' : '';
-        var tbl = '<div class="ds-tc"><div class="cc-ph"><b class="grow">' + esc(DS.filter(function (d) { return d.id === cur; })[0].n) + ' <span class="cnt-chip">' + (q || DGF === 'gold' ? rows.length + ' / ' + all.length : all.length) + '</span></b></div>' + bulk +
-          (sug.length ? '<div class="ds-sug"><div class="xs muted" style="margin-bottom:6px">' + I('spark') + ' Suggested from documents · review before adding</div>' + sug.map(function (x) { var i = SUG.indexOf(x); return '<div class="ds-sr"><span class="pill acc">New</span><span class="sm grow">' + esc(x.q) + '</span><span class="xs faint mono">' + esc(x.src) + '</span><button type="button" class="btn btn-sm" data-sacc="' + i + '">Add</button><button type="button" class="btn btn-g btn-sm" data-sdis="' + i + '">Dismiss</button></div>'; }).join('') + '</div>' : '') +
-          (rows.length ? '<div class="tbl-wrap"><table class="tbl ds-t"><thead><tr>' + (ed ? '<th class="ds-ck"><input type="checkbox" class="ck" data-dsall aria-label="Select all test cases"' + (allOn ? ' checked' : '') + '></th>' : '') + '<th style="width:64px">ID</th><th>Question</th><th style="width:110px">Topic</th><th style="width:96px">Golden Set</th></tr></thead><tbody>' + rows.map(function (x) {
-            var g = x.gid && D.GOLDEN.filter(function (y) { return y.id === x.gid; })[0];
-            return '<tr class="click' + (x.id === DTC ? ' is-sel' : '') + '" data-tc="' + x.id + '">' + (ed ? '<td class="ds-ck"><input type="checkbox" class="ck" data-dsck="' + x.id + '" aria-label="Select ' + x.id + '"' + (DBULK[x.id] ? ' checked' : '') + '></td>' : '') + '<td class="mono faint">' + x.id + '</td><td>' + esc(x.q) + '</td><td>' + (g ? '<span class="tag">' + esc(g.tag) + '</span>' : '<span class="faint">—</span>') + '</td><td><button type="button" class="switch switch-sm" role="switch" data-dsg="' + x.id + '" aria-checked="' + !!x.gid + '" aria-label="' + x.id + ' in Golden Set"' + (ed ? '' : ' disabled') + '></button></td></tr>';
-          }).join('') + '</tbody></table></div>' : '<div class="empty sm"><b>' + (all.length ? 'No test cases match' : 'No test cases in this dataset') + '</b><span>' + (all.length ? 'Change the search or show all test cases.' : 'Use Create › Add Test Case, or suggest test cases from documents.') + '</span></div>') + '</div>';
-        return tabs + '<div class="ds-split">' + tbl + '<aside class="ds-det">' + panel(DTC) + '</aside></div>';
-      }
-      /* detail panel: every field of the selected test case */
-      function panel(id) {
-        var x = id && D.QS.filter(function (y) { return y.id === id; })[0];
-        if (!x) return '<div class="empty sm" style="padding:24px 16px"><span>Select a test case to see its details.</span></div>';
-        var d = DS.filter(function (y) { return y.id === x.ds; })[0], run = RUNS[0], v = Object.keys(x.m || {}).length ? vals(x, run) : null, j = v ? judge(x, v) : null, g = x.gid && D.GOLDEN.filter(function (y) { return y.id === x.gid; })[0];
-        return '<div class="kc-dh"><div class="grow" style="min-width:0"><div class="xs faint">Test case</div><b class="mono">' + x.id + '</b></div>' + (ed ? '<button type="button" class="btn btn-sm" data-tcedit="' + x.id + '">' + I('edit') + 'Edit</button>' : '') + '<button type="button" class="btn btn-g btn-i btn-sm" data-tcx aria-label="Close details">' + I('x') + '</button></div>' +
-          '<section class="kc-is"><h3 class="kcf-gt">Test case</h3><dl class="kc-attrs ds-dl"><dt>Question</dt><dd>' + esc(x.q) + '</dd><dt>Expected answer</dt><dd>' + (x.exp ? esc(x.exp) : '<span class="faint">—</span>') + '</dd><dt>Expected source</dt><dd class="mono sm">' + (x.src ? esc(x.src) : '<span class="faint">—</span>') + '</dd></dl></section>' +
-          '<section class="kc-is"><h3 class="kcf-gt">Metadata</h3><dl class="kc-attrs ds-dl"><dt>API</dt><dd>' + esc(apiN(x.api)) + '<div class="xs faint mono">' + esc(D.APIS[x.api].path) + '</div></dd><dt>Dataset</dt><dd>' + esc(d.n) + ' <span class="ver">' + d.ver + '</span></dd><dt>Topic</dt><dd>' + (g ? '<span class="tag">' + esc(g.tag) + '</span>' : '<span class="faint">Set when the test case is in the Golden Set</span>') + '</dd></dl></section>' +
-          '<section class="kc-is"><h3 class="kcf-gt">Golden Set</h3><div class="kcf-sw"><div class="grow"><label for="tc-g" style="font-weight:500">In Golden Set</label><div class="xs faint">' + (g ? 'Kept as ' + g.id + ' with its approved answer.' : 'Add it to keep evaluations consistent across versions.') + '</div></div><button type="button" class="switch" role="switch" id="tc-g" data-dsg="' + x.id + '" aria-checked="' + !!x.gid + '" aria-label="In Golden Set"' + (ed ? '' : ' disabled') + '></button></div></section>' +
-          '<section class="kc-is"><h3 class="kcf-gt">Last result</h3>' + (v ? '<div class="row" style="gap:8px;margin-bottom:8px">' + U.st(j === 'none' ? '' : j, j === 'none' ? 'Not scored' : j) + '<span class="xs faint">' + run.id + ' · ' + run.n + '</span></div><div class="mchips">' + MS(x.api).filter(function (m) { return v[m.id] != null; }).map(function (m) { var ok = meets(m, v[m.id]); return '<span class="mchip ' + (ok ? 'ok' : m.req ? 'err' : 'warn') + '">' + I(ok ? 'check' : m.req ? 'x' : 'alert') + esc(m.n) + ' <b>' + fmtM(m, v[m.id]) + '</b></span>'; }).join('') + '</div>' : '<p class="sm faint">Not evaluated yet. It runs with the next evaluation.</p>') + '</section>' +
-          '<div class="row ds-pa"><button type="button" class="btn btn-sm" data-tctry="' + x.id + '">' + I('play') + 'Try in Explorer</button><span class="grow"></span>' + (ed ? '<button type="button" class="btn btn-g btn-sm btn-d" data-tcdel="' + x.id + '">' + I('trash') + 'Delete</button>' : '') + '</div>';
+        box.innerHTML = (sug.length ? '<div class="ds-sug"><div class="xs muted" style="margin-bottom:6px">' + I('spark') + ' Suggested from documents · review before adding</div>' + sug.map(function (x) { var i = SUG.indexOf(x); return '<div class="ds-sr"><span class="pill acc">New</span><span class="sm grow">' + esc(x.q) + '</span><span class="xs faint mono">' + esc(x.src) + '</span><button type="button" class="btn btn-sm" data-sacc="' + i + '">Add</button><button type="button" class="btn btn-g btn-sm" data-sdis="' + i + '">Dismiss</button></div>'; }).join('') + '</div>' : '') +
+          (rows.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr>' + (ed ? '<th class="cb"><input type="checkbox" data-dsall aria-label="Select all test cases"' + (allOn ? ' checked' : '') + '></th>' : '') + '<th>ID</th><th>Question</th><th>Expected answer</th><th>Golden Set</th>' + (ed ? '<th><span class="sr">Actions</span></th>' : '') + '</tr></thead><tbody>' + rows.map(function (x) {
+            return '<tr class="click' + (sel[x.id] ? ' is-sel' : '') + '" data-tc="' + x.id + '">' + (ed ? '<td class="cb"><input type="checkbox" data-dsck="' + x.id + '" aria-label="Select ' + x.id + '"' + (sel[x.id] ? ' checked' : '') + '></td>' : '') + '<td class="mono faint" style="white-space:nowrap">' + x.id + '</td><td class="ttl" style="min-width:240px">' + esc(x.q) + '</td><td class="muted sm" style="min-width:200px">' + (x.exp ? esc(x.exp) : '—') + '</td><td><button type="button" class="switch switch-sm" role="switch" data-dsg="' + x.id + '" aria-checked="' + !!x.gid + '" aria-label="' + x.id + ' in Golden Set"' + (ed ? '' : ' disabled') + '></button></td>' + (ed ? '<td class="act"><button type="button" class="btn btn-g btn-i btn-sm" data-tcm="' + x.id + '" aria-label="Test case actions">' + I('more') + '</button></td>' : '') + '</tr>';
+          }).join('') + '</tbody></table></div>' : '<div class="empty"><b>' + (all.length ? 'No test cases match' : 'No test cases in this dataset') + '</b><span class="sm">' + (all.length ? 'Change the search.' : 'Use Create › Add Test Case, or suggest test cases from documents.') + '</span></div>');
       }
       draw();
-      root.querySelector('#ds-q').addEventListener('input', function (e) { DQ = e.target.value; var pos = e.target.selectionStart; draw(); var n = root.querySelector('#ds-q'); n.focus(); n.setSelectionRange(pos, pos); });
+      root.querySelector('#ds-q').addEventListener('input', function (e) { DQ = e.target.value; draw(); });
+      dsel.onchange = function (e) { DSEL[DAPI] = CURDS = e.target.value; sel = {}; draw(); };
       function createMenu(b) {
-        var d = DAPI && DSEL[DAPI] ? DS.filter(function (x) { return x.id === DSEL[DAPI]; })[0] : null;
-        U.menu(b, [{ h: DAPI ? apiN(DAPI) + (d ? ' · ' + d.n : '') : 'No API expanded' }, { label: 'Create Dataset', icon: 'plus', fn: function () { dsDlg(DAPI, draw); } }, { label: 'Add Test Case', icon: 'edit', fn: function () { if (!d) { U.toast(DAPI ? 'Create a dataset for this API first' : 'Expand an API and select a dataset first'); if (DAPI) dsDlg(DAPI, draw); return; } tcDlg(null, draw, d.id); } }, { label: 'Suggest Test Cases from Documents', icon: 'spark', fn: function () { if (!d) { U.toast('Expand an API and select a dataset first'); return; } var xs = (SUGS[DAPI] || []).filter(function (x) { return !D.QS.some(function (q) { return q.q === x.q; }) && !SUG.some(function (y) { return y.q === x.q; }); }).map(function (x) { return Object.assign({ api: DAPI, ds: d.id }, x); }); SUG = SUG.concat(xs); U.toast(xs.length ? xs.length + ' test case' + (xs.length > 1 ? 's' : '') + ' suggested for ' + d.n : 'No new suggestions for this dataset'); draw(); } }]);
+        var d = DS.filter(function (x) { return x.id === curDs(DAPI); })[0];
+        U.menu(b, [{ h: apiN(DAPI) + (d ? ' · ' + d.n : '') }, { label: 'Create Dataset', icon: 'plus', fn: function () { dsDlg(DAPI, draw); } }, { label: 'Add Test Case', icon: 'edit', fn: function () { if (!d) { U.toast('Create a dataset for this API first'); dsDlg(DAPI, draw); return; } tcDlg(null, draw, d.id); } }, { label: 'Suggest Test Cases from Documents', icon: 'spark', fn: function () { if (!d) { U.toast('Create a dataset for this API first'); return; } var xs = (SUGS[DAPI] || []).filter(function (x) { return !D.QS.some(function (q) { return q.q === x.q; }) && !SUG.some(function (y) { return y.q === x.q; }); }).map(function (x) { return Object.assign({ api: DAPI, ds: d.id }, x); }); SUG = SUG.concat(xs); U.toast(xs.length ? xs.length + ' test case' + (xs.length > 1 ? 's' : '') + ' suggested. Review them above the table' : 'No new suggestions for this API'); draw(); } }]);
       }
+      function gold(q, on) { setGold(q, on); U.toast(on ? q.id + ' added to the Golden Set' : q.id + ' removed from the Golden Set'); draw(); }
       root.addEventListener('click', function (e) {
         var b;
         if ((b = e.target.closest('[data-dscreate]'))) return createMenu(b);
-        if ((b = e.target.closest('[data-dgf]'))) { DGF = b.getAttribute('data-dgf'); draw(); return; }
-        if ((b = e.target.closest('[data-dsapi]'))) { var a = b.getAttribute('data-dsapi'); DAPI = DAPI === a ? null : a; DQ = ''; DTC = null; DBULK = {}; root.querySelector('#ds-q').value = ''; if (DAPI) CURDS = curDs(DAPI) || CURDS; draw(); return; }
-        if ((b = e.target.closest('[data-dssel]'))) { DSEL[DAPI] = CURDS = b.getAttribute('data-dssel'); DTC = null; DBULK = {}; draw(); return; }
+        if ((b = e.target.closest('[data-dsapi]'))) { DAPI = b.getAttribute('data-dsapi'); DQ = ''; root.querySelector('#ds-q').value = ''; sel = {}; draw(); return; }
         if (e.target.closest('[data-dsnew]')) return dsDlg(DAPI, draw);
         if ((b = e.target.closest('[data-sacc]'))) { var s = SUG.splice(+b.getAttribute('data-sacc'), 1)[0]; D.QS.push({ id: nextQ(), api: s.api, ds: s.ds, q: s.q, exp: s.exp, src: s.src, m: {} }); bumpDs(s.ds); U.toast('Test case added'); draw(); return; }
         if ((b = e.target.closest('[data-sdis]'))) { SUG.splice(+b.getAttribute('data-sdis'), 1); draw(); return; }
-        if ((b = e.target.closest('[data-dsg]'))) { if (b.disabled) return; var gq = D.QS.filter(function (y) { return y.id === b.getAttribute('data-dsg'); })[0], on = !gq.gid; setGold(gq, on); U.toast(on ? gq.id + ' added to the Golden Set' : gq.id + ' removed from the Golden Set'); draw(); return; }
-        if ((b = e.target.closest('[data-dsck]'))) { var cid = b.getAttribute('data-dsck'); if (b.checked) DBULK[cid] = 1; else delete DBULK[cid]; draw(); return; }
-        if ((b = e.target.closest('[data-dsall]'))) { var vis = [].slice.call(host.querySelectorAll('[data-dsck]')).map(function (c) { return c.getAttribute('data-dsck'); }); vis.forEach(function (id) { if (b.checked) DBULK[id] = 1; else delete DBULK[id]; }); draw(); return; }
-        if (e.target.closest('[data-dsclr]')) { DBULK = {}; draw(); return; }
-        if ((b = e.target.closest('[data-dsgb]'))) { var on2 = b.getAttribute('data-dsgb') === '1', ids = Object.keys(DBULK), n = 0; ids.forEach(function (id) { var y = D.QS.filter(function (z) { return z.id === id; })[0]; if (y && !!y.gid !== on2) { setGold(y, on2); n++; } }); DBULK = {}; U.toast(n ? n + ' test case' + (n > 1 ? 's' : '') + (on2 ? ' added to' : ' removed from') + ' the Golden Set' : 'No change: ' + (on2 ? 'already in' : 'not in') + ' the Golden Set'); draw(); return; }
-        if (e.target.closest('[data-tcx]')) { DTC = null; draw(); return; }
-        if ((b = e.target.closest('[data-tcedit]'))) return tcDlg(b.getAttribute('data-tcedit'), draw);
-        if ((b = e.target.closest('[data-tctry]'))) { var tq = D.QS.filter(function (y) { return y.id === b.getAttribute('data-tctry'); })[0]; API = tq.api; PQ[API] = tq.q; PRES[API] = null; location.hash = 'kb-' + k.id + '-playground'; return; }
-        if ((b = e.target.closest('[data-tcdel]'))) { var dq = D.QS.filter(function (y) { return y.id === b.getAttribute('data-tcdel'); })[0], dd = DS.filter(function (y) { return y.id === dq.ds; })[0]; U.confirm({ title: 'Delete ' + dq.id + '?', text: 'The test case is removed from ' + esc(dd.n) + '.', ok: 'Delete', danger: true, fn: function () { setGold(dq, false); D.QS.splice(D.QS.indexOf(dq), 1); bumpDs(dd.id); DTC = null; U.toast('Test case deleted'); draw(); } }); return; }
-        if ((b = e.target.closest('[data-tc]'))) { DTC = b.getAttribute('data-tc'); draw(); return; }
+        if ((b = e.target.closest('[data-dsck]'))) { var cid = b.getAttribute('data-dsck'); if (b.checked) sel[cid] = 1; else delete sel[cid]; draw(); return; }
+        if ((b = e.target.closest('[data-dsall]'))) { [].slice.call(box.querySelectorAll('[data-dsck]')).forEach(function (c) { var id = c.getAttribute('data-dsck'); if (b.checked) sel[id] = 1; else delete sel[id]; }); draw(); return; }
+        if (e.target.closest('.cb')) return;
+        if (e.target.closest('[data-dsclr]')) { sel = {}; draw(); return; }
+        if ((b = e.target.closest('[data-dsgb]'))) { var on2 = b.getAttribute('data-dsgb') === '1', n = 0; Object.keys(sel).forEach(function (id) { var y = D.QS.filter(function (z) { return z.id === id; })[0]; if (y && !!y.gid !== on2) { setGold(y, on2); n++; } }); sel = {}; U.toast(n ? n + ' test case' + (n > 1 ? 's' : '') + (on2 ? ' added to' : ' removed from') + ' the Golden Set' : 'No change: ' + (on2 ? 'already in' : 'not in') + ' the Golden Set'); draw(); return; }
+        if ((b = e.target.closest('[data-dsg]'))) { if (b.disabled) return; var gq = D.QS.filter(function (y) { return y.id === b.getAttribute('data-dsg'); })[0]; gold(gq, !gq.gid); return; }
+        if ((b = e.target.closest('[data-tcm]'))) {
+          var mq = D.QS.filter(function (y) { return y.id === b.getAttribute('data-tcm'); })[0];
+          U.menu(b, [{ label: 'Edit', icon: 'edit', fn: function () { tcDlg(mq.id, draw); } }, { label: 'Try in Explorer', icon: 'play', fn: function () { tcTry(mq, k); } }, '-', { label: 'Delete', icon: 'trash', danger: true, fn: function () { tcDel(mq, draw); } }]); return;
+        }
+        if ((b = e.target.closest('[data-tc]'))) tcView(b.getAttribute('data-tc'), draw, ed, k, gold);
       });
     } };
   }
+  function tcTry(q, k) { API = q.api; PQ[API] = q.q; PRES[API] = null; location.hash = 'kb-' + k.id + '-playground'; }
+  function tcDel(q, redraw) { var d = DS.filter(function (y) { return y.id === q.ds; })[0]; U.confirm({ title: 'Delete ' + q.id + '?', text: 'The test case is removed from ' + esc(d.n) + '.', ok: 'Delete', danger: true, fn: function () { setGold(q, false); D.QS.splice(D.QS.indexOf(q), 1); bumpDs(d.id); U.toast('Test case deleted'); redraw(); } }); }
+  /* detail drawer: every field of one test case, with its Golden Set switch and last result */
+  function tcView(id, redraw, ed, k, gold) {
+    var x = D.QS.filter(function (y) { return y.id === id; })[0], d = DS.filter(function (y) { return y.id === x.ds; })[0];
+    function body() {
+      var run = RUNS[0], v = Object.keys(x.m || {}).length ? vals(x, run) : null, j = v ? judge(x, v) : null, g = x.gid && D.GOLDEN.filter(function (y) { return y.id === x.gid; })[0];
+      return '<section class="kc-is"><h3 class="kcf-gt">Test case</h3><dl class="kc-attrs ds-dl"><dt>Question</dt><dd>' + esc(x.q) + '</dd><dt>Expected answer</dt><dd>' + (x.exp ? esc(x.exp) : '<span class="faint">—</span>') + '</dd><dt>Expected source</dt><dd class="mono sm">' + (x.src ? esc(x.src) : '<span class="faint">—</span>') + '</dd></dl></section>' +
+        '<section class="kc-is"><h3 class="kcf-gt">Tests</h3><dl class="kc-attrs ds-dl"><dt>API</dt><dd>' + esc(apiN(x.api)) + '<div class="xs faint mono">' + esc(D.APIS[x.api].path) + '</div></dd><dt>Dataset</dt><dd>' + esc(d.n) + ' <span class="ver">' + d.ver + '</span></dd></dl></section>' +
+        '<section class="kc-is"><h3 class="kcf-gt">Golden Set</h3><div class="kcf-sw"><div class="grow"><label for="tc-g" style="font-weight:500">In Golden Set</label><div class="xs faint">' + (g ? 'Kept as ' + g.id + ' with its approved answer.' : 'Add it to keep evaluations consistent across versions.') + '</div></div><button type="button" class="switch" role="switch" id="tc-g" data-dsg="' + x.id + '" aria-checked="' + !!x.gid + '" aria-label="In Golden Set"' + (ed ? '' : ' disabled') + '></button></div></section>' +
+        '<section class="kc-is"><h3 class="kcf-gt">Last result</h3>' + (v ? '<div class="row" style="gap:8px;margin-bottom:8px">' + U.st(j === 'none' ? '' : j, j === 'none' ? 'Not scored' : j) + '<span class="xs faint">' + run.id + ' · ' + run.n + '</span></div><div class="mchips">' + MS(x.api).filter(function (m) { return v[m.id] != null; }).map(function (m) { var ok = meets(m, v[m.id]); return '<span class="mchip ' + (ok ? 'ok' : m.req ? 'err' : 'warn') + '">' + I(ok ? 'check' : m.req ? 'x' : 'alert') + esc(m.n) + ' <b>' + fmtM(m, v[m.id]) + '</b></span>'; }).join('') + '</div>' : '<p class="sm faint">Not evaluated yet. It runs with the next evaluation.</p>') + '</section>';
+    }
+    U.modal({ drawer: true, title: 'Test case ' + x.id, sub: esc(apiN(x.api)) + ' · ' + esc(d.n), body: '<div class="form" data-tcb>' + body() + '</div>',
+      buttons: [{ label: 'Try in Explorer', fn: function () { tcTry(x, k); } }].concat(ed ? [{ label: 'Delete', cls: 'btn-g btn-d', fn: function () { tcDel(x, redraw); } }, { label: 'Edit', cls: 'btn-p', fn: function () { tcDlg(x.id, redraw); } }] : [{ label: 'Close' }]),
+      mount: function (sc) { sc.querySelector('.modal-b').addEventListener('click', function (e) { var b = e.target.closest('[data-dsg]'); if (!b || b.disabled) return; gold(x, !x.gid); sc.querySelector('[data-tcb]').innerHTML = body(); }); } });
+  }
   function dsDlg(api, redraw) {
-    U.modal({ drawer: true, title: 'Create Dataset', sub: 'A dataset holds test cases for one Evaluation API.', body: '<div class="form"><label class="fld">Name<input class="inp" id="dn-n" placeholder="e.g. Approval levels"></label><label class="fld">API<select class="sel" id="dn-a">' + opts(Object.keys(D.APIS).map(function (a) { return [a, apiN(a)]; }), api || 'generate') + '</select></label><label class="fld">Start from<select class="sel" id="dn-f"><option value="empty">Empty dataset</option><option value="golden">Copy the Golden Set</option><option value="suggest">Suggestions from documents</option></select></label></div>',
+    U.modal({ drawer: true, title: 'Create Dataset', sub: 'A dataset holds test cases for one Evaluation API.', body: '<div class="form"><label class="fld">Name<input class="inp" id="dn-n" placeholder="e.g. Approval levels"></label><label class="fld">API<select class="sel" id="dn-a">' + opts(Object.keys(D.APIS).map(function (a) { return [a, apiN(a)]; }), api || 'generate') + '</select></label><label class="fld">Start from<select class="sel" id="dn-f"><option value="empty">Empty dataset</option><option value="golden">Copy the Golden Set questions of this API</option><option value="suggest">Suggestions from documents</option></select></label></div>',
       buttons: [{ label: 'Cancel' }, { label: 'Create', cls: 'btn-p', fn: function (sc) {
         if (!U.need(sc, '#dn-n', 'Name the dataset.')) return false;
         var id = 'ds' + Date.now() % 10000, a = sc.querySelector('#dn-a').value, f = sc.querySelector('#dn-f').value;
         DS.push({ id: id, api: a, n: sc.querySelector('#dn-n').value.trim(), ver: 'v1' }); DAPI = a; DSEL[a] = CURDS = id;
-        if (f === 'golden') D.GOLDEN.forEach(function (g) { D.QS.push({ id: nextQ(), api: a, ds: id, q: g.q, exp: g.a, src: g.src, m: {}, gid: g.id }); });
+        if (f === 'golden') D.GOLDEN.filter(function (g) { return g.api === a; }).forEach(function (g) { D.QS.push({ id: nextQ(), api: a, ds: id, q: g.q, exp: g.a, src: g.src, m: {}, gid: g.id }); });
         if (f === 'suggest') SUG = SUG.concat((SUGS[a] || []).map(function (x) { return Object.assign({ api: a, ds: id }, x); }));
         U.toast('Dataset created'); redraw();
       } }] });
@@ -721,38 +729,44 @@
         if (!id) { x.id = nextQ(); x.m = {}; x.api = d0.api; D.QS.push(x); }
         x.ds = sc.querySelector('#qq-d').value; x.q = sc.querySelector('#qq-q').value.trim(); x.exp = sc.querySelector('#qq-e').value.trim(); x.src = sc.querySelector('#qq-s').value.trim();
         if (x.gid) { var g = D.GOLDEN.filter(function (y) { return y.id === x.gid; })[0]; if (g) { g.q = x.q; g.a = x.exp; g.src = x.src; g.upd = D.NOW.toISOString(); } }
-        bumpDs(x.ds); DSEL[d0.api] = CURDS = x.ds; DTC = x.id; U.toast(id ? 'Test case saved' : 'Test case added'); redraw();
+        bumpDs(x.ds); DSEL[d0.api] = CURDS = x.ds; U.toast(id ? 'Test case saved' : 'Test case added'); redraw();
       } }] });
   }
 
-  var GQ = '', GTAG = '';
+  var GQ = '', GTAG = '', GAPI = '';
+  function gLink(g) { return D.QS.filter(function (q) { return q.gid === g.id; })[0]; }
   function golden(r) {
     var tags = {}; D.GOLDEN.forEach(function (g) { tags[g.tag] = 1; });
-    var h = evalHead('Golden Set', 'Reference questions with their approved answers. Use them to keep evaluations consistent across versions.', '<button type="button" class="btn" data-gadd>' + I('plus') + 'Add test case</button>') +
-      '<div class="toolbar"><label class="search"><span class="sr">Search</span>' + I('search') + '<input class="inp" id="gs-q" placeholder="Search test cases" value="' + esc(GQ) + '"></label><select class="sel" id="gs-t" aria-label="Topic"><option value="">All topics</option>' + opts(Object.keys(tags), GTAG) + '</select></div><div class="panel" data-gst></div>';
+    var h = evalHead('Golden Set', 'Reference questions with their approved answers, one API each. Use them to keep evaluations consistent across versions.', '<button type="button" class="btn" data-gadd>' + I('plus') + 'Add test case</button>') +
+      '<div class="toolbar"><label class="search"><span class="sr">Search</span>' + I('search') + '<input class="inp" id="gs-q" placeholder="Search test cases" value="' + esc(GQ) + '"></label><select class="sel" id="gs-a" aria-label="API"><option value="">All APIs</option>' + opts(Object.keys(D.APIS).map(function (a) { return [a, apiN(a)]; }), GAPI) + '</select><select class="sel" id="gs-t" aria-label="Topic"><option value="">All topics</option>' + opts(Object.keys(tags), GTAG) + '</select></div><div class="panel" data-gst></div>';
     return { html: h, mount: function (root) {
       function draw() {
-        var q = norm(GQ), list = D.GOLDEN.filter(function (g) { return (!q || norm(g.q + g.a).indexOf(q) !== -1) && (!GTAG || g.tag === GTAG); });
-        root.querySelector('[data-gst]').innerHTML = list.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>ID</th><th>Question</th><th>Approved answer</th><th>Source</th><th>Topic</th><th>Updated</th><th><span class="sr">Actions</span></th></tr></thead><tbody>' + list.map(function (g) { return '<tr class="click" data-ge="' + g.id + '"><td class="mono faint">' + g.id + '</td><td style="min-width:220px">' + esc(g.q) + '</td><td class="muted sm" style="min-width:220px">' + esc(g.a) + '</td><td class="sm muted" style="white-space:nowrap">' + esc(g.src) + '</td><td><span class="tag">' + esc(g.tag) + '</span></td><td class="muted sm" style="white-space:nowrap">' + U.rel(g.upd) + '</td><td class="act"><button type="button" class="btn btn-g btn-i btn-sm" data-gm="' + g.id + '" aria-label="Actions">' + I('more') + '</button></td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty"><b>No test cases match</b></div>';
+        var q = norm(GQ), list = D.GOLDEN.filter(function (g) { return (!q || norm(g.q + g.a).indexOf(q) !== -1) && (!GTAG || g.tag === GTAG) && (!GAPI || g.api === GAPI); });
+        root.querySelector('[data-gst]').innerHTML = list.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>ID</th><th>Question</th><th>API</th><th>Used in</th><th>Topic</th><th>Updated</th><th><span class="sr">Actions</span></th></tr></thead><tbody>' + list.map(function (g) {
+          var t = gLink(g), d = t && DS.filter(function (y) { return y.id === t.ds; })[0];
+          return '<tr class="click" data-ge="' + g.id + '"><td class="mono faint">' + g.id + '</td><td class="ttl" style="min-width:240px">' + esc(g.q) + '</td><td class="sm" style="white-space:nowrap">' + esc(apiN(g.api)) + '</td><td class="sm" style="white-space:nowrap">' + (t ? '<span class="mono">' + t.id + '</span> <span class="faint">· ' + esc(d.n) + '</span>' : '<span class="faint">Not in a dataset</span>') + '</td><td><span class="tag">' + esc(g.tag) + '</span></td><td class="muted sm" style="white-space:nowrap">' + U.rel(g.upd) + '</td><td class="act"><button type="button" class="btn btn-g btn-i btn-sm" data-gm="' + g.id + '" aria-label="Actions">' + I('more') + '</button></td></tr>';
+        }).join('') + '</tbody></table></div>' : '<div class="empty"><b>No test cases match</b><span class="sm">Change the search or filters.</span></div>';
       }
       draw();
       root.querySelector('#gs-q').addEventListener('input', function (e) { GQ = e.target.value; draw(); });
       root.querySelector('#gs-t').onchange = function (e) { GTAG = e.target.value; draw(); };
+      root.querySelector('#gs-a').onchange = function (e) { GAPI = e.target.value; draw(); };
       root.addEventListener('click', function (e) {
         var b;
         if (e.target.closest('[data-gadd]')) return gDlg(null, draw);
-        if ((b = e.target.closest('[data-gm]'))) { e.stopPropagation(); var id = b.getAttribute('data-gm'); U.menu(b, [{ label: 'Edit', icon: 'edit', fn: function () { gDlg(id, draw); } }, '-', { label: 'Delete', icon: 'trash', danger: true, fn: function () { D.GOLDEN.splice(D.GOLDEN.indexOf(D.GOLDEN.filter(function (g) { return g.id === id; })[0]), 1); U.toast('Test case deleted'); draw(); } }]); return; }
+        if ((b = e.target.closest('[data-gm]'))) { e.stopPropagation(); var id = b.getAttribute('data-gm'); U.menu(b, [{ label: 'Edit', icon: 'edit', fn: function () { gDlg(id, draw); } }, '-', { label: 'Delete', icon: 'trash', danger: true, fn: function () { var g = D.GOLDEN.filter(function (x) { return x.id === id; })[0], t = gLink(g); if (t) t.gid = null; D.GOLDEN.splice(D.GOLDEN.indexOf(g), 1); U.toast('Test case deleted'); draw(); } }]); return; }
         if ((b = e.target.closest('[data-ge]'))) gDlg(b.getAttribute('data-ge'), draw);
       });
     } };
   }
   function gDlg(id, redraw) {
-    var g = id ? D.GOLDEN.filter(function (x) { return x.id === id; })[0] : { q: '', a: '', src: '', tag: '' };
-    U.modal({ drawer: true, title: id ? 'Edit test case' : 'Add test case', sub: id ? g.id : '', body: '<div class="form"><label class="fld">Question<textarea class="ta" id="gg-q">' + esc(g.q) + '</textarea></label><label class="fld">Approved answer<textarea class="ta" id="gg-a">' + esc(g.a) + '</textarea></label><label class="fld">Source<input class="inp" id="gg-s" value="' + esc(g.src) + '" placeholder="d1 · Điều 8"></label><label class="fld">Topic<input class="inp" id="gg-t" value="' + esc(g.tag) + '" placeholder="Limit"></label></div>',
+    var g = id ? D.GOLDEN.filter(function (x) { return x.id === id; })[0] : { q: '', a: '', src: '', tag: '', api: GAPI || 'generate' }, t = id && gLink(g);
+    U.modal({ drawer: true, title: id ? 'Edit test case' : 'Add test case', sub: id ? g.id + (t ? ' · used as ' + t.id + ' in Dataset &amp; Test Cases' : '') : '', body: '<div class="form"><label class="fld">API<span class="hint">The Explorer API this question tests</span><select class="sel" id="gg-api"' + (t ? ' disabled' : '') + '>' + opts(Object.keys(D.APIS).map(function (a) { return [a, apiN(a)]; }), g.api) + '</select>' + (t ? '<span class="hint">Set by its dataset ' + esc(DS.filter(function (y) { return y.id === t.ds; })[0].n) + '</span>' : '') + '</label><label class="fld">Question<textarea class="ta" id="gg-q">' + esc(g.q) + '</textarea></label><label class="fld">Approved answer<textarea class="ta" id="gg-a">' + esc(g.a) + '</textarea></label><label class="fld">Source<input class="inp" id="gg-s" value="' + esc(g.src) + '" placeholder="d1 · Điều 8"></label><label class="fld">Topic<span class="hint">Optional label to group questions, e.g. Limit or Approval</span><input class="inp" id="gg-t" value="' + esc(g.tag) + '" placeholder="General"></label></div>',
       buttons: [{ label: 'Cancel' }, { label: 'Save', cls: 'btn-p', fn: function (sc) {
         if (!U.need(sc, '#gg-q', 'Write the question.') || !U.need(sc, '#gg-a', 'Write the approved answer.')) return false;
-        if (!id) { g.id = 'G-0' + (D.GOLDEN.length + 1); D.GOLDEN.push(g); }
-        g.q = sc.querySelector('#gg-q').value.trim(); g.a = sc.querySelector('#gg-a').value.trim(); g.src = sc.querySelector('#gg-s').value.trim(); g.tag = sc.querySelector('#gg-t').value.trim() || 'General'; g.upd = D.NOW.toISOString();
+        if (!id) { g.id = 'G-' + String(D.GOLDEN.reduce(function (m, y) { return Math.max(m, +y.id.slice(2) || 0); }, 0) + 1).padStart(2, '0'); D.GOLDEN.push(g); }
+        g.api = sc.querySelector('#gg-api').value; g.q = sc.querySelector('#gg-q').value.trim(); g.a = sc.querySelector('#gg-a').value.trim(); g.src = sc.querySelector('#gg-s').value.trim(); g.tag = sc.querySelector('#gg-t').value.trim() || 'General'; g.upd = D.NOW.toISOString();
+        if (t) { t.q = g.q; t.exp = g.a; t.src = g.src; }
         U.toast('Test case saved'); redraw();
       } }] });
   }
@@ -801,55 +815,53 @@
   }
   function results(r) {
     var k = r.kb;
-    var h = evalHead('Criteria & Results', 'Each API has its own metric set. A run passes when it meets the required metrics, and an API passes when enough of its questions pass.', '<select class="sel" id="rn" aria-label="Run">' + opts(RUNS.map(function (x) { return [x.id, x.id + ' · ' + x.n]; }), CURRUN) + '</select>') + '<div data-rs style="display:flex;flex-direction:column;gap:16px"></div>';
+    var h = evalHead('Criteria & Results', 'Each API has its own metrics. Open a metric to change its threshold, or a question to see its scores.', '<select class="sel" id="rn" aria-label="Run">' + opts(RUNS.map(function (x) { return [x.id, x.id + ' · ' + x.n]; }), CURRUN) + '</select>') +
+      '<div class="tabs" role="tablist" aria-label="Evaluation APIs" data-rtabs></div><div data-rs style="display:flex;flex-direction:column;gap:16px"></div>';
     return { html: h, mount: function (root) {
+      var run, all, V, J;
+      function sum(api) { var qs = all.filter(function (q) { return q.api === api && J[q.id] !== 'none'; }), p = qs.filter(function (q) { return J[q.id] === 'Pass'; }).length; return { n: qs.length, p: p, rate: qs.length ? Math.round(p / qs.length * 100) : null, ok: qs.length ? p / qs.length * 100 >= D.APIPASS[api] : null }; }
+      function avg(m) { var xs = all.filter(function (q) { return q.api === RAPI; }).map(function (q) { return V[q.id][m.id]; }).filter(function (v) { return v != null; }); return xs.length ? xs.reduce(function (a, b) { return a + b; }, 0) / xs.length : null; }
+      function mst(m, a) { return a == null ? '<span class="faint sm">Not measured</span>' : meets(m, a) ? U.st('Pass') : m.req ? U.st('Fail') : '<span class="st warn">Below target</span>'; }
       function draw() {
-        var run = RUNS.filter(function (x) { return x.id === CURRUN; })[0], all = measured(), V = {}, J = {};
+        run = RUNS.filter(function (x) { return x.id === CURRUN; })[0]; all = measured(); V = {}; J = {};
         all.forEach(function (q) { V[q.id] = vals(q, run); J[q.id] = judge(q, V[q.id]); });
-        var apis = Object.keys(D.METRICS);
-        function sum(api) { var qs = all.filter(function (q) { return q.api === api && J[q.id] !== 'none'; }), p = qs.filter(function (q) { return J[q.id] === 'Pass'; }).length; return { n: qs.length, p: p, rate: qs.length ? Math.round(p / qs.length * 100) : null, ok: qs.length ? p / qs.length * 100 >= D.APIPASS[api] : null }; }
-        var cards = '<div class="ev-apis">' + apis.map(function (api) {
-          var S = sum(api);
-          return '<button type="button" class="ev-api' + (api === RAPI ? ' is-sel' : '') + '" data-rapi="' + api + '"><span class="xs faint">' + esc(D.APIS[api].g) + '</span><b class="sm">' + esc(apiN(api)) + '</b><span class="ev-rate">' + (S.rate == null ? '<span class="faint sm">No test cases</span>' : '<b>' + S.rate + '%</b><span class="xs faint">' + S.p + ' of ' + S.n + ' · target ' + D.APIPASS[api] + '%</span>') + '</span>' + (S.ok == null ? '' : U.st(S.ok ? 'Pass' : 'Fail')) + '</button>';
-        }).join('') + '</div>';
+        root.querySelector('[data-rtabs]').innerHTML = Object.keys(D.METRICS).map(function (api) { var S = sum(api); return '<button type="button" role="tab" data-rapi="' + api + '" aria-selected="' + (api === RAPI) + '">' + esc(apiN(api)) + (S.ok == null ? '' : U.st(S.ok ? 'Pass' : 'Fail', S.rate + '%')) + '</button>'; }).join('');
         var ms = MS(RAPI), qs = all.filter(function (q) { return q.api === RAPI; }), S = sum(RAPI);
-        var avg = {}; ms.forEach(function (m) { var xs = qs.map(function (q) { return V[q.id][m.id]; }).filter(function (v) { return v != null; }); avg[m.id] = xs.length ? xs.reduce(function (a, b) { return a + b; }, 0) / xs.length : null; });
-        var set = '<section class="panel"><div class="panel-h" style="flex-wrap:wrap;row-gap:8px"><div class="grow"><h2 class="sec">Metric set · ' + esc(apiN(RAPI)) + '</h2><div class="xs faint">' + esc(D.APIS[RAPI].path) + '</div></div>' +
-          '<label class="row sm" style="gap:8px">API passes when<select class="sel sel-sm" data-rtgt aria-label="Target pass rate">' + [60, 70, 75, 80, 85, 90, 95, 100].map(function (t) { return '<option value="' + t + '"' + (t === D.APIPASS[RAPI] ? ' selected' : '') + '>' + t + '%</option>'; }).join('') + '</select>of questions pass</label></div>' +
-          '<div class="ev-rule sm">' + I('alert') + '<span>A question <b>passes</b> when every <b>required</b> metric meets its threshold. Optional metrics are reported as warnings and do not fail the question. The API <b>passes</b> when at least ' + D.APIPASS[RAPI] + '% of its questions pass' + (S.rate == null ? '.' : ': now ' + S.rate + '% (' + S.p + ' of ' + S.n + ').') + '</span></div>' +
-          '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Metric</th><th style="width:100px">Required</th><th style="width:150px">Pass when</th><th style="width:210px">Average in ' + run.id + '</th><th style="width:110px">Status</th></tr></thead><tbody>' + ms.map(function (m) {
-            var a = avg[m.id], ok = a != null && meets(m, a), w = a == null ? 0 : m.unit ? Math.min(100, Math.round(m.th / Math.max(a, 0.01) * 100)) : Math.round(a * 100);
-            return '<tr><td><div class="ttl">' + esc(m.n) + '</div><div class="xs faint">' + esc(m.d) + (GT[m.id] ? ' <span class="faint">· needs expected answer</span>' : '') + '</div></td><td><button type="button" class="switch" role="switch" data-mreq="' + m.id + '" aria-checked="' + !!m.req + '" aria-label="' + esc(m.n) + ' is required"></button></td>' +
-              '<td><div class="row" style="gap:6px"><span class="sm faint">' + (m.op === '<=' ? '≤' : '≥') + '</span><select class="sel sel-sm" data-mth="' + m.id + '" aria-label="Threshold for ' + esc(m.n) + '">' + thOpts(m) + '</select></div></td>' +
-              '<td>' + (a == null ? '<span class="faint sm">Not measured</span>' : '<div class="row"><div class="bar grow ' + (ok ? 'ok' : '') + '"><i style="width:' + w + '%"></i></div><span class="num sm" style="min-width:44px;text-align:right">' + fmtM(m, Math.round(a * 100) / 100) + '</span></div>') + '</td><td>' + (a == null ? '—' : ok ? U.st('Pass') : m.req ? U.st('Fail') : '<span class="st warn">Below target</span>') + '</td></tr>';
+        var set = '<section class="panel"><div class="panel-h" style="flex-wrap:wrap;row-gap:8px"><div class="grow"><h2 class="sec">Metrics</h2><div class="xs faint">A question passes when every required metric meets its threshold.</div></div><label class="row sm" style="gap:8px">API passes at<select class="sel sel-sm" data-rtgt aria-label="Target pass rate">' + [60, 70, 75, 80, 85, 90, 95, 100].map(function (t) { return '<option value="' + t + '"' + (t === D.APIPASS[RAPI] ? ' selected' : '') + '>' + t + '%</option>'; }).join('') + '</select></label>' + (S.rate == null ? '' : '<span class="sm">Now <b>' + S.rate + '%</b></span>' + U.st(S.ok ? 'Pass' : 'Fail')) + '</div>' +
+          '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Metric</th><th>Type</th><th class="n">Threshold</th><th class="n">Average</th><th>Status</th></tr></thead><tbody>' + ms.map(function (m) {
+            var a = avg(m);
+            return '<tr class="click" data-rm="' + m.id + '"><td class="ttl" style="white-space:nowrap">' + esc(m.n) + '</td><td>' + (m.req ? '<span class="pill acc">Required</span>' : '<span class="muted sm">Optional</span>') + '</td><td class="n">' + rule(m) + '</td><td class="n">' + (a == null ? '—' : fmtM(m, Math.round(a * 100) / 100)) + '</td><td>' + mst(m, a) + '</td></tr>';
           }).join('') + '</tbody></table></div></section>';
         var list = qs.filter(function (q) { return RF === 'all' || J[q.id] === RF; });
-        var res = '<section class="panel"><div class="panel-h" style="flex-wrap:wrap"><div class="grow"><h2 class="sec">Results · ' + esc(apiN(RAPI)) + '</h2><div class="xs faint">' + run.id + ' · ' + run.n + ' · ' + U.dtime(run.at) + '</div></div><b style="font-size:15px">' + S.p + ' of ' + S.n + ' passed</b><div class="seg" role="group" aria-label="Filter results">' + [['all', 'All'], ['Pass', 'Passed'], ['Fail', 'Failed']].map(function (f) { return '<button type="button" data-rf="' + f[0] + '" aria-pressed="' + (RF === f[0]) + '">' + f[1] + '</button>'; }).join('') + '</div></div>' +
-          (list.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>ID</th><th>Question</th><th>Metrics</th><th>Result</th></tr></thead><tbody>' + list.map(function (q) {
-            var v = V[q.id], wn = warns(q, v);
-            return '<tr class="click" data-rq="' + q.id + '"><td class="mono faint">' + q.id + '</td><td style="min-width:220px">' + esc(q.q) + '</td><td><div class="mchips">' + ms.filter(function (m) { return v[m.id] != null; }).map(function (m) { var ok = meets(m, v[m.id]); return '<span class="mchip ' + (ok ? 'ok' : m.req ? 'err' : 'warn') + '" title="' + esc(m.n) + ' ' + rule(m) + (m.req ? ' · required' : ' · optional') + '">' + I(ok ? 'check' : m.req ? 'x' : 'alert') + esc(m.n) + ' <b>' + fmtM(m, v[m.id]) + '</b></span>'; }).join('') + '</div></td><td style="white-space:nowrap">' + (J[q.id] === 'none' ? '<span class="faint sm">Not scored</span>' : U.st(J[q.id])) + (wn.length && J[q.id] === 'Pass' ? '<div class="xs faint">' + wn.length + ' warning' + (wn.length > 1 ? 's' : '') + '</div>' : '') + '</td></tr>';
+        var res = '<section class="panel"><div class="panel-h" style="flex-wrap:wrap;row-gap:8px"><div class="grow"><h2 class="sec">Results</h2><div class="xs faint">' + run.id + ' · ' + run.n + ' · ' + U.dtime(run.at) + (S.n ? ' · ' + S.p + ' of ' + S.n + ' passed' : '') + '</div></div><div class="seg" role="group" aria-label="Filter results">' + [['all', 'All'], ['Pass', 'Passed'], ['Fail', 'Failed']].map(function (f) { return '<button type="button" data-rf="' + f[0] + '" aria-pressed="' + (RF === f[0]) + '">' + f[1] + '</button>'; }).join('') + '</div></div>' +
+          (list.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>ID</th><th>Question</th>' + ms.map(function (m) { return '<th class="n" title="' + esc(m.n) + ' ' + rule(m) + (m.req ? ' · required' : ' · optional') + '">' + esc(m.n) + '</th>'; }).join('') + '<th>Result</th></tr></thead><tbody>' + list.map(function (q) {
+            var v = V[q.id];
+            return '<tr class="click" data-rq="' + q.id + '"><td class="mono faint" style="white-space:nowrap">' + q.id + '</td><td style="min-width:220px">' + esc(q.q) + '</td>' + ms.map(function (m) { var x = v[m.id]; if (x == null) return '<td class="n faint">—</td>'; var ok = meets(m, x); return '<td class="n"><span class="rs-v ' + (ok ? '' : m.req ? 'err' : 'warn') + '">' + (ok ? '' : I(m.req ? 'x' : 'alert')) + fmtM(m, x) + '</span></td>'; }).join('') + '<td style="white-space:nowrap">' + (J[q.id] === 'none' ? '<span class="faint sm">Not scored</span>' : U.st(J[q.id])) + '</td></tr>';
           }).join('') + '</tbody></table></div>' : '<div class="empty sm"><b>No questions for this API' + (RF === 'all' ? '' : ' with this result') + '</b><span>Add test cases in Dataset &amp; Test Cases.</span></div>') + '</section>';
-        root.querySelector('[data-rs]').innerHTML = cards + set + res;
+        root.querySelector('[data-rs]').innerHTML = set + res;
+      }
+      function mDlg(m) {
+        var a = avg(m), n = all.filter(function (q) { return q.api === RAPI && V[q.id][m.id] != null; }).length;
+        U.modal({ drawer: true, title: m.n, sub: esc(apiN(RAPI)), body: '<div class="form"><p class="sm muted">' + esc(m.d) + (GT[m.id] ? ' Needs an expected answer in the test case.' : '') + '</p>' +
+          '<div class="row"><div class="grow"><div style="font-weight:500">Required</div><div class="xs faint">A question fails when a required metric misses its threshold. Optional metrics only raise a warning.</div></div><button type="button" class="switch" role="switch" id="mm-r" aria-checked="' + !!m.req + '" aria-label="Required"></button></div>' +
+          '<label class="fld">Pass when the score is ' + (m.op === '<=' ? 'at most' : 'at least') + '<select class="sel" id="mm-t">' + thOpts(m) + '</select></label>' +
+          '<section class="kc-is"><h3 class="kcf-gt">In ' + run.id + '</h3><dl class="kc-attrs ds-dl"><dt>Average</dt><dd>' + (a == null ? '—' : fmtM(m, Math.round(a * 100) / 100)) + '</dd><dt>Status</dt><dd>' + mst(m, a) + '</dd><dt>Questions measured</dt><dd>' + n + '</dd></dl></section></div>',
+          buttons: [{ label: 'Cancel' }, { label: 'Save', cls: 'btn-p', fn: function (sc) { m.req = sc.querySelector('#mm-r').getAttribute('aria-checked') === 'true'; m.th = +sc.querySelector('#mm-t').value; U.toast('Metric updated. Results re-scored'); draw(); } }],
+          mount: function (sc) { sc.querySelector('#mm-r').onclick = function (e) { var b = e.currentTarget; b.setAttribute('aria-checked', b.getAttribute('aria-checked') !== 'true'); }; } });
       }
       draw();
       root.querySelector('#rn').onchange = function (e) { CURRUN = e.target.value; draw(); };
-      function metric(id) { return MS(RAPI).filter(function (m) { return m.id === id; })[0]; }
-      root.addEventListener('change', function (e) {
-        var t;
-        if ((t = e.target.closest('[data-mth]'))) { metric(t.getAttribute('data-mth')).th = +t.value; U.toast('Threshold updated. Results re-scored'); draw(); }
-        if ((t = e.target.closest('[data-rtgt]'))) { D.APIPASS[RAPI] = +t.value; draw(); }
-      });
+      root.addEventListener('change', function (e) { var t; if ((t = e.target.closest('[data-rtgt]'))) { D.APIPASS[RAPI] = +t.value; draw(); } });
       root.addEventListener('click', function (e) {
         var b;
         if ((b = e.target.closest('[data-rapi]'))) { RAPI = b.getAttribute('data-rapi'); RF = 'all'; draw(); return; }
-        if ((b = e.target.closest('[data-mreq]'))) { var m = metric(b.getAttribute('data-mreq')); m.req = !m.req; draw(); return; }
+        if ((b = e.target.closest('[data-rm]'))) return mDlg(MS(RAPI).filter(function (m) { return m.id === b.getAttribute('data-rm'); })[0]);
         if ((b = e.target.closest('[data-rf]'))) { RF = b.getAttribute('data-rf'); draw(); return; }
         if ((b = e.target.closest('[data-rq]'))) {
-          var q = D.QS.filter(function (x) { return x.id === b.getAttribute('data-rq'); })[0], run = RUNS.filter(function (x) { return x.id === CURRUN; })[0], v = vals(q, run), j = judge(q, v);
-          U.modal({ drawer: true, title: q.id + ' · ' + (j === 'none' ? 'Not scored' : j), sub: apiN(q.api), body: '<div class="form"><div><div class="xs faint">Question</div><p>' + esc(q.q) + '</p></div><div><div class="xs faint">Expected</div><p class="sm">' + esc(q.exp) + '</p></div><div><div class="xs faint">Expected source</div><p class="sm mono">' + esc(q.src) + '</p></div>' +
-            '<table class="tbl" style="border:1px solid var(--line);border-radius:8px"><thead><tr><th>Metric</th><th class="n">Score</th><th class="n">Needs</th><th></th></tr></thead><tbody>' + MS(q.api).map(function (m) { var x = v[m.id]; return '<tr' + (x == null ? ' style="opacity:.5"' : '') + '><td>' + esc(m.n) + '<div class="xs faint">' + (m.req ? 'Required' : 'Optional') + '</div></td><td class="n">' + fmtM(m, x) + '</td><td class="n faint">' + rule(m) + '</td><td>' + (x == null ? '<span class="xs faint">Not measured</span>' : meets(m, x) ? U.st('Pass') : m.req ? U.st('Fail') : '<span class="st warn">Below target</span>') + '</td></tr>'; }).join('') + '</tbody></table>' +
-            '<a class="btn" href="#kb-' + k.id + '-playground" data-tryq="' + q.id + '">' + I('play') + 'Try in Explorer</a></div>',
-            mount: function (sc) { sc.querySelector('[data-tryq]').onclick = function () { API = q.api; PQ[API] = q.q; PRES[API] = null; sc.remove(); }; } });
+          var q = D.QS.filter(function (x) { return x.id === b.getAttribute('data-rq'); })[0], v = V[q.id], j = J[q.id];
+          U.modal({ drawer: true, title: q.id + ' · ' + (j === 'none' ? 'Not scored' : j), sub: esc(apiN(q.api)) + ' · ' + run.id, body: '<div class="form"><section class="kc-is"><h3 class="kcf-gt">Test case</h3><dl class="kc-attrs ds-dl"><dt>Question</dt><dd>' + esc(q.q) + '</dd><dt>Expected answer</dt><dd>' + esc(q.exp) + '</dd><dt>Expected source</dt><dd class="mono sm">' + esc(q.src) + '</dd></dl></section>' +
+            '<section class="kc-is"><h3 class="kcf-gt">Scores</h3><div class="tbl-wrap" style="border:1px solid var(--line);border-radius:8px"><table class="tbl"><thead><tr><th>Metric</th><th class="n">Score</th><th class="n">Needs</th><th>Result</th></tr></thead><tbody>' + MS(q.api).map(function (m) { var x = v[m.id]; return '<tr' + (x == null ? ' style="opacity:.5"' : '') + '><td>' + esc(m.n) + '<div class="xs faint">' + (m.req ? 'Required' : 'Optional') + '</div></td><td class="n">' + fmtM(m, x) + '</td><td class="n faint">' + rule(m) + '</td><td>' + mst(m, x) + '</td></tr>'; }).join('') + '</tbody></table></div></section></div>',
+            buttons: [{ label: 'Close' }, { label: 'Try in Explorer', cls: 'btn-p', fn: function () { tcTry(q, k); } }] });
         }
       });
     } };

@@ -256,12 +256,12 @@
     { id: 'Q-10', api: 'explore', q: 'SME', exp: 'Điều 8, Hồ sơ vay vốn lưu động.', src: 'd1, d2', m: { relr: 0.67 } }
   ];
   var GOLDEN = [
-    { id: 'G-01', q: 'Khoản vay trên 50 tỷ do cấp nào phê duyệt?', a: 'Hội đồng tín dụng Hội sở.', src: 'd3 · Điều 12', tag: 'Approval', upd: ago(4300) },
-    { id: 'G-02', q: 'SME được định nghĩa thế nào?', a: 'Doanh nghiệp có doanh thu năm dưới 200 tỷ đồng.', src: 'd1 · Điều 3', tag: 'Definition', upd: ago(9000) },
-    { id: 'G-03', q: 'Hạn mức tín dụng tối đa cho một khách hàng SME?', a: '15% vốn tự có của ngân hàng.', src: 'd1 · Điều 8', tag: 'Limit', upd: ago(9000) },
-    { id: 'G-04', q: 'Hồ sơ vay vốn lưu động gồm những gì?', a: 'Báo cáo tài chính 2 năm gần nhất, kế hoạch kinh doanh, hồ sơ chứng minh doanh thu 6 tháng.', src: 'd2 · Điều 5', tag: 'Documents', upd: ago(12000) },
-    { id: 'G-05', q: 'Hệ số nợ trên vốn chủ sở hữu tối đa?', a: 'Không vượt quá 3 lần.', src: 'd1 · Điều 10', tag: 'Limit', upd: ago(12000) },
-    { id: 'G-06', q: 'Quy định cấp tín dụng KHDN thay thế văn bản nào?', a: 'Quy định số 1520/2024/QĐ-TGĐ.', src: 'd1 · Điều 25', tag: 'Validity', upd: ago(15000) }
+    { id: 'G-01', q: 'Khoản vay trên 50 tỷ do cấp nào phê duyệt?', a: 'Hội đồng tín dụng Hội sở.', src: 'd3 · Điều 12', api: 'generate', tag: 'Approval', upd: ago(4300) },
+    { id: 'G-02', q: 'SME được định nghĩa thế nào?', a: 'Doanh nghiệp có doanh thu năm dưới 200 tỷ đồng.', src: 'd1 · Điều 3', api: 'generate', tag: 'Definition', upd: ago(9000) },
+    { id: 'G-03', q: 'Hạn mức tín dụng tối đa cho một khách hàng SME?', a: '15% vốn tự có của ngân hàng.', src: 'd1 · Điều 8', api: 'generate', tag: 'Limit', upd: ago(9000) },
+    { id: 'G-04', q: 'Hồ sơ vay vốn lưu động gồm những gì?', a: 'Báo cáo tài chính 2 năm gần nhất, kế hoạch kinh doanh, hồ sơ chứng minh doanh thu 6 tháng.', src: 'd2 · Điều 5', api: 'generate', tag: 'Documents', upd: ago(12000) },
+    { id: 'G-05', q: 'Hệ số nợ trên vốn chủ sở hữu tối đa?', a: 'Không vượt quá 3 lần.', src: 'd1 · Điều 10', api: 'generate', tag: 'Limit', upd: ago(12000) },
+    { id: 'G-06', q: 'Quy định cấp tín dụng KHDN thay thế văn bản nào?', a: 'Quy định số 1520/2024/QĐ-TGĐ.', src: 'd1 · Điều 25', api: 'generate', tag: 'Validity', upd: ago(15000) }
   ];
 
   /* ---------- Level 1: activity, notifications ---------- */
