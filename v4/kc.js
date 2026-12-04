@@ -501,24 +501,42 @@
   }
   function relTypeDlg(k, l, i, redraw) {
     var O = G(l).ont, tr = i != null ? O.triples[i] : null, rt = tr ? rel(l, tr[1]) || { n: tr[1], d: '', props: [], active: true } : null, en = O.ents.map(function (x) { return x.n; }), sys = rt && rt.sys;
+    /* source / target: one or more entity types; each pair becomes its own triple */
+    function multi(key, cur) { return '<div class="kc-par" role="group" data-rtm="' + key + '">' + en.map(function (x) { return '<button type="button" class="gchip" data-rtc="' + esc(x) + '" aria-pressed="' + (cur.indexOf(x) !== -1) + '"' + (sys ? ' disabled' : '') + '><span class="tdot ' + tk(l, x) + '"></span>' + esc(x) + '</button>'; }).join('') + '</div>'; }
+    function picked(sc, key) { return [].slice.call(sc.querySelectorAll('[data-rtm="' + key + '"] [aria-pressed="true"]')).map(function (b) { return b.getAttribute('data-rtc'); }); }
     U.modal({ drawer: true, title: (tr ? 'Edit Triple' : 'Add Triple') + ' – ' + LAYERS[l] + ' Layer', sub: (sys ? 'System type: relationship and entity types are fixed. ' : '') + 'Apply the ontology to update instances.', body:
       '<div class="kcf">' + grp('Triple', fld('Relationship', { req: true, wide: true, key: 'n', for: 'rt-n', ctl: '<input class="inp" id="rt-n" value="' + esc(rt ? rt.n : '') + '" placeholder="e.g. Bảo đảm bởi"' + (sys ? ' disabled' : '') + '>', hint: 'The relationship name used by instances of this triple' }) +
-        fld('Source entity type', { key: 's', for: 'rt-s', ctl: '<select class="sel" id="rt-s"' + (sys ? ' disabled' : '') + '>' + opts(en, tr ? tr[0] : en[0]) + '</select>' }) +
-        fld('Target entity type', { key: 'o', for: 'rt-o', ctl: '<select class="sel" id="rt-o"' + (sys ? ' disabled' : '') + '>' + opts(en, tr ? tr[2] : en[1]) + '</select>' }) +
+        fld('Source entity type', { req: true, wide: true, key: 's', ctl: multi('s', tr ? [tr[0]] : []), hint: 'Choose one or more' }) +
+        fld('Target entity type', { req: true, wide: true, key: 'o', ctl: multi('o', tr ? [tr[2]] : []), hint: 'Choose one or more. A triple is created for each source and target pair.' }) +
+        '<div class="kcf-h wide" data-rtsum></div>' +
         fld('Description', { wide: true, for: 'rt-d', ctl: '<textarea class="ta" id="rt-d" rows="2">' + esc(rt ? rt.d : '') + '</textarea>' })) +
       grp('Status', sw('rt-a', rt ? rt.active !== false : true, 'Active', 'Inactive relationships are not extracted')) +
       grp('Relationship properties', rowsFld('Relationship properties', 'Every relationship of this triple gets a value for each property when the pipeline runs. Empty values are reported in AI Issues.', rt ? rt.props : [], 'Add property')) + '</div>',
       buttons: [{ label: 'Cancel' }, { label: tr ? 'Save' : 'Add Triple', cls: 'btn-p', fn: function (sc) {
-        var nm = sc.querySelector('#rt-n').value.trim(), s = sc.querySelector('#rt-s').value, o = sc.querySelector('#rt-o').value;
-        if (!nm) { ferr(sc, 'n', 'Relationship is required.'); return false; }
+        var nm = sc.querySelector('#rt-n').value.trim(), ss = picked(sc, 's'), os = picked(sc, 'o');
+        ferr(sc, 'n', nm ? '' : 'Relationship is required.'); ferr(sc, 's', ss.length ? '' : 'Choose at least one source entity type.'); ferr(sc, 'o', os.length ? '' : 'Choose at least one target entity type.');
+        if (!nm || !ss.length || !os.length) return false;
         var x = rel(l, nm) || (rt && rel(l, rt.n)) || null;
         if (!x) { x = { n: nm, props: [] }; O.rels.push(x); }
         if (rt && x.n !== nm) { var old = x.n; O.triples.forEach(function (t2) { if (t2[1] === old) t2[1] = nm; }); G(l).edges.forEach(function (e) { if (e.r === old) e.r = nm; }); }
         x.n = nm; x.d = sc.querySelector('#rt-d').value.trim(); x.active = sc.querySelector('#rt-a').getAttribute('aria-checked') === 'true'; x.props = readRows(sc);
-        var at = i;
-        if (tr) { tr[0] = s; tr[1] = nm; tr[2] = o; } else { at = O.triples.map(function (t2) { return t2.join('|'); }).indexOf([s, nm, o].join('|')); if (at < 0) { O.triples.push([s, nm, o]); at = O.triples.length - 1; } }
-        KC.osec = 'tri'; KC.osel = { t: 'tri', i: at }; ontTrack(k, l, tr ? 'Edited' : 'Added', 'Triple ' + s + ' → ' + nm + ' → ' + o); U.toast((tr ? 'Saved' : 'Triple added') + '. Apply the ontology to update instances.'); redraw();
-      } }], mount: function (sc) { sc.querySelector('.drawer').classList.add('kc-dr'); rowEvents(sc); sc.querySelector('#rt-n').addEventListener('input', function () { ferr(sc, 'n', ''); }); } });
+        /* the edited triple takes the first pair; every other new pair is added once */
+        var pairs = []; ss.forEach(function (s) { os.forEach(function (o) { pairs.push([s, nm, o]); }); });
+        var key = function (t2) { return t2.join('|'); }, at = -1, added = 0;
+        pairs.forEach(function (pr, n) {
+          if (tr && n === 0) { tr[0] = pr[0]; tr[1] = pr[1]; tr[2] = pr[2]; at = i; return; }
+          var ix = O.triples.map(key).indexOf(key(pr)); if (ix < 0) { O.triples.push(pr); ix = O.triples.length - 1; added++; ontTrack(k, l, 'Added', 'Triple ' + pr.join(' → ')); }
+          if (at < 0) at = ix;
+        });
+        if (tr) ontTrack(k, l, 'Edited', 'Triple ' + tr.join(' → '));
+        KC.osec = 'tri'; KC.osel = { t: 'tri', i: at };
+        U.toast((tr ? 'Saved' + (added ? ', ' + added + ' triple' + (added > 1 ? 's' : '') + ' added' : '') : added ? added + ' triple' + (added > 1 ? 's' : '') + ' added' : 'Triple already exists') + '. Apply the ontology to update instances.'); redraw();
+      } }], mount: function (sc) {
+        sc.querySelector('.drawer').classList.add('kc-dr'); rowEvents(sc); sc.querySelector('#rt-n').addEventListener('input', function () { ferr(sc, 'n', ''); sum(); });
+        function sum() { var ss = picked(sc, 's'), os = picked(sc, 'o'), n = ss.length * os.length, nm = sc.querySelector('#rt-n').value.trim() || 'relationship'; sc.querySelector('[data-rtsum]').textContent = n ? (n === 1 ? 'Defines 1 triple: ' + ss[0] + ' → ' + nm + ' → ' + os[0] : 'Defines ' + n + ' triples: ' + ss.length + ' source × ' + os.length + ' target types') : ''; }
+        sc.addEventListener('click', function (e) { var c = e.target.closest('[data-rtc]'); if (c) { c.setAttribute('aria-pressed', c.getAttribute('aria-pressed') !== 'true'); ferr(sc, c.closest('[data-rtm]').getAttribute('data-rtm'), ''); sum(); } });
+        sum();
+      } });
   }
 
   window.L2P.correction = correction;
