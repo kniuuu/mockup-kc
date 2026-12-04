@@ -38,9 +38,6 @@
     function kpi(icon, label, val, page) { return '<a class="kst" href="#kb-' + k.id + '-' + page + '"><span class="ico-sq acc">' + I(icon) + '</span><span class="l">' + label + '</span><span class="v">' + U.num(val) + '</span></a>'; }
     function att(key, tone, icon, title, desc, n) { return '<button type="button" class="att" data-katt="' + key + '"><span class="ico-sq ' + tone + '">' + I(icon) + '</span><span class="att-t"><b>' + title + '</b><span class="xs muted">' + desc + '</span></span><span class="att-n ' + tone + '">' + n + '</span><span class="faint">' + I('chevr') + '</span></button>'; }
     var h = info(k, kpi('file', 'Documents', k.docs || ds.length, 'sources') + kpi('graph', 'Entities', k.ents, 'correction') + kpi('link', 'Relationships', k.rels, 'correction')) +
-      '<section class="panel attn"><div class="panel-h"><div class="grow"><h2 class="sec">Needs attention</h2><div class="xs faint">Current state of this Knowledge Base</div></div></div>' +
-        (fail || open ? '<div class="att-row c2">' + att('failed', fail ? 'err' : 'ok', fail ? 'alert' : 'check', 'Failed documents', 'Documents that failed during processing', fail) + att('issues', open ? 'warn' : 'ok', open ? 'shieldc' : 'check', 'Open quality issues', open ? (issues[0] ? issues[0] + ' high severity · ' : '') + 'Issues to review' : 'Nothing to review', open) + '</div>'
-          : '<div class="allclear"><span class="ico-sq ok">' + I('check') + '</span><div><b>All clear</b><div class="sm muted">No failed documents and no open quality issues.</div></div></div>') + '</section>' +
       kbQuality(k);
     return { html: h, mount: function (root) {
       root.addEventListener('click', function (e) {

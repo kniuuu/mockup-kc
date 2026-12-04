@@ -1,7 +1,7 @@
 /* Level 1 · ECP Workspace: Overview, Knowledge Bases, My Activities, Notifications, Settings, Help & Support. */
 (function () {
   var D = window.ECP, U = window.UI, I = U.I, esc = U.esc;
-  var F = { q: '', status: '', owner: '', upd: '', cat: '', tag: '', view: U.load('kbview', 'grid') };
+  var F = { q: '', status: '', owner: '', upd: '', view: U.load('kbview', 'grid') };
   window.PAGER = window.PAGER || {};
   function kbLink(k) { return '#kb-' + k.id + '-overview'; }
   function kbName(id) { var k = APP.kb(id); return k ? k.name : id; }
@@ -218,13 +218,14 @@
     var q = F.q.toLowerCase();
     return D.KBS.filter(function (k) {
       return (!q || (k.name + ' ' + k.desc + ' ' + k.tags.join(' ')).toLowerCase().indexOf(q) !== -1) && (!F.status || k.status === F.status) &&
-        (!F.owner || (F.owner === 'me' ? k.owner === D.ME : F.owner === 'shared' ? k.owner !== D.ME : k.owner === F.owner)) && within(k.updated, F.upd) && (!F.cat || k.cat === F.cat) && (!F.tag || k.tags.indexOf(F.tag) !== -1);
+        (!F.owner || (F.owner === 'me' ? k.owner === D.ME : F.owner === 'shared' ? k.owner !== D.ME : k.owner === F.owner)) && within(k.updated, F.upd);
     });
   }
   function kbCard(k) {
-    return '<article class="kbc" data-open="' + k.id + '" tabindex="0" aria-label="' + esc(k.name) + '"><div class="kbc-top"><span class="kb-ico lg ' + k.tone + '">' + I(k.icon) + '</span><div class="grow"><h3>' + esc(k.name) + '</h3><div style="margin-top:3px">' + U.st(k.status) + '</div></div><button type="button" class="btn btn-g btn-i btn-sm" data-kbm="' + k.id + '" aria-label="More actions for ' + esc(k.name) + '">' + I('more') + '</button></div>' +
-      '<p class="desc">' + esc(k.desc) + '</p><div class="tags">' + k.tags.map(function (t) { return '<span class="tag">' + esc(t) + '</span>'; }).join('') + '</div>' +
-      '<div class="foot">' + U.av(k.owner, true) + '<span class="trunc" style="color:var(--fg-2)">' + esc(U.user(k.owner).name) + '</span><span>·</span><span class="trunc">' + U.rel(k.updated) + '</span><span class="grow"></span><span class="ver">' + k.ver + '</span></div></article>';
+    return '<article class="kbc" data-open="' + k.id + '" tabindex="0" aria-label="' + esc(k.name) + '"><div class="kbc-top"><span class="kb-ico lg ' + k.tone + '">' + I(k.icon) + '</span><span class="grow"></span>' + U.st(k.status) + '<button type="button" class="btn btn-g btn-i btn-sm" data-kbm="' + k.id + '" aria-label="More actions for ' + esc(k.name) + '">' + I('more') + '</button></div>' +
+      '<h3>' + esc(k.name) + '</h3><p class="desc">' + esc(k.desc) + '</p><div class="tags">' + k.tags.map(function (t) { return '<span class="tag">' + esc(t) + '</span>'; }).join('') + '</div>' +
+      '<span class="xs faint kbc-meta">' + U.num(k.docs || 0) + ' documents · <span class="ver">' + k.ver + '</span></span>' +
+      '<div class="foot">' + U.av(k.owner, true) + '<span class="trunc" style="color:var(--fg-2)">' + esc(U.user(k.owner).name) + '</span><span>·</span><span class="trunc">' + U.rel(k.updated) + '</span><span class="grow"></span><span class="btn btn-sm kbc-go" aria-hidden="true">Open</span></div></article>';
   }
   function kbList(list) {
     return '<div class="panel"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Name</th><th>Status</th><th>Version</th><th>Owner</th><th>Your role</th><th class="n">Documents</th><th>Updated</th><th><span class="sr">Actions</span></th></tr></thead><tbody>' + list.map(function (k) {
@@ -232,29 +233,13 @@
     }).join('') + '</tbody></table></div></div>';
   }
   function owners() { var s = {}; D.KBS.forEach(function (k) { s[k.owner] = 1; }); return Object.keys(s); }
-  /* hero illustration: an original knowledge-graph motif in the MSB palette */
-  function heroArt() {
-    var n = [[60, 70, 9, 'c1'], [150, 40, 6, 'c2'], [230, 86, 11, 'c1'], [130, 130, 7, 'c4'], [300, 40, 6, 'c3'], [330, 130, 8, 'c2'], [220, 170, 6, 'c4'], [40, 160, 5, 'c3']];
-    var e = [[0, 1], [1, 2], [0, 3], [3, 2], [2, 4], [2, 5], [5, 6], [3, 6], [0, 7], [4, 5]];
-    return '<svg class="kbh-art" viewBox="0 0 380 200" aria-hidden="true">' + e.map(function (x) { var a = n[x[0]], b = n[x[1]]; return '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '"/>'; }).join('') +
-      n.map(function (x, i) { return '<circle class="' + x[3] + (i === 2 ? ' hub' : '') + '" cx="' + x[0] + '" cy="' + x[1] + '" r="' + x[2] + '"/>'; }).join('') + '</svg>';
-  }
   function kbs() {
-    var me = U.user(D.ME).name.split(' ').pop(), tagN = {}, cats = {};
-    D.KBS.forEach(function (k) { k.tags.forEach(function (t) { tagN[t] = (tagN[t] || 0) + 1; }); (cats[k.cat] = cats[k.cat] || []).push(k); });
-    var tags = Object.keys(tagN).sort(function (a, b) { return tagN[b] - tagN[a]; }).slice(0, 6);
     var sum = function (f) { return D.KBS.reduce(function (a, k) { return a + (k[f] || 0); }, 0); };
-    var stats = [['Knowledge Bases', D.KBS.length], ['Documents', sum('docs')], ['Entities', sum('ents')], ['Owned by you', D.KBS.filter(function (k) { return k.owner === D.ME; }).length]];
-    var h = '<section class="kbh-hero"><div class="kbh-copy"><h1>Hi ' + esc(me) + ', <span>what do you need to know?</span></h1><p>Search your Knowledge Bases, or ask a question and get an answer with its sources.</p>' +
-      '<div class="kbh-search"><label class="grow">' + I('search') + '<span class="sr">Search Knowledge Bases or ask a question</span><input id="kb-q" placeholder="Search Knowledge Bases or ask a question…" value="' + esc(F.q) + '" autocomplete="off"></label><button type="button" class="btn btn-p" data-kbask>' + I('spark') + 'Ask AI</button></div>' +
-      '<div class="kbh-tags"><span class="xs muted">Popular tags</span>' + tags.map(function (t) { return '<button type="button" class="kbh-tag" data-kbtag="' + esc(t) + '" aria-pressed="' + (F.tag === t) + '">' + esc(t) + '</button>'; }).join('') + '</div></div>' + heroArt() +
-      '<dl class="kbh-stats">' + stats.map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + U.num(x[1]) + '</dd></div>'; }).join('') + '</dl></section>' +
-      '<section><div class="kbh-sh"><h2 class="sec grow">Browse by category</h2><button type="button" class="btn btn-p btn-sm" data-create>' + I('plus') + 'Create Knowledge Base</button></div><div class="kbh-cats">' + Object.keys(cats).map(function (c) {
-        var ks = cats[c], docs = ks.reduce(function (a, k) { return a + (k.docs || 0); }, 0);
-        return '<article class="kbh-cat"><span class="kb-ico lg ' + ks[0].tone + '">' + I(ks[0].icon) + '</span><h3>' + esc(c) + '</h3><p class="xs muted">' + ks.map(function (k) { return esc(k.name); }).join(' · ') + '</p><span class="xs faint">' + ks.length + ' Knowledge Base' + (ks.length > 1 ? 's' : '') + ' · ' + U.num(docs) + ' documents</span><button type="button" class="btn btn-sm" data-kbcat="' + esc(c) + '">View all</button></article>';
-      }).join('') + '</div></section>' +
-      '<section class="kbh-all" id="kb-all"><div class="kbh-sh"><h2 class="sec grow">All Knowledge Bases</h2></div>' +
-      '<div class="toolbar"><span data-kbchips></span>' +
+    var stats = [['db', 'Knowledge Bases', D.KBS.length], ['file', 'Documents', sum('docs')], ['graph', 'Entities', sum('ents')], ['link', 'Relationships', sum('rels')]];
+    var h = '<div class="page-h kbp-h"><h1>Knowledge Bases</h1><label class="search kbp-q"><span class="sr">Search Knowledge Bases</span>' + I('search') + '<input class="inp" id="kb-q" placeholder="Search Knowledge Bases" value="' + esc(F.q) + '" autocomplete="off"></label>' +
+      '<div class="acts ov-acts"><button type="button" class="btn btn-p" data-create>' + I('plus') + '<span class="l-full">Create Knowledge Base</span><span class="l-short">Create KB</span></button></div></div>' +
+      '<div class="kpis">' + stats.map(function (x) { return '<div class="panel kpi"><span class="ico-sq acc">' + I(x[0]) + '</span><span class="l">' + x[1] + '</span><span class="v">' + U.num(x[2]) + '</span></div>'; }).join('') + '</div>' +
+      '<section class="kbh-all"><div class="toolbar">' +
       '<select class="sel" id="kb-st" aria-label="Status"><option value="">All statuses</option>' + ['Active', 'Inactive'].map(function (s) { return '<option' + (F.status === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select>' +
       '<select class="sel" id="kb-ow" aria-label="Owner"><option value="">Any owner</option><option value="me"' + (F.owner === 'me' ? ' selected' : '') + '>Owned by me</option><option value="shared"' + (F.owner === 'shared' ? ' selected' : '') + '>Shared with me</option><option disabled>──────</option>' + owners().map(function (o) { return '<option value="' + o + '"' + (F.owner === o ? ' selected' : '') + '>' + esc(U.user(o).name) + '</option>'; }).join('') + '</select>' +
       '<select class="sel" id="kb-up" aria-label="Last updated"><option value="">Updated any time</option><option value="d1"' + (F.upd === 'd1' ? ' selected' : '') + '>Last 24 hours</option><option value="d7"' + (F.upd === 'd7' ? ' selected' : '') + '>Last 7 days</option><option value="d30"' + (F.upd === 'd30' ? ' selected' : '') + '>Last 30 days</option></select>' +
@@ -265,10 +250,8 @@
       function draw() {
         var list = filtered();
         root.querySelector('[data-kb-count]').textContent = list.length + ' of ' + D.KBS.length;
-        root.querySelector('[data-kbchips]').innerHTML = (F.cat ? '<span class="fchip nt">Category: ' + esc(F.cat) + '<button type="button" data-kbx="cat" aria-label="Remove category filter">' + I('x') + '</button></span>' : '') + (F.tag ? '<span class="fchip nt">Tag: ' + esc(F.tag) + '<button type="button" data-kbx="tag" aria-label="Remove tag filter">' + I('x') + '</button></span>' : '');
-        root.querySelectorAll('[data-kbtag]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-kbtag') === F.tag); });
         if (!list.length) { box.innerHTML = '<div class="panel empty"><b>No Knowledge Bases match these filters</b><span class="sm">Try another keyword or clear the filters.</span><button type="button" class="btn btn-sm" data-clear style="margin-top:6px">Clear filters</button></div>'; return; }
-        box.innerHTML = F.view === 'grid' ? '<div class="kb-grid">' + list.map(kbCard).join('') + '<button type="button" class="kbc kbc-new" data-create><span class="plus">' + I('plus') + '</span><b style="color:var(--fg)">Create Knowledge Base</b><span class="sm">Start a new knowledge space</span></button></div>' : kbList(list);
+        box.innerHTML = F.view === 'grid' ? '<div class="kb-grid">' + list.map(kbCard).join('') + '</div>' : kbList(list);
       }
       draw();
       root.querySelector('#kb-q').addEventListener('input', function (e) { F.q = e.target.value; draw(); });
@@ -279,20 +262,11 @@
         var b;
         if ((b = e.target.closest('[data-view]'))) { F.view = b.getAttribute('data-view'); U.save('kbview', F.view); root.querySelectorAll('[data-view]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); draw(); return; }
         if (e.target.closest('[data-create]')) return KBACT.create();
-        if (e.target.closest('[data-clear]')) { F.q = F.status = F.owner = F.upd = F.cat = F.tag = ''; APP.rerender(); return; }
-        if ((b = e.target.closest('[data-kbtag]'))) { var t = b.getAttribute('data-kbtag'); F.tag = F.tag === t ? '' : t; draw(); return; }
-        if ((b = e.target.closest('[data-kbcat]'))) { F.cat = b.getAttribute('data-kbcat'); draw(); root.querySelector('#kb-all').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-        if ((b = e.target.closest('[data-kbx]'))) { F[b.getAttribute('data-kbx')] = ''; draw(); return; }
-        if ((b = e.target.closest('[data-kbask]'))) { e.stopPropagation();
-          var q = root.querySelector('#kb-q').value.trim();
-          if (!q) { U.toast('Type a question first'); root.querySelector('#kb-q').focus(); return; }
-          U.menu(b, [{ h: 'Ask in Explorer of' }].concat(D.KBS.filter(function (k) { return k.status === 'Active'; }).map(function (k) { return { label: k.name, icon: k.icon, fn: function () { window.PGASK(q); location.hash = 'kb-' + k.id + '-playground'; } }; })));
-          return;
-        }
+        if (e.target.closest('[data-clear]')) { F.q = F.status = F.owner = F.upd = ''; APP.rerender(); return; }
         if ((b = e.target.closest('[data-kbm]'))) { e.stopPropagation(); return KBACT.more(b, APP.kb(b.getAttribute('data-kbm')), draw); }
         if ((b = e.target.closest('[data-open]'))) location.hash = 'kb-' + b.getAttribute('data-open') + '-overview';
       });
-      root.addEventListener('keydown', function (e) { if (e.target.id === 'kb-q' && e.key === 'Enter' && /\?\s*$/.test(e.target.value)) { root.querySelector('[data-kbask]').click(); return; } var b = e.target.closest('.kbc[data-open]'); if (b && e.key === 'Enter' && e.target === b) location.hash = 'kb-' + b.getAttribute('data-open') + '-overview'; });
+      root.addEventListener('keydown', function (e) { var b = e.target.closest('.kbc[data-open]'); if (b && e.key === 'Enter' && e.target === b) location.hash = 'kb-' + b.getAttribute('data-open') + '-overview'; });
     } };
   }
 
@@ -800,5 +774,5 @@
     } };
   }
 
-  window.L1P = { overview: overview, 'knowledge-bases': kbs, activities: activities, notifications: notifications, access: access, account: account, help: help };
+  window.L1P = { 'knowledge-bases': kbs, notifications: notifications, account: account, help: help };
 })();

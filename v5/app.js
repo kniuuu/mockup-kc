@@ -1,5 +1,5 @@
 /* Shell + router. Level 1 = ECP workspace, Level 2 = one Knowledge Base. Routes are plain hashes:
-   #overview #knowledge-bases #activities #notifications #account #help · #kb-<id>-<page> · #kb-<id>-doc-<docId> */
+   #knowledge-bases #notifications #account #help · #kb-<id>-<page> · #kb-<id>-doc-<docId> */
 (function () {
   var D = window.ECP, U = window.UI, I = U.I, esc = U.esc;
   var app = document.getElementById('app'), side = document.getElementById('side'), top = document.getElementById('top'), content = document.getElementById('content');
@@ -8,12 +8,10 @@
   function applyTheme() { if (theme === 'system') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', theme); }
   applyTheme();
 
+  /* Notifications, Settings and Help & Support are reached from the bell and the avatar menu, not the sidebar */
   var L1 = [
     { h: 'General' },
-    { id: 'overview', l: 'Overview', i: 'grid' }, { id: 'knowledge-bases', l: 'Knowledge Bases', i: 'db' }, { id: 'access', l: 'Access management', i: 'lock' },
-    { id: 'activities', l: 'My Activities', i: 'activity' }, { id: 'notifications', l: 'Notifications', i: 'bell', cnt: true },
-    { h: 'Personal' },
-    { id: 'account', l: 'Settings', i: 'gear' }, { id: 'help', l: 'Help & Support', i: 'help' }
+    { id: 'knowledge-bases', l: 'Knowledge Bases', i: 'db' }
   ];
   var L2 = [
     { h: 'Workspace' },
@@ -25,25 +23,25 @@
     { id: 'playground', l: 'Explorer', i: 'compass' },
     { g: 'evaluation', l: 'Evaluation', i: 'flask', kids: [['dataset', 'Dataset & Test Cases'], ['golden', 'Golden Set'], ['results', 'Criteria & Results']] },
     { h: 'Governance' },
-    { id: 'versions', l: 'Versions', i: 'branch' }, { id: 'access', l: 'Settings', i: 'gear' }
+    { id: 'versions', l: 'Versions', i: 'branch' }
   ];
   var PAGE_LABEL = {}; L2.forEach(function (x) { if (x.id) PAGE_LABEL[x.id] = [x.l]; if (x.kids) x.kids.forEach(function (k) { PAGE_LABEL[k[0]] = [x.l, k[1]]; }); });
-  PAGE_LABEL.access = ['Settings', 'People & agents'];
+  PAGE_LABEL.access = ['People & agents'];
 
   function kb(id) { for (var i = 0; i < D.KBS.length; i++) if (D.KBS[i].id === id) return D.KBS[i]; return null; }
   function unread() { return D.NOTI.filter(function (n) { return n.unread; }).length; }
   function parse() {
-    var h = (location.hash || '').slice(1) || 'overview', m;
+    var h = (location.hash || '').slice(1) || 'knowledge-bases', m;
     if ((m = /^kb-([a-z0-9]+)-doc-([a-z0-9]+)$/.exec(h)) && kb(m[1])) return { lvl: 2, kb: kb(m[1]), page: 'doc', doc: m[2] };
     if ((m = /^kb-([a-z0-9]+)-job-([0-9]+)$/.exec(h)) && kb(m[1])) return { lvl: 2, kb: kb(m[1]), page: 'job', job: m[2] };
     if ((m = /^kb-([a-z0-9]+)-([a-z]+)$/.exec(h)) && kb(m[1]) && PAGE_LABEL[m[2]]) return { lvl: 2, kb: kb(m[1]), page: m[2] };
     if ((m = /^kb-([a-z0-9]+)$/.exec(h)) && kb(m[1])) return { lvl: 2, kb: kb(m[1]), page: 'overview' };
     if (window.L1P[h]) return { lvl: 1, page: h };
-    return { lvl: 1, page: 'overview' };
+    return { lvl: 1, page: 'knowledge-bases' };
   }
 
   /* ---------- sidebar ---------- */
-  function brand() { return '<a class="brand" href="#overview" aria-label="MSB Context Platform home"><img class="logo logo-light" src="assets/msb_logo_black.svg" alt="MSB" height="32"><img class="logo logo-dark" src="assets/msb_logo_white.svg" alt="MSB" height="32"><img class="logo-symbol" src="assets/msb_symbol.svg" alt="MSB" height="32"><span class="brand-name">Context Platform</span></a>'; }
+  function brand() { return '<a class="brand" href="#knowledge-bases" aria-label="MSB Context Platform home"><img class="logo logo-light" src="assets/msb_logo_black.svg" alt="MSB" height="32"><img class="logo logo-dark" src="assets/msb_logo_white.svg" alt="MSB" height="32"><img class="logo-symbol" src="assets/msb_symbol.svg" alt="MSB" height="32"><span class="brand-name">Context Platform</span></a>'; }
   function navItem(href, label, icon, on, extra) { return '<a class="nav-i' + (on ? ' is-on' : '') + '" href="#' + href + '"' + (on ? ' aria-current="page"' : '') + ' title="' + esc(label) + '">' + I(icon) + '<span class="lbl">' + esc(label) + '</span>' + (extra || '') + '</a>'; }
   function sideL1(r) {
     var n = unread();
@@ -161,7 +159,7 @@
       U.menu(b, [{ h: u.name + ' · ' + u.email }, { label: 'View profile', icon: 'user', fn: function () { location.hash = 'account'; } }, '-', { h: 'Theme' },
         { label: 'System', icon: 'monitor', on: theme === 'system', fn: function () { APP.setTheme('system'); } }, { label: 'Light', icon: 'sun', on: theme === 'light', fn: function () { APP.setTheme('light'); } }, { label: 'Dark', icon: 'moon', on: theme === 'dark', fn: function () { APP.setTheme('dark'); } },
         '-', { h: 'Language' }, { label: 'Tiếng Việt', icon: 'globe', on: lang === 'Tiếng Việt', fn: function () { setLang('Tiếng Việt'); } }, { label: 'English', icon: 'globe', on: lang === 'English', fn: function () { setLang('English'); } },
-        '-', { label: 'Help & Support', icon: 'help', fn: function () { location.hash = 'help'; } }, { label: 'Sign out', icon: 'logout', fn: signOut }]);
+        '-', { label: 'Settings', icon: 'gear', fn: function () { location.hash = 'account'; } }, { label: 'Help & Support', icon: 'help', fn: function () { location.hash = 'help'; } }, { label: 'Sign out', icon: 'logout', fn: signOut }]);
       return;
     }
     if ((b = t.closest('[data-bell]'))) { U.closeMenu(); bellOpen ? closeBell() : openBell(b); return; }
