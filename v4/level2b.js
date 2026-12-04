@@ -584,64 +584,129 @@
   }
 
   /* =================== Evaluation =================== */
-  var DS = [{ id: 'core', n: 'Credit regulations · core set' }, { id: 'sme', n: 'SME lending FAQ' }], CURDS = 'core', DQ = '', SUG = [];
+  /* datasets belong to one Evaluation API; every test case belongs to one dataset. Golden Set membership is kept on the test case (gid) */
+  var DS = [
+    { id: 'core', api: 'generate', n: 'Credit regulations · core set', ver: 'v3' }, { id: 'sme', api: 'generate', n: 'SME lending FAQ', ver: 'v1' },
+    { id: 'ret', api: 'hybrid', n: 'Retrieval · core set', ver: 'v2' }, { id: 'ent', api: 'entity', n: 'Concept lookup set', ver: 'v1' },
+    { id: 'exp', api: 'explore', n: 'Relationship discovery set', ver: 'v1' }, { id: 'rel', api: 'rel', n: 'Approval relationships', ver: 'v1' }
+  ];
+  var CURDS = 'core', DQ = '', SUG = [], DAPI = 'generate', DSEL = {}, DGF = 'all';
+  D.QS.forEach(function (q) { if (!q.ds || !DS.some(function (d) { return d.id === q.ds && d.api === q.api; })) q.ds = DS.filter(function (d) { return d.api === q.api; })[0].id; });
+  [['Q-03', 'G-01'], ['Q-06', 'G-03'], ['Q-09', 'G-04']].forEach(function (x) { var q = D.QS.filter(function (y) { return y.id === x[0]; })[0], g = D.GOLDEN.filter(function (y) { return y.id === x[1]; })[0]; if (q && g) q.gid = g.id; });
   var RUNS = [{ id: 'RUN-14', n: 'After v2.3', at: D.ago(4300), f: 1 }, { id: 'RUN-13', n: 'Baseline v2.2', at: D.ago(39500), f: 0.9 }], CURRUN = 'RUN-14';
   function apiN(id) { return D.APIS[id].n; }
   function evalHead(title, p, extra) { return L.head(title, p, extra + '<button type="button" class="btn btn-p" data-evrun>' + I('play') + 'Run evaluation</button>'); }
   function runEval(k) {
-    var sc = U.modal({ title: 'Running evaluation', body: '<p class="sm muted" style="margin-bottom:10px">' + DS.filter(function (d) { return d.id === CURDS; })[0].n + ' · ' + D.QS.length + ' questions on version ' + k.ver + '</p><div class="bar info" style="height:8px"><i data-evp style="width:0"></i></div><p class="xs faint" data-evt style="margin-top:6px">Starting…</p>', buttons: [] });
+    var ds0 = DS.filter(function (d) { return d.id === CURDS; })[0], nq = Math.max(1, tcOf(CURDS).length);
+    var sc = U.modal({ title: 'Running evaluation', body: '<p class="sm muted" style="margin-bottom:10px">' + esc(apiN(ds0.api)) + ' · ' + esc(ds0.n) + ' · ' + nq + ' test case' + (nq > 1 ? 's' : '') + ' on version ' + k.ver + '</p><div class="bar info" style="height:8px"><i data-evp style="width:0"></i></div><p class="xs faint" data-evt style="margin-top:6px">Starting…</p>', buttons: [] });
     var p = 0, t = setInterval(function () {
       p += 10; var bar = sc.el.querySelector('[data-evp]'); if (!bar) return clearInterval(t);
-      bar.style.width = p + '%'; sc.el.querySelector('[data-evt]').textContent = 'Question ' + Math.min(D.QS.length, Math.ceil(p / 10)) + ' of ' + D.QS.length;
+      bar.style.width = p + '%'; sc.el.querySelector('[data-evt]').textContent = 'Test case ' + Math.max(1, Math.ceil(p / 100 * nq)) + ' of ' + nq;
       if (p >= 100) { clearInterval(t); var id = 'RUN-' + (15 + RUNS.length - 2); RUNS.unshift({ id: id, n: 'Manual run', at: D.NOW.toISOString(), f: 1.02 }); CURRUN = id; sc.close(); D.ACT.unshift({ at: D.NOW.toISOString(), kb: k.id, by: D.ME, type: 'Evaluation', t: 'Ran evaluation ' + id }); U.toast(id + ' finished'); location.hash = 'kb-' + k.id + '-results'; APP.rerender(); }
     }, 220);
   }
   document.addEventListener('click', function (e) { if (e.target.closest('[data-evrun]')) { var m = /^#kb-([a-z0-9]+)/.exec(location.hash); runEval(APP.kb(m[1])); } });
 
+  /* =================== Dataset & Test Cases: one workspace, one accordion section per Evaluation API =================== */
+  function dsOf(api) { return DS.filter(function (d) { return d.api === api; }); }
+  function tcOf(dsid) { return D.QS.filter(function (q) { return q.ds === dsid; }); }
+  function curDs(api) { var ds = dsOf(api); if (!ds.some(function (d) { return d.id === DSEL[api]; })) DSEL[api] = ds.length ? ds[0].id : null; return DSEL[api]; }
+  function dsLast(dsid) { var qs = tcOf(dsid).filter(function (q) { return Object.keys(q.m || {}).length; }); if (!qs.length) return null; var run = RUNS[0], p = qs.filter(function (q) { return judge(q, vals(q, run)) === 'Pass'; }).length; return { run: run.id, p: p, n: qs.length }; }
+  function nextQ() { var n = D.QS.reduce(function (m, q) { return Math.max(m, +q.id.slice(2) || 0); }, 0) + 1; return 'Q-' + (n < 10 ? '0' : '') + n; }
+  function bumpDs(dsid) { var d = DS.filter(function (x) { return x.id === dsid; })[0]; if (d) d.ver = 'v' + ((parseInt(d.ver.slice(1), 10) || 0) + 1); }
+  function setGold(q, on) {
+    if (on && !q.gid) { var g = { id: 'G-' + String(D.GOLDEN.length + 1).padStart(2, '0'), q: q.q, a: q.exp, src: q.src, tag: 'General', upd: D.NOW.toISOString() }; D.GOLDEN.push(g); q.gid = g.id; }
+    if (!on && q.gid) { D.GOLDEN = D.GOLDEN.filter(function (g) { return g.id !== q.gid; }); q.gid = null; }
+  }
+  var SUGS = {
+    generate: [{ q: 'Khoản vay đến 50 tỷ đồng do ai phê duyệt?', exp: 'Giám đốc Vùng.', src: 'd1 · CH-006' }, { q: 'Hội đồng tín dụng họp bao nhiêu lần mỗi tháng?', exp: 'Tối thiểu hai lần.', src: 'd3 · CH-007' }],
+    hybrid: [{ q: 'Điều kiện cấp tín dụng cho khách hàng doanh nghiệp', exp: 'Năng lực pháp luật, phương án khả thi, tài chính lành mạnh.', src: 'd1 · CH-004' }],
+    entity: [{ q: 'Giám đốc Vùng', exp: 'Cấp phê duyệt · đến 50 tỷ đồng.', src: 'd1 · CH-006' }],
+    explore: [{ q: 'Hội đồng tín dụng Hội sở', exp: 'Điều 12, Khoản vay > 50 tỷ.', src: 'd3' }],
+    rel: [{ q: 'Giới hạn bởi', exp: 'Điều 8 — Giới hạn bởi → Vốn tự có.', src: 'd1 · CH-003' }]
+  };
   function dataset(r) {
-    var k = r.kb;
-    var h = evalHead('Dataset & Test Cases', 'Questions used to test the Knowledge Base, grouped by the API they exercise.', '<button type="button" class="btn" data-dsnew>' + I('plus') + 'Create dataset</button>') +
-      '<div class="toolbar"><select class="sel" id="ds-s" aria-label="Dataset">' + opts(DS.map(function (d) { return [d.id, d.n]; }), CURDS) + '</select><label class="search"><span class="sr">Search questions</span>' + I('search') + '<input class="inp" id="ds-q" placeholder="Search questions" value="' + esc(DQ) + '"></label><span class="grow"></span><button type="button" class="btn" data-sug>' + I('spark') + 'Suggest from documents</button><button type="button" class="btn" data-qadd>' + I('plus') + 'Add question</button></div><div class="panel" data-dst></div>';
+    var k = r.kb, ed = L.canEdit(k);
+    var h = evalHead('Dataset & Test Cases', 'Test cases for each Evaluation API in Explorer, grouped into datasets.', ed ? '<button type="button" class="btn" data-dscreate aria-haspopup="menu">' + I('plus') + 'Create' + I('chevd') + '</button>' : '') +
+      '<div class="toolbar"><label class="search"><span class="sr">Search questions</span>' + I('search') + '<input class="inp" id="ds-q" value="' + esc(DQ) + '"></label><div class="seg" role="group" aria-label="Show"><button type="button" data-dgf="all" aria-pressed="' + (DGF === 'all') + '">All test cases</button><button type="button" data-dgf="gold" aria-pressed="' + (DGF === 'gold') + '">' + I('star') + 'Golden Set only</button></div></div><div class="panel ds-acc" data-dsacc></div>';
     return { html: h, mount: function (root) {
-      function list() { return CURDS === 'core' ? D.QS : D.QS.filter(function (q) { return q.ds === CURDS; }); }
+      var host = root.querySelector('[data-dsacc]');
       function draw() {
-        var q = norm(DQ), qs = list().filter(function (x) { return !q || norm(x.q + x.exp).indexOf(q) !== -1; }), rows = '';
-        if (SUG.length) rows += '<tr class="grp"><td colspan="5">' + I('spark') + ' Suggested from documents · review before adding</td></tr>' + SUG.map(function (s, i) { return '<tr><td><span class="pill acc">New</span></td><td>' + esc(s.q) + '</td><td class="muted sm">' + esc(s.exp) + '</td><td class="sm muted">' + apiN(s.api) + ' · ' + s.src + '</td><td class="act"><button type="button" class="btn btn-sm" data-sacc="' + i + '">Add</button> <button type="button" class="btn btn-g btn-sm" data-sdis="' + i + '">Dismiss</button></td></tr>'; }).join('');
-        Object.keys(D.APIS).forEach(function (a) {
-          var g = qs.filter(function (x) { return x.api === a; }); if (!g.length) return;
-          rows += '<tr class="grp"><td colspan="5">' + apiN(a) + ' · ' + g.length + '</td></tr>' + g.map(function (x) { return '<tr><td class="mono faint" style="width:70px">' + x.id + '</td><td style="min-width:240px">' + esc(x.q) + '</td><td class="muted sm" style="min-width:220px">' + esc(x.exp) + '</td><td class="sm muted" style="white-space:nowrap">' + x.src + '</td><td class="act"><button type="button" class="btn btn-g btn-i btn-sm" data-qm="' + x.id + '" aria-label="Question actions">' + I('more') + '</button></td></tr>'; }).join('');
-        });
-        root.querySelector('[data-dst]').innerHTML = rows ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>ID</th><th>Question</th><th>Expected answer</th><th>Expected source</th><th><span class="sr">Actions</span></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<div class="empty"><b>No questions in this dataset</b><span class="sm">Add questions or let ECP suggest some from your documents.</span></div>';
+        var qi = root.querySelector('#ds-q'); qi.placeholder = DAPI ? 'Search questions in ' + apiN(DAPI) : 'Expand an API to search its questions'; qi.disabled = !DAPI;
+        root.querySelectorAll('[data-dgf]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-dgf') === DGF); });
+        host.innerHTML = Object.keys(D.APIS).map(function (api) {
+          var ds = dsOf(api), n = D.QS.filter(function (q) { return q.api === api; }).length, open = DAPI === api;
+          var head = '<button type="button" class="ds-h" data-dsapi="' + api + '" aria-expanded="' + open + '"><span class="ds-chev">' + I('chevr') + '</span><span class="grow" style="min-width:0"><b>' + esc(apiN(api)) + '</b><span class="xs faint mono ds-path">' + esc(D.APIS[api].path) + '</span></span><span class="xs muted ds-cnt">' + n + ' test case' + (n === 1 ? '' : 's') + ' · ' + ds.length + ' dataset' + (ds.length === 1 ? '' : 's') + '</span></button>';
+          return '<section class="ds-sec' + (open ? ' is-open' : '') + '">' + head + (open ? '<div class="ds-b">' + body(api) + '</div>' : '') + '</section>';
+        }).join('');
+      }
+      function body(api) {
+        var ds = dsOf(api), cur = curDs(api);
+        if (!ds.length) return '<div class="empty sm"><b>No datasets for this API yet</b><span>Create a dataset, then add test cases to it.</span>' + (ed ? '<button type="button" class="btn btn-sm" data-dsnew>' + I('plus') + 'Create dataset</button>' : '') + '</div>';
+        var list = '<div class="ds-list" role="listbox" aria-label="Datasets">' + ds.map(function (d) {
+          var tc = tcOf(d.id), g = tc.filter(function (q) { return q.gid; }).length, lr = dsLast(d.id);
+          return '<button type="button" role="option" class="ds-it' + (d.id === cur ? ' is-sel' : '') + '" aria-selected="' + (d.id === cur) + '" data-dssel="' + d.id + '"><span class="row" style="gap:6px"><b class="sm grow">' + esc(d.n) + '</b><span class="ver">' + d.ver + '</span></span><span class="xs faint">' + tc.length + ' test case' + (tc.length === 1 ? '' : 's') + ' · ' + g + ' in Golden Set</span><span class="xs">' + (lr ? '<span class="muted">Last run ' + lr.run + ':</span> ' + U.st(lr.p === lr.n ? 'Pass' : 'Fail', lr.p + ' / ' + lr.n + ' passed') : '<span class="faint">Not evaluated yet</span>') + '</span></button>';
+        }).join('') + '</div>';
+        var q = norm(DQ.trim()), all = tcOf(cur), rows = all.filter(function (x) { return (!q || norm(x.q).indexOf(q) !== -1) && (DGF === 'all' || x.gid); });
+        var sug = SUG.filter(function (x) { return x.ds === cur; });
+        var tbl = '<div class="ds-tc"><div class="cc-ph"><b class="grow">' + esc(DS.filter(function (d) { return d.id === cur; })[0].n) + ' <span class="cnt-chip">' + (q || DGF === 'gold' ? rows.length + ' / ' + all.length : all.length) + '</span></b></div>' +
+          (sug.length ? '<div class="ds-sug"><div class="xs muted" style="margin-bottom:6px">' + I('spark') + ' Suggested from documents · review before adding</div>' + sug.map(function (x) { var i = SUG.indexOf(x); return '<div class="ds-sr"><span class="pill acc">New</span><span class="sm grow">' + esc(x.q) + '</span><span class="xs faint mono">' + esc(x.src) + '</span><button type="button" class="btn btn-sm" data-sacc="' + i + '">Add</button><button type="button" class="btn btn-g btn-sm" data-sdis="' + i + '">Dismiss</button></div>'; }).join('') + '</div>' : '') +
+          (rows.length ? '<div class="tbl-wrap"><table class="tbl ds-t"><thead><tr><th style="width:72px">ID</th><th>Question</th><th style="width:110px">Golden Set</th></tr></thead><tbody>' + rows.map(function (x) {
+            return '<tr class="click" data-tc="' + x.id + '"><td class="mono faint">' + x.id + '</td><td>' + esc(x.q) + '</td><td>' + (x.gid ? '<span class="pill warn ds-gold">' + I('star') + 'Golden</span>' : '<span class="faint">—</span>') + '</td></tr>';
+          }).join('') + '</tbody></table></div>' : '<div class="empty sm"><b>' + (all.length ? 'No test cases match' : 'No test cases in this dataset') + '</b><span>' + (all.length ? 'Change the search or show all test cases.' : 'Use Create › Add Test Case, or suggest test cases from documents.') + '</span></div>') + '</div>';
+        return '<div class="ds-grid">' + list + tbl + '</div>';
       }
       draw();
-      root.querySelector('#ds-s').onchange = function (e) { CURDS = e.target.value; draw(); };
-      root.querySelector('#ds-q').addEventListener('input', function (e) { DQ = e.target.value; draw(); });
+      root.querySelector('#ds-q').addEventListener('input', function (e) { DQ = e.target.value; var pos = e.target.selectionStart; draw(); var n = root.querySelector('#ds-q'); n.focus(); n.setSelectionRange(pos, pos); });
+      function createMenu(b) {
+        var d = DAPI && DSEL[DAPI] ? DS.filter(function (x) { return x.id === DSEL[DAPI]; })[0] : null;
+        U.menu(b, [{ h: DAPI ? apiN(DAPI) + (d ? ' · ' + d.n : '') : 'No API expanded' }, { label: 'Create Dataset', icon: 'plus', fn: function () { dsDlg(DAPI, draw); } }, { label: 'Add Test Case', icon: 'edit', fn: function () { if (!d) { U.toast(DAPI ? 'Create a dataset for this API first' : 'Expand an API and select a dataset first'); if (DAPI) dsDlg(DAPI, draw); return; } tcDlg(null, draw, d.id); } }, { label: 'Suggest Test Cases from Documents', icon: 'spark', fn: function () { if (!d) { U.toast('Expand an API and select a dataset first'); return; } var xs = (SUGS[DAPI] || []).filter(function (x) { return !D.QS.some(function (q) { return q.q === x.q; }) && !SUG.some(function (y) { return y.q === x.q; }); }).map(function (x) { return Object.assign({ api: DAPI, ds: d.id }, x); }); SUG = SUG.concat(xs); U.toast(xs.length ? xs.length + ' test case' + (xs.length > 1 ? 's' : '') + ' suggested for ' + d.n : 'No new suggestions for this dataset'); draw(); } }]);
+      }
       root.addEventListener('click', function (e) {
         var b;
-        if (e.target.closest('[data-sug]')) { SUG = [{ q: 'Khoản vay đến 50 tỷ đồng do ai phê duyệt?', exp: 'Giám đốc Vùng.', src: 'd1 · CH-006', api: 'generate' }, { q: 'Hội đồng tín dụng họp bao nhiêu lần mỗi tháng?', exp: 'Tối thiểu hai lần.', src: 'd3 · CH-007', api: 'generate' }, { q: 'Giám đốc Vùng', exp: 'Cấp phê duyệt · đến 50 tỷ đồng.', src: 'd1 · CH-006', api: 'entity' }]; U.toast('3 questions suggested'); draw(); return; }
-        if ((b = e.target.closest('[data-sacc]'))) { var s = SUG.splice(+b.getAttribute('data-sacc'), 1)[0]; s.id = 'Q-' + (D.QS.length + 1 < 10 ? '0' : '') + (D.QS.length + 1); s.m = {}; s.ds = CURDS; D.QS.push(s); U.toast('Question added'); draw(); return; }
+        if ((b = e.target.closest('[data-dscreate]'))) return createMenu(b);
+        if ((b = e.target.closest('[data-dgf]'))) { DGF = b.getAttribute('data-dgf'); draw(); return; }
+        if ((b = e.target.closest('[data-dsapi]'))) { var a = b.getAttribute('data-dsapi'); DAPI = DAPI === a ? null : a; DQ = ''; root.querySelector('#ds-q').value = ''; if (DAPI) CURDS = curDs(DAPI) || CURDS; draw(); return; }
+        if ((b = e.target.closest('[data-dssel]'))) { DSEL[DAPI] = CURDS = b.getAttribute('data-dssel'); draw(); return; }
+        if (e.target.closest('[data-dsnew]')) return dsDlg(DAPI, draw);
+        if ((b = e.target.closest('[data-sacc]'))) { var s = SUG.splice(+b.getAttribute('data-sacc'), 1)[0]; D.QS.push({ id: nextQ(), api: s.api, ds: s.ds, q: s.q, exp: s.exp, src: s.src, m: {} }); bumpDs(s.ds); U.toast('Test case added'); draw(); return; }
         if ((b = e.target.closest('[data-sdis]'))) { SUG.splice(+b.getAttribute('data-sdis'), 1); draw(); return; }
-        if (e.target.closest('[data-qadd]')) return qDlg(null, draw);
-        if (e.target.closest('[data-dsnew]')) {
-          U.modal({ title: 'Create dataset', body: '<div class="form"><label class="fld">Name<input class="inp" id="dn-n" placeholder="e.g. Approval levels"></label><label class="fld">Start from<select class="sel" id="dn-f"><option value="empty">Empty dataset</option><option value="golden">Copy the Golden Set</option><option value="suggest">Suggestions from documents</option></select></label></div>',
-            buttons: [{ label: 'Cancel' }, { label: 'Create', cls: 'btn-p', fn: function (sc) { if (!U.need(sc, '#dn-n', 'Name the dataset.')) return false; var id = 'ds' + Date.now() % 10000; DS.push({ id: id, n: sc.querySelector('#dn-n').value.trim() }); CURDS = id; if (sc.querySelector('#dn-f').value === 'golden') D.GOLDEN.forEach(function (g, i) { D.QS.push({ id: 'Q-' + (11 + i), api: 'generate', q: g.q, exp: g.a, src: g.src, m: {}, ds: id }); }); U.toast('Dataset created'); APP.rerender(); } }] });
-          return;
-        }
-        if ((b = e.target.closest('[data-qm]'))) {
-          var id = b.getAttribute('data-qm');
-          U.menu(b, [{ label: 'Edit', icon: 'edit', fn: function () { qDlg(id, draw); } }, { label: 'Try in API Playground', icon: 'play', fn: function () { var x = D.QS.filter(function (y) { return y.id === id; })[0]; API = x.api; PQ[API] = x.q; location.hash = 'kb-' + k.id + '-playground'; } }, '-', { label: 'Delete', icon: 'trash', danger: true, fn: function () { D.QS.splice(D.QS.indexOf(D.QS.filter(function (y) { return y.id === id; })[0]), 1); U.toast('Question deleted'); draw(); } }]);
-        }
+        if ((b = e.target.closest('[data-tc]'))) return tcView(k, b.getAttribute('data-tc'), draw);
       });
     } };
   }
-  function qDlg(id, redraw) {
-    var x = id ? D.QS.filter(function (y) { return y.id === id; })[0] : { api: 'generate', q: '', exp: '', src: '' };
-    U.modal({ title: id ? 'Edit question' : 'Add question', body: '<div class="form"><label class="fld">API<select class="sel" id="qq-a">' + opts(Object.keys(D.APIS).map(function (a) { return [a, apiN(a)]; }), x.api) + '</select></label><label class="fld">Question<textarea class="ta" id="qq-q">' + esc(x.q) + '</textarea></label><label class="fld">Expected answer<textarea class="ta" id="qq-e">' + esc(x.exp) + '</textarea></label><label class="fld">Expected source<span class="hint">Document and chunk, e.g. d1 · CH-003</span><input class="inp" id="qq-s" value="' + esc(x.src) + '"></label></div>',
-      buttons: [{ label: 'Cancel' }, { label: id ? 'Save' : 'Add question', cls: 'btn-p', fn: function (sc) {
+  function dsDlg(api, redraw) {
+    U.modal({ drawer: true, title: 'Create Dataset', sub: 'A dataset holds test cases for one Evaluation API.', body: '<div class="form"><label class="fld">Name<input class="inp" id="dn-n" placeholder="e.g. Approval levels"></label><label class="fld">API<select class="sel" id="dn-a">' + opts(Object.keys(D.APIS).map(function (a) { return [a, apiN(a)]; }), api || 'generate') + '</select></label><label class="fld">Start from<select class="sel" id="dn-f"><option value="empty">Empty dataset</option><option value="golden">Copy the Golden Set</option><option value="suggest">Suggestions from documents</option></select></label></div>',
+      buttons: [{ label: 'Cancel' }, { label: 'Create', cls: 'btn-p', fn: function (sc) {
+        if (!U.need(sc, '#dn-n', 'Name the dataset.')) return false;
+        var id = 'ds' + Date.now() % 10000, a = sc.querySelector('#dn-a').value, f = sc.querySelector('#dn-f').value;
+        DS.push({ id: id, api: a, n: sc.querySelector('#dn-n').value.trim(), ver: 'v1' }); DAPI = a; DSEL[a] = CURDS = id;
+        if (f === 'golden') D.GOLDEN.forEach(function (g) { D.QS.push({ id: nextQ(), api: a, ds: id, q: g.q, exp: g.a, src: g.src, m: {}, gid: g.id }); });
+        if (f === 'suggest') SUG = SUG.concat((SUGS[a] || []).map(function (x) { return Object.assign({ api: a, ds: id }, x); }));
+        U.toast('Dataset created'); redraw();
+      } }] });
+  }
+  /* test case detail: every field, in a drawer */
+  function tcView(k, id, redraw) {
+    var x = D.QS.filter(function (y) { return y.id === id; })[0], d = DS.filter(function (y) { return y.id === x.ds; })[0], ed = L.canEdit(k), run = RUNS[0];
+    var v = Object.keys(x.m || {}).length ? vals(x, run) : null, j = v ? judge(x, v) : null;
+    var sc = U.modal({ drawer: true, title: x.id, sub: esc(apiN(x.api)) + ' · ' + esc(d.n) + ' ' + d.ver, body:
+      '<div class="kcf"><section class="kcf-g"><h3 class="kcf-gt">Test case</h3><dl class="kc-attrs ds-dl"><dt>Question</dt><dd>' + esc(x.q) + '</dd><dt>Expected answer</dt><dd>' + (x.exp ? esc(x.exp) : '<span class="faint">—</span>') + '</dd><dt>Expected source</dt><dd class="mono sm">' + (x.src ? esc(x.src) : '<span class="faint">—</span>') + '</dd><dt>API</dt><dd>' + esc(apiN(x.api)) + ' <span class="xs faint mono">' + esc(D.APIS[x.api].path) + '</span></dd><dt>Dataset</dt><dd>' + esc(d.n) + ' <span class="ver">' + d.ver + '</span></dd></dl></section>' +
+      '<section class="kcf-g"><h3 class="kcf-gt">Golden Set</h3><div class="kcf-sw"><div class="grow"><label for="tc-g" style="font-weight:500">In Golden Set</label><div class="xs faint">' + (x.gid ? 'Kept as ' + x.gid + ' with its approved answer.' : 'Add it to keep evaluations consistent across versions.') + '</div></div><button type="button" class="switch" role="switch" id="tc-g" aria-checked="' + !!x.gid + '" aria-label="In Golden Set"' + (ed ? '' : ' disabled') + '></button></div></section>' +
+      '<section class="kcf-g"><h3 class="kcf-gt">Last result</h3>' + (v ? '<div class="row" style="gap:8px;margin-bottom:8px">' + U.st(j === 'none' ? '' : j, j === 'none' ? 'Not scored' : j) + '<span class="xs faint">' + run.id + ' · ' + run.n + '</span></div><div class="mchips">' + MS(x.api).filter(function (m) { return v[m.id] != null; }).map(function (m) { var ok = meets(m, v[m.id]); return '<span class="mchip ' + (ok ? 'ok' : m.req ? 'err' : 'warn') + '">' + I(ok ? 'check' : m.req ? 'x' : 'alert') + esc(m.n) + ' <b>' + fmtM(m, v[m.id]) + '</b></span>'; }).join('') + '</div>' : '<p class="sm faint">Not evaluated yet. It runs with the next evaluation.</p>') + '</section></div>',
+      buttons: (ed ? [{ label: 'Delete', cls: 'btn-g btn-d f-left', fn: function () { setTimeout(function () { U.confirm({ title: 'Delete ' + x.id + '?', text: 'The test case is removed from ' + esc(d.n) + '.', ok: 'Delete', danger: true, fn: function () { setGold(x, false); D.QS.splice(D.QS.indexOf(x), 1); bumpDs(d.id); U.toast('Test case deleted'); redraw(); } }); }); } }] : []).concat([{ label: 'Try in Explorer', fn: function () { API = x.api; PQ[API] = x.q; PRES[API] = null; location.hash = 'kb-' + k.id + '-playground'; } }]).concat(ed ? [{ label: 'Edit', cls: 'btn-p', fn: function () { setTimeout(function () { tcDlg(x.id, redraw); }); } }] : []),
+      mount: function (sc) { var t = sc.querySelector('#tc-g'); t.onclick = function () { if (t.disabled) return; var on = t.getAttribute('aria-checked') !== 'true'; t.setAttribute('aria-checked', on); setGold(x, on); U.toast(on ? x.id + ' added to the Golden Set' : x.id + ' removed from the Golden Set'); redraw(); }; } });
+    return sc;
+  }
+  function tcDlg(id, redraw, dsid) {
+    var x = id ? D.QS.filter(function (y) { return y.id === id; })[0] : { ds: dsid, q: '', exp: '', src: '' }, d0 = DS.filter(function (y) { return y.id === x.ds; })[0];
+    U.modal({ drawer: true, title: id ? 'Edit Test Case' : 'Add Test Case', sub: esc(apiN(d0.api)), body: '<div class="form"><label class="fld">Dataset<select class="sel" id="qq-d">' + opts(dsOf(d0.api).map(function (d) { return [d.id, d.n + ' · ' + d.ver]; }), x.ds) + '</select><span class="hint">Datasets of ' + esc(apiN(d0.api)) + '</span></label><label class="fld">Question<textarea class="ta" id="qq-q">' + esc(x.q) + '</textarea></label><label class="fld">Expected answer<textarea class="ta" id="qq-e">' + esc(x.exp) + '</textarea></label><label class="fld">Expected source<span class="hint">Document and chunk, e.g. d1 · CH-003</span><input class="inp" id="qq-s" value="' + esc(x.src) + '"></label></div>',
+      buttons: [{ label: 'Cancel' }, { label: id ? 'Save' : 'Add test case', cls: 'btn-p', fn: function (sc) {
         if (!U.need(sc, '#qq-q', 'Write the question.')) return false;
-        if (!id) { x.id = 'Q-' + (D.QS.length + 1 < 10 ? '0' : '') + (D.QS.length + 1); x.m = {}; x.ds = CURDS; D.QS.push(x); }
-        x.api = sc.querySelector('#qq-a').value; x.q = sc.querySelector('#qq-q').value.trim(); x.exp = sc.querySelector('#qq-e').value.trim(); x.src = sc.querySelector('#qq-s').value.trim();
-        U.toast(id ? 'Question saved' : 'Question added'); redraw();
+        if (!id) { x.id = nextQ(); x.m = {}; x.api = d0.api; D.QS.push(x); }
+        x.ds = sc.querySelector('#qq-d').value; x.q = sc.querySelector('#qq-q').value.trim(); x.exp = sc.querySelector('#qq-e').value.trim(); x.src = sc.querySelector('#qq-s').value.trim();
+        if (x.gid) { var g = D.GOLDEN.filter(function (y) { return y.id === x.gid; })[0]; if (g) { g.q = x.q; g.a = x.exp; g.src = x.src; g.upd = D.NOW.toISOString(); } }
+        bumpDs(x.ds); DSEL[d0.api] = CURDS = x.ds; U.toast(id ? 'Test case saved' : 'Test case added'); redraw();
       } }] });
   }
 
