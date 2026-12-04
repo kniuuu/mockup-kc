@@ -233,12 +233,20 @@
     }).join('') + '</tbody></table></div></div>';
   }
   function owners() { var s = {}; D.KBS.forEach(function (k) { s[k.owner] = 1; }); return Object.keys(s); }
+  /* hero illustration: an original knowledge-graph motif in the MSB palette */
+  function heroArt() {
+    var n = [[60, 70, 9, 'c1'], [150, 40, 6, 'c2'], [230, 86, 11, 'c1'], [130, 130, 7, 'c4'], [300, 40, 6, 'c3'], [330, 130, 8, 'c2'], [220, 170, 6, 'c4'], [40, 160, 5, 'c3']];
+    var e = [[0, 1], [1, 2], [0, 3], [3, 2], [2, 4], [2, 5], [5, 6], [3, 6], [0, 7], [4, 5]];
+    return '<svg class="kbh-art" viewBox="0 0 380 200" aria-hidden="true">' + e.map(function (x) { var a = n[x[0]], b = n[x[1]]; return '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '"/>'; }).join('') +
+      n.map(function (x, i) { return '<circle class="' + x[3] + (i === 2 ? ' hub' : '') + '" cx="' + x[0] + '" cy="' + x[1] + '" r="' + x[2] + '"/>'; }).join('') + '</svg>';
+  }
   function kbs() {
     var sum = function (f) { return D.KBS.reduce(function (a, k) { return a + (k[f] || 0); }, 0); };
-    var stats = [['db', 'Knowledge Bases', D.KBS.length], ['file', 'Documents', sum('docs')], ['graph', 'Entities', sum('ents')], ['link', 'Relationships', sum('rels')]];
+    var stats = [['Knowledge Bases', D.KBS.length], ['Documents', sum('docs')], ['Entities', sum('ents')], ['Relationships', sum('rels')]], me = U.user(D.ME).name.split(' ').pop();
     var h = '<div class="page-h kbp-h"><h1>Knowledge Bases</h1><label class="search kbp-q"><span class="sr">Search Knowledge Bases</span>' + I('search') + '<input class="inp" id="kb-q" placeholder="Search Knowledge Bases" value="' + esc(F.q) + '" autocomplete="off"></label>' +
       '<div class="acts ov-acts"><button type="button" class="btn btn-p" data-create>' + I('plus') + '<span class="l-full">Create Knowledge Base</span><span class="l-short">Create KB</span></button></div></div>' +
-      '<div class="kpis">' + stats.map(function (x) { return '<div class="panel kpi"><span class="ico-sq acc">' + I(x[0]) + '</span><span class="l">' + x[1] + '</span><span class="v">' + U.num(x[2]) + '</span></div>'; }).join('') + '</div>' +
+      '<section class="kbh-hero"><div class="kbh-copy"><h2>Hi ' + esc(me) + ', <span>welcome back.</span></h2><p>Open a Knowledge Base to manage its sources, check quality and test answers.</p></div>' + heroArt() +
+      '<dl class="kbh-stats">' + stats.map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + U.num(x[1]) + '</dd></div>'; }).join('') + '</dl></section>' +
       '<section class="kbh-all"><div class="toolbar">' +
       '<select class="sel" id="kb-st" aria-label="Status"><option value="">All statuses</option>' + ['Active', 'Inactive'].map(function (s) { return '<option' + (F.status === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select>' +
       '<select class="sel" id="kb-ow" aria-label="Owner"><option value="">Any owner</option><option value="me"' + (F.owner === 'me' ? ' selected' : '') + '>Owned by me</option><option value="shared"' + (F.owner === 'shared' ? ' selected' : '') + '>Shared with me</option><option disabled>──────</option>' + owners().map(function (o) { return '<option value="' + o + '"' + (F.owner === o ? ' selected' : '') + '>' + esc(U.user(o).name) + '</option>'; }).join('') + '</select>' +
