@@ -590,14 +590,15 @@
     { id: 'ret', api: 'hybrid', n: 'Retrieval · core set', ver: 'v2' }, { id: 'ent', api: 'entity', n: 'Concept lookup set', ver: 'v1' },
     { id: 'exp', api: 'explore', n: 'Relationship discovery set', ver: 'v1' }, { id: 'rel', api: 'rel', n: 'Approval relationships', ver: 'v1' }
   ];
-  var CURDS = 'core', DQ = '', SUG = [], DAPI = 'generate', DSEL = {}, DGF = 'all';
+  var CURDS = 'core', DQ = '', SUG = [], DAPI = 'generate', DSEL = {}, DGF = 'all', DTC = null, DBULK = {};
   D.QS.forEach(function (q) { if (!q.ds || !DS.some(function (d) { return d.id === q.ds && d.api === q.api; })) q.ds = DS.filter(function (d) { return d.api === q.api; })[0].id; });
   [['Q-03', 'G-01'], ['Q-06', 'G-03'], ['Q-09', 'G-04']].forEach(function (x) { var q = D.QS.filter(function (y) { return y.id === x[0]; })[0], g = D.GOLDEN.filter(function (y) { return y.id === x[1]; })[0]; if (q && g) q.gid = g.id; });
   var RUNS = [{ id: 'RUN-14', n: 'After v2.3', at: D.ago(4300), f: 1 }, { id: 'RUN-13', n: 'Baseline v2.2', at: D.ago(39500), f: 0.9 }], CURRUN = 'RUN-14';
   function apiN(id) { return D.APIS[id].n; }
   function evalHead(title, p, extra) { return L.head(title, p, extra + '<button type="button" class="btn btn-p" data-evrun>' + I('play') + 'Run evaluation</button>'); }
   function runEval(k) {
-    var ds0 = DS.filter(function (d) { return d.id === CURDS; })[0], nq = Math.max(1, tcOf(CURDS).length);
+    var ds0 = DS.filter(function (d) { return d.id === CURDS; })[0], nq = tcOf(CURDS).length;
+    if (!nq) { U.toast(ds0.n + ' has no test cases to run yet'); return; }
     var sc = U.modal({ title: 'Running evaluation', body: '<p class="sm muted" style="margin-bottom:10px">' + esc(apiN(ds0.api)) + ' · ' + esc(ds0.n) + ' · ' + nq + ' test case' + (nq > 1 ? 's' : '') + ' on version ' + k.ver + '</p><div class="bar info" style="height:8px"><i data-evp style="width:0"></i></div><p class="xs faint" data-evt style="margin-top:6px">Starting…</p>', buttons: [] });
     var p = 0, t = setInterval(function () {
       p += 10; var bar = sc.el.querySelector('[data-evp]'); if (!bar) return clearInterval(t);
@@ -615,7 +616,7 @@
   function nextQ() { var n = D.QS.reduce(function (m, q) { return Math.max(m, +q.id.slice(2) || 0); }, 0) + 1; return 'Q-' + (n < 10 ? '0' : '') + n; }
   function bumpDs(dsid) { var d = DS.filter(function (x) { return x.id === dsid; })[0]; if (d) d.ver = 'v' + ((parseInt(d.ver.slice(1), 10) || 0) + 1); }
   function setGold(q, on) {
-    if (on && !q.gid) { var g = { id: 'G-' + String(D.GOLDEN.length + 1).padStart(2, '0'), q: q.q, a: q.exp, src: q.src, tag: 'General', upd: D.NOW.toISOString() }; D.GOLDEN.push(g); q.gid = g.id; }
+    if (on && !q.gid) { var g = { id: 'G-' + String(D.GOLDEN.reduce(function (m, y) { return Math.max(m, +y.id.slice(2) || 0); }, 0) + 1).padStart(2, '0'), q: q.q, a: q.exp, src: q.src, tag: 'General', upd: D.NOW.toISOString() }; D.GOLDEN.push(g); q.gid = g.id; }
     if (!on && q.gid) { D.GOLDEN = D.GOLDEN.filter(function (g) { return g.id !== q.gid; }); q.gid = null; }
   }
   var SUGS = {
@@ -643,18 +644,35 @@
       function body(api) {
         var ds = dsOf(api), cur = curDs(api);
         if (!ds.length) return '<div class="empty sm"><b>No datasets for this API yet</b><span>Create a dataset, then add test cases to it.</span>' + (ed ? '<button type="button" class="btn btn-sm" data-dsnew>' + I('plus') + 'Create dataset</button>' : '') + '</div>';
-        var list = '<div class="ds-list" role="listbox" aria-label="Datasets">' + ds.map(function (d) {
+        var tabs = '<div class="ds-list" role="tablist" aria-label="Datasets">' + ds.map(function (d) {
           var tc = tcOf(d.id), g = tc.filter(function (q) { return q.gid; }).length, lr = dsLast(d.id);
-          return '<button type="button" role="option" class="ds-it' + (d.id === cur ? ' is-sel' : '') + '" aria-selected="' + (d.id === cur) + '" data-dssel="' + d.id + '"><span class="row" style="gap:6px"><b class="sm grow">' + esc(d.n) + '</b><span class="ver">' + d.ver + '</span></span><span class="xs faint">' + tc.length + ' test case' + (tc.length === 1 ? '' : 's') + ' · ' + g + ' in Golden Set</span><span class="xs">' + (lr ? '<span class="muted">Last run ' + lr.run + ':</span> ' + U.st(lr.p === lr.n ? 'Pass' : 'Fail', lr.p + ' / ' + lr.n + ' passed') : '<span class="faint">Not evaluated yet</span>') + '</span></button>';
+          return '<button type="button" role="tab" class="ds-it' + (d.id === cur ? ' is-sel' : '') + '" aria-selected="' + (d.id === cur) + '" data-dssel="' + d.id + '"><span class="row" style="gap:6px"><b class="sm grow">' + esc(d.n) + '</b><span class="ver">' + d.ver + '</span></span><span class="xs faint">' + tc.length + ' test case' + (tc.length === 1 ? '' : 's') + ' · ' + g + ' in Golden Set</span><span class="xs">' + (lr ? '<span class="muted">Last run ' + lr.run + ':</span> ' + U.st(lr.p === lr.n ? 'Pass' : 'Fail', lr.p + ' / ' + lr.n + ' passed') : '<span class="faint">Not evaluated yet</span>') + '</span></button>';
         }).join('') + '</div>';
         var q = norm(DQ.trim()), all = tcOf(cur), rows = all.filter(function (x) { return (!q || norm(x.q).indexOf(q) !== -1) && (DGF === 'all' || x.gid); });
+        if (DTC && !all.some(function (x) { return x.id === DTC; })) DTC = null;
+        Object.keys(DBULK).forEach(function (id) { if (!all.some(function (x) { return x.id === id; })) delete DBULK[id]; });
+        var sel = Object.keys(DBULK), allOn = rows.length && rows.every(function (x) { return DBULK[x.id]; });
         var sug = SUG.filter(function (x) { return x.ds === cur; });
-        var tbl = '<div class="ds-tc"><div class="cc-ph"><b class="grow">' + esc(DS.filter(function (d) { return d.id === cur; })[0].n) + ' <span class="cnt-chip">' + (q || DGF === 'gold' ? rows.length + ' / ' + all.length : all.length) + '</span></b></div>' +
+        var bulk = ed && sel.length ? '<div class="ds-bulk"><b class="sm">' + sel.length + ' selected</b><button type="button" class="btn btn-sm" data-dsgb="1">' + I('star') + 'Add to Golden Set</button><button type="button" class="btn btn-sm" data-dsgb="0">Remove from Golden Set</button><span class="grow"></span><button type="button" class="btn btn-g btn-sm" data-dsclr>Clear selection</button></div>' : '';
+        var tbl = '<div class="ds-tc"><div class="cc-ph"><b class="grow">' + esc(DS.filter(function (d) { return d.id === cur; })[0].n) + ' <span class="cnt-chip">' + (q || DGF === 'gold' ? rows.length + ' / ' + all.length : all.length) + '</span></b></div>' + bulk +
           (sug.length ? '<div class="ds-sug"><div class="xs muted" style="margin-bottom:6px">' + I('spark') + ' Suggested from documents · review before adding</div>' + sug.map(function (x) { var i = SUG.indexOf(x); return '<div class="ds-sr"><span class="pill acc">New</span><span class="sm grow">' + esc(x.q) + '</span><span class="xs faint mono">' + esc(x.src) + '</span><button type="button" class="btn btn-sm" data-sacc="' + i + '">Add</button><button type="button" class="btn btn-g btn-sm" data-sdis="' + i + '">Dismiss</button></div>'; }).join('') + '</div>' : '') +
-          (rows.length ? '<div class="tbl-wrap"><table class="tbl ds-t"><thead><tr><th style="width:72px">ID</th><th>Question</th><th style="width:110px">Golden Set</th></tr></thead><tbody>' + rows.map(function (x) {
-            return '<tr class="click" data-tc="' + x.id + '"><td class="mono faint">' + x.id + '</td><td>' + esc(x.q) + '</td><td>' + (x.gid ? '<span class="pill warn ds-gold">' + I('star') + 'Golden</span>' : '<span class="faint">—</span>') + '</td></tr>';
+          (rows.length ? '<div class="tbl-wrap"><table class="tbl ds-t"><thead><tr>' + (ed ? '<th class="ds-ck"><input type="checkbox" class="ck" data-dsall aria-label="Select all test cases"' + (allOn ? ' checked' : '') + '></th>' : '') + '<th style="width:64px">ID</th><th>Question</th><th style="width:110px">Topic</th><th style="width:96px">Golden Set</th></tr></thead><tbody>' + rows.map(function (x) {
+            var g = x.gid && D.GOLDEN.filter(function (y) { return y.id === x.gid; })[0];
+            return '<tr class="click' + (x.id === DTC ? ' is-sel' : '') + '" data-tc="' + x.id + '">' + (ed ? '<td class="ds-ck"><input type="checkbox" class="ck" data-dsck="' + x.id + '" aria-label="Select ' + x.id + '"' + (DBULK[x.id] ? ' checked' : '') + '></td>' : '') + '<td class="mono faint">' + x.id + '</td><td>' + esc(x.q) + '</td><td>' + (g ? '<span class="tag">' + esc(g.tag) + '</span>' : '<span class="faint">—</span>') + '</td><td><button type="button" class="switch switch-sm" role="switch" data-dsg="' + x.id + '" aria-checked="' + !!x.gid + '" aria-label="' + x.id + ' in Golden Set"' + (ed ? '' : ' disabled') + '></button></td></tr>';
           }).join('') + '</tbody></table></div>' : '<div class="empty sm"><b>' + (all.length ? 'No test cases match' : 'No test cases in this dataset') + '</b><span>' + (all.length ? 'Change the search or show all test cases.' : 'Use Create › Add Test Case, or suggest test cases from documents.') + '</span></div>') + '</div>';
-        return '<div class="ds-grid">' + list + tbl + '</div>';
+        return tabs + '<div class="ds-split">' + tbl + '<aside class="ds-det">' + panel(DTC) + '</aside></div>';
+      }
+      /* detail panel: every field of the selected test case */
+      function panel(id) {
+        var x = id && D.QS.filter(function (y) { return y.id === id; })[0];
+        if (!x) return '<div class="empty sm" style="padding:24px 16px"><span>Select a test case to see its details.</span></div>';
+        var d = DS.filter(function (y) { return y.id === x.ds; })[0], run = RUNS[0], v = Object.keys(x.m || {}).length ? vals(x, run) : null, j = v ? judge(x, v) : null, g = x.gid && D.GOLDEN.filter(function (y) { return y.id === x.gid; })[0];
+        return '<div class="kc-dh"><div class="grow" style="min-width:0"><div class="xs faint">Test case</div><b class="mono">' + x.id + '</b></div>' + (ed ? '<button type="button" class="btn btn-sm" data-tcedit="' + x.id + '">' + I('edit') + 'Edit</button>' : '') + '<button type="button" class="btn btn-g btn-i btn-sm" data-tcx aria-label="Close details">' + I('x') + '</button></div>' +
+          '<section class="kc-is"><h3 class="kcf-gt">Test case</h3><dl class="kc-attrs ds-dl"><dt>Question</dt><dd>' + esc(x.q) + '</dd><dt>Expected answer</dt><dd>' + (x.exp ? esc(x.exp) : '<span class="faint">—</span>') + '</dd><dt>Expected source</dt><dd class="mono sm">' + (x.src ? esc(x.src) : '<span class="faint">—</span>') + '</dd></dl></section>' +
+          '<section class="kc-is"><h3 class="kcf-gt">Metadata</h3><dl class="kc-attrs ds-dl"><dt>API</dt><dd>' + esc(apiN(x.api)) + '<div class="xs faint mono">' + esc(D.APIS[x.api].path) + '</div></dd><dt>Dataset</dt><dd>' + esc(d.n) + ' <span class="ver">' + d.ver + '</span></dd><dt>Topic</dt><dd>' + (g ? '<span class="tag">' + esc(g.tag) + '</span>' : '<span class="faint">Set when the test case is in the Golden Set</span>') + '</dd></dl></section>' +
+          '<section class="kc-is"><h3 class="kcf-gt">Golden Set</h3><div class="kcf-sw"><div class="grow"><label for="tc-g" style="font-weight:500">In Golden Set</label><div class="xs faint">' + (g ? 'Kept as ' + g.id + ' with its approved answer.' : 'Add it to keep evaluations consistent across versions.') + '</div></div><button type="button" class="switch" role="switch" id="tc-g" data-dsg="' + x.id + '" aria-checked="' + !!x.gid + '" aria-label="In Golden Set"' + (ed ? '' : ' disabled') + '></button></div></section>' +
+          '<section class="kc-is"><h3 class="kcf-gt">Last result</h3>' + (v ? '<div class="row" style="gap:8px;margin-bottom:8px">' + U.st(j === 'none' ? '' : j, j === 'none' ? 'Not scored' : j) + '<span class="xs faint">' + run.id + ' · ' + run.n + '</span></div><div class="mchips">' + MS(x.api).filter(function (m) { return v[m.id] != null; }).map(function (m) { var ok = meets(m, v[m.id]); return '<span class="mchip ' + (ok ? 'ok' : m.req ? 'err' : 'warn') + '">' + I(ok ? 'check' : m.req ? 'x' : 'alert') + esc(m.n) + ' <b>' + fmtM(m, v[m.id]) + '</b></span>'; }).join('') + '</div>' : '<p class="sm faint">Not evaluated yet. It runs with the next evaluation.</p>') + '</section>' +
+          '<div class="row ds-pa"><button type="button" class="btn btn-sm" data-tctry="' + x.id + '">' + I('play') + 'Try in Explorer</button><span class="grow"></span>' + (ed ? '<button type="button" class="btn btn-g btn-sm btn-d" data-tcdel="' + x.id + '">' + I('trash') + 'Delete</button>' : '') + '</div>';
       }
       draw();
       root.querySelector('#ds-q').addEventListener('input', function (e) { DQ = e.target.value; var pos = e.target.selectionStart; draw(); var n = root.querySelector('#ds-q'); n.focus(); n.setSelectionRange(pos, pos); });
@@ -666,12 +684,21 @@
         var b;
         if ((b = e.target.closest('[data-dscreate]'))) return createMenu(b);
         if ((b = e.target.closest('[data-dgf]'))) { DGF = b.getAttribute('data-dgf'); draw(); return; }
-        if ((b = e.target.closest('[data-dsapi]'))) { var a = b.getAttribute('data-dsapi'); DAPI = DAPI === a ? null : a; DQ = ''; root.querySelector('#ds-q').value = ''; if (DAPI) CURDS = curDs(DAPI) || CURDS; draw(); return; }
-        if ((b = e.target.closest('[data-dssel]'))) { DSEL[DAPI] = CURDS = b.getAttribute('data-dssel'); draw(); return; }
+        if ((b = e.target.closest('[data-dsapi]'))) { var a = b.getAttribute('data-dsapi'); DAPI = DAPI === a ? null : a; DQ = ''; DTC = null; DBULK = {}; root.querySelector('#ds-q').value = ''; if (DAPI) CURDS = curDs(DAPI) || CURDS; draw(); return; }
+        if ((b = e.target.closest('[data-dssel]'))) { DSEL[DAPI] = CURDS = b.getAttribute('data-dssel'); DTC = null; DBULK = {}; draw(); return; }
         if (e.target.closest('[data-dsnew]')) return dsDlg(DAPI, draw);
         if ((b = e.target.closest('[data-sacc]'))) { var s = SUG.splice(+b.getAttribute('data-sacc'), 1)[0]; D.QS.push({ id: nextQ(), api: s.api, ds: s.ds, q: s.q, exp: s.exp, src: s.src, m: {} }); bumpDs(s.ds); U.toast('Test case added'); draw(); return; }
         if ((b = e.target.closest('[data-sdis]'))) { SUG.splice(+b.getAttribute('data-sdis'), 1); draw(); return; }
-        if ((b = e.target.closest('[data-tc]'))) return tcView(k, b.getAttribute('data-tc'), draw);
+        if ((b = e.target.closest('[data-dsg]'))) { if (b.disabled) return; var gq = D.QS.filter(function (y) { return y.id === b.getAttribute('data-dsg'); })[0], on = !gq.gid; setGold(gq, on); U.toast(on ? gq.id + ' added to the Golden Set' : gq.id + ' removed from the Golden Set'); draw(); return; }
+        if ((b = e.target.closest('[data-dsck]'))) { var cid = b.getAttribute('data-dsck'); if (b.checked) DBULK[cid] = 1; else delete DBULK[cid]; draw(); return; }
+        if ((b = e.target.closest('[data-dsall]'))) { var vis = [].slice.call(host.querySelectorAll('[data-dsck]')).map(function (c) { return c.getAttribute('data-dsck'); }); vis.forEach(function (id) { if (b.checked) DBULK[id] = 1; else delete DBULK[id]; }); draw(); return; }
+        if (e.target.closest('[data-dsclr]')) { DBULK = {}; draw(); return; }
+        if ((b = e.target.closest('[data-dsgb]'))) { var on2 = b.getAttribute('data-dsgb') === '1', ids = Object.keys(DBULK), n = 0; ids.forEach(function (id) { var y = D.QS.filter(function (z) { return z.id === id; })[0]; if (y && !!y.gid !== on2) { setGold(y, on2); n++; } }); DBULK = {}; U.toast(n ? n + ' test case' + (n > 1 ? 's' : '') + (on2 ? ' added to' : ' removed from') + ' the Golden Set' : 'No change: ' + (on2 ? 'already in' : 'not in') + ' the Golden Set'); draw(); return; }
+        if (e.target.closest('[data-tcx]')) { DTC = null; draw(); return; }
+        if ((b = e.target.closest('[data-tcedit]'))) return tcDlg(b.getAttribute('data-tcedit'), draw);
+        if ((b = e.target.closest('[data-tctry]'))) { var tq = D.QS.filter(function (y) { return y.id === b.getAttribute('data-tctry'); })[0]; API = tq.api; PQ[API] = tq.q; PRES[API] = null; location.hash = 'kb-' + k.id + '-playground'; return; }
+        if ((b = e.target.closest('[data-tcdel]'))) { var dq = D.QS.filter(function (y) { return y.id === b.getAttribute('data-tcdel'); })[0], dd = DS.filter(function (y) { return y.id === dq.ds; })[0]; U.confirm({ title: 'Delete ' + dq.id + '?', text: 'The test case is removed from ' + esc(dd.n) + '.', ok: 'Delete', danger: true, fn: function () { setGold(dq, false); D.QS.splice(D.QS.indexOf(dq), 1); bumpDs(dd.id); DTC = null; U.toast('Test case deleted'); draw(); } }); return; }
+        if ((b = e.target.closest('[data-tc]'))) { DTC = b.getAttribute('data-tc'); draw(); return; }
       });
     } };
   }
@@ -686,18 +713,6 @@
         U.toast('Dataset created'); redraw();
       } }] });
   }
-  /* test case detail: every field, in a drawer */
-  function tcView(k, id, redraw) {
-    var x = D.QS.filter(function (y) { return y.id === id; })[0], d = DS.filter(function (y) { return y.id === x.ds; })[0], ed = L.canEdit(k), run = RUNS[0];
-    var v = Object.keys(x.m || {}).length ? vals(x, run) : null, j = v ? judge(x, v) : null;
-    var sc = U.modal({ drawer: true, title: x.id, sub: esc(apiN(x.api)) + ' · ' + esc(d.n) + ' ' + d.ver, body:
-      '<div class="kcf"><section class="kcf-g"><h3 class="kcf-gt">Test case</h3><dl class="kc-attrs ds-dl"><dt>Question</dt><dd>' + esc(x.q) + '</dd><dt>Expected answer</dt><dd>' + (x.exp ? esc(x.exp) : '<span class="faint">—</span>') + '</dd><dt>Expected source</dt><dd class="mono sm">' + (x.src ? esc(x.src) : '<span class="faint">—</span>') + '</dd><dt>API</dt><dd>' + esc(apiN(x.api)) + ' <span class="xs faint mono">' + esc(D.APIS[x.api].path) + '</span></dd><dt>Dataset</dt><dd>' + esc(d.n) + ' <span class="ver">' + d.ver + '</span></dd></dl></section>' +
-      '<section class="kcf-g"><h3 class="kcf-gt">Golden Set</h3><div class="kcf-sw"><div class="grow"><label for="tc-g" style="font-weight:500">In Golden Set</label><div class="xs faint">' + (x.gid ? 'Kept as ' + x.gid + ' with its approved answer.' : 'Add it to keep evaluations consistent across versions.') + '</div></div><button type="button" class="switch" role="switch" id="tc-g" aria-checked="' + !!x.gid + '" aria-label="In Golden Set"' + (ed ? '' : ' disabled') + '></button></div></section>' +
-      '<section class="kcf-g"><h3 class="kcf-gt">Last result</h3>' + (v ? '<div class="row" style="gap:8px;margin-bottom:8px">' + U.st(j === 'none' ? '' : j, j === 'none' ? 'Not scored' : j) + '<span class="xs faint">' + run.id + ' · ' + run.n + '</span></div><div class="mchips">' + MS(x.api).filter(function (m) { return v[m.id] != null; }).map(function (m) { var ok = meets(m, v[m.id]); return '<span class="mchip ' + (ok ? 'ok' : m.req ? 'err' : 'warn') + '">' + I(ok ? 'check' : m.req ? 'x' : 'alert') + esc(m.n) + ' <b>' + fmtM(m, v[m.id]) + '</b></span>'; }).join('') + '</div>' : '<p class="sm faint">Not evaluated yet. It runs with the next evaluation.</p>') + '</section></div>',
-      buttons: (ed ? [{ label: 'Delete', cls: 'btn-g btn-d f-left', fn: function () { setTimeout(function () { U.confirm({ title: 'Delete ' + x.id + '?', text: 'The test case is removed from ' + esc(d.n) + '.', ok: 'Delete', danger: true, fn: function () { setGold(x, false); D.QS.splice(D.QS.indexOf(x), 1); bumpDs(d.id); U.toast('Test case deleted'); redraw(); } }); }); } }] : []).concat([{ label: 'Try in Explorer', fn: function () { API = x.api; PQ[API] = x.q; PRES[API] = null; location.hash = 'kb-' + k.id + '-playground'; } }]).concat(ed ? [{ label: 'Edit', cls: 'btn-p', fn: function () { setTimeout(function () { tcDlg(x.id, redraw); }); } }] : []),
-      mount: function (sc) { var t = sc.querySelector('#tc-g'); t.onclick = function () { if (t.disabled) return; var on = t.getAttribute('aria-checked') !== 'true'; t.setAttribute('aria-checked', on); setGold(x, on); U.toast(on ? x.id + ' added to the Golden Set' : x.id + ' removed from the Golden Set'); redraw(); }; } });
-    return sc;
-  }
   function tcDlg(id, redraw, dsid) {
     var x = id ? D.QS.filter(function (y) { return y.id === id; })[0] : { ds: dsid, q: '', exp: '', src: '' }, d0 = DS.filter(function (y) { return y.id === x.ds; })[0];
     U.modal({ drawer: true, title: id ? 'Edit Test Case' : 'Add Test Case', sub: esc(apiN(d0.api)), body: '<div class="form"><label class="fld">Dataset<select class="sel" id="qq-d">' + opts(dsOf(d0.api).map(function (d) { return [d.id, d.n + ' · ' + d.ver]; }), x.ds) + '</select><span class="hint">Datasets of ' + esc(apiN(d0.api)) + '</span></label><label class="fld">Question<textarea class="ta" id="qq-q">' + esc(x.q) + '</textarea></label><label class="fld">Expected answer<textarea class="ta" id="qq-e">' + esc(x.exp) + '</textarea></label><label class="fld">Expected source<span class="hint">Document and chunk, e.g. d1 · CH-003</span><input class="inp" id="qq-s" value="' + esc(x.src) + '"></label></div>',
@@ -706,7 +721,7 @@
         if (!id) { x.id = nextQ(); x.m = {}; x.api = d0.api; D.QS.push(x); }
         x.ds = sc.querySelector('#qq-d').value; x.q = sc.querySelector('#qq-q').value.trim(); x.exp = sc.querySelector('#qq-e').value.trim(); x.src = sc.querySelector('#qq-s').value.trim();
         if (x.gid) { var g = D.GOLDEN.filter(function (y) { return y.id === x.gid; })[0]; if (g) { g.q = x.q; g.a = x.exp; g.src = x.src; g.upd = D.NOW.toISOString(); } }
-        bumpDs(x.ds); DSEL[d0.api] = CURDS = x.ds; U.toast(id ? 'Test case saved' : 'Test case added'); redraw();
+        bumpDs(x.ds); DSEL[d0.api] = CURDS = x.ds; DTC = x.id; U.toast(id ? 'Test case saved' : 'Test case added'); redraw();
       } }] });
   }
 
