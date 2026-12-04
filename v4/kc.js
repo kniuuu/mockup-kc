@@ -193,9 +193,10 @@
     body.onclick = function (e) {
       var b;
       if (e.target.closest('[data-kcall]')) { KC.doc = ''; redraw(); return; }
-      if (e.target.closest('[data-kcadde]')) return tripleDlg(k, l, null, redraw);
+      if (e.target.closest('[data-kcadde]')) return relDlg(k, l, { mode: 'triple' }, redraw);
       if (e.target.closest('[data-kcaddn]')) return entityDlg(k, l, null, redraw);
-      if ((b = e.target.closest('[data-kee]'))) return tripleDlg(k, l, b.getAttribute('data-kee'), redraw);
+      if ((b = e.target.closest('[data-kee]'))) return relDlg(k, l, { id: b.getAttribute('data-kee') }, redraw);
+      if ((b = e.target.closest('[data-kar]'))) return relDlg(k, l, { subject: b.getAttribute('data-kar') }, redraw);
       if ((b = e.target.closest('[data-ken]'))) return entityDlg(k, l, b.getAttribute('data-ken'), redraw);
       if ((b = e.target.closest('[data-ked]'))) return delTriple(k, l, b.getAttribute('data-ked'), redraw);
       if ((b = e.target.closest('[data-kgo]'))) { KC.sel = { t: 'n', id: b.getAttribute('data-kgo') }; redraw(); return; }
@@ -210,7 +211,7 @@
     if (sel.t === 'n') {
       var n = byId(l, sel.id); if (!n) return '';
       var at = attrs(l, tn(l, n)), es = G(l).edges.filter(function (e) { return e.s === n.id || e.o === n.id; });
-      return '<div class="kc-dh"><span class="tdot ' + tk(l, tn(l, n)) + '"></span><div class="grow" style="min-width:0"><div class="xs faint">' + esc(tn(l, n)) + ' · entity</div><b>' + esc(n.n) + '</b></div>' + (ed ? '<button type="button" class="btn btn-sm" data-ken="' + n.id + '">' + I('edit') + 'Edit</button>' : '') + '<button type="button" class="btn btn-g btn-i btn-sm" data-kdx aria-label="Clear selection">' + I('x') + '</button></div>' +
+      return '<div class="kc-dh"><span class="tdot ' + tk(l, tn(l, n)) + '"></span><div class="grow" style="min-width:0"><div class="xs faint">' + esc(tn(l, n)) + ' · entity</div><b>' + esc(n.n) + '</b></div>' + (ed ? '<button type="button" class="btn btn-sm" data-kar="' + n.id + '" title="Add a relationship from this entity">' + I('plus') + 'Relationship</button><button type="button" class="btn btn-sm" data-ken="' + n.id + '">' + I('edit') + 'Edit</button>' : '') + '<button type="button" class="btn btn-g btn-i btn-sm" data-kdx aria-label="Clear selection">' + I('x') + '</button></div>' +
         '<dl class="kc-attrs">' + (at.length ? at.map(function (a) { var v = n.a && n.a[a[0]]; return '<dt>' + esc(a[0]) + (a[2] ? ' <span class="faint">· from ' + esc(a[2]) + '</span>' : '') + '</dt><dd>' + (v ? esc(v) : '<span class="kc-miss">Empty · reported in AI Issues</span>') + '</dd>'; }).join('') : '<dt>Attributes</dt><dd class="faint">None defined for this type</dd>') + '<dt>Source</dt><dd><a class="lnk" href="#kb-' + k.id + '-doc-' + n.doc + '">' + esc(L.docName(n.doc)) + '</a>' + (n.ch ? ' · <span class="mono">' + n.ch + '</span>' : '') + '</dd></dl>' +
         '<div class="xs faint" style="margin-top:8px">' + es.length + ' relationship' + (es.length === 1 ? '' : 's') + '</div>';
     }
@@ -224,47 +225,160 @@
     var g = G(l), e = g.edges.filter(function (x) { return x.id === id; })[0], label = byId(l, e.s).n + ' — ' + e.r + ' → ' + byId(l, e.o).n;
     U.confirm({ title: 'Delete relationship?', text: esc(label) + ' is removed when you save, re-run and confirm.', ok: 'Delete', danger: true, fn: function () { snap(l); g.edges.splice(g.edges.indexOf(e), 1); KC.sel = null; track(k, l, 'Deleted', 'Relationship', label); U.toast('Relationship deleted'); redraw(); } });
   }
-  /* triple: drawer, like the other edit forms */
-  function tripleDlg(k, l, id, redraw) {
-    var g = G(l), e = id ? g.edges.filter(function (x) { return x.id === id; })[0] : null;
-    var ns = g.nodes.map(function (n) { return [n.id, n.n + ' · ' + tn(l, n)]; }), rels = g.ont.rels.filter(function (r) { return r.active !== false; }).map(function (r) { return r.n; });
-    function props(r, vals) { var rt = rel(l, r); return rt && rt.props.length ? '<div class="fld">Properties<span class="hint">Defined by the Relationship Type "' + esc(r) + '"</span><div class="kc-props">' + rt.props.map(function (p) { return '<label class="kc-prow"><span class="sm">' + esc(p[0]) + ' <span class="xs faint">' + p[1] + '</span></span><input class="inp inp-sm" data-rp="' + esc(p[0]) + '" value="' + esc((vals || {})[p[0]] || '') + '"></label>'; }).join('') + '</div></div>' : ''; }
-    U.modal({ drawer: true, title: e ? 'Edit triple' : 'Add triple', sub: LAYERS[l] + ' layer · saved as an unsaved change until you save and re-run.', body:
-      '<div class="form"><label class="fld">Subject<select class="sel" id="tr-s">' + opts(ns, e ? e.s : '') + '</select></label><label class="fld">Relationship type<select class="sel" id="tr-r">' + opts(rels, e ? e.r : '') + '</select></label><label class="fld">Object<select class="sel" id="tr-o">' + opts(ns, e ? e.o : (ns[1] || [])[0]) + '</select></label>' +
-      '<div class="kc-warn" data-trw hidden></div><div data-trp>' + props(e ? e.r : rels[0], e && e.a) + '</div>' +
-      '<label class="fld">Source document<select class="sel" id="tr-d">' + opts((D.DOCS[k.id] || []).slice(0, 10).map(function (d) { return [d.id, d.name]; }), e ? e.doc : 'd1') + '</select></label><label class="fld">Evidence chunk<select class="sel" id="tr-c"><option value="">None</option>' + opts(D.CHUNKS.map(function (c) { return [c.id, c.id + ' · ' + c.h]; }), e ? e.ch : '') + '</select></label></div>',
-      buttons: [{ label: 'Cancel' }, { label: e ? 'Save' : 'Add triple', cls: 'btn-p', fn: function (sc) {
-        var s = sc.querySelector('#tr-s').value, o = sc.querySelector('#tr-o').value, r = sc.querySelector('#tr-r').value;
-        if (s === o && r !== 'next_chunk') { U.toast('Subject and object must be different'); return false; }
-        var a = {}; sc.querySelectorAll('[data-rp]').forEach(function (x) { if (x.value.trim()) a[x.getAttribute('data-rp')] = x.value.trim(); });
-        snap(l);
-        var x = e || { id: l + 'e' + Date.now() % 100000 }; x.s = s; x.o = o; x.r = r; x.a = a; x.doc = sc.querySelector('#tr-d').value; x.ch = sc.querySelector('#tr-c').value; if (!e) g.edges.push(x);
-        KC.sel = { t: 'e', id: x.id }; track(k, l, e ? 'Edited' : 'Added', 'Relationship', byId(l, s).n + ' — ' + r + ' → ' + byId(l, o).n); U.toast(e ? 'Triple updated' : 'Triple added'); redraw();
-      } }],
-      mount: function (sc) {
-        function check() { var s = byId(l, sc.querySelector('#tr-s').value), o = byId(l, sc.querySelector('#tr-o').value), r = sc.querySelector('#tr-r').value, w = sc.querySelector('[data-trw]'); var ok = allowed(l, s, r, o); w.hidden = ok; w.innerHTML = ok ? '' : I('alert') + '<span>' + esc(tn(l, s)) + ' → ' + esc(r) + ' → ' + esc(tn(l, o)) + ' is not defined in the ontology. It will fail validation when you re-run, unless you add it in Ontology.</span>'; }
-        sc.addEventListener('change', function (ev) { if (ev.target.id === 'tr-r') sc.querySelector('[data-trp]').innerHTML = props(ev.target.value); check(); });
-        check();
-      } });
+  /* ----- entity / relationship / triple drawers: same fields and rules as before, laid out per data type ----- */
+  /* Enum choices: values already used in the layer plus the known levels of the lexical model */
+  var ENUMS = { 'lex|Section|level': ['Phần', 'Chương', 'Mục', 'Điều', 'Khoản', 'Điểm'], 'lex|Document|status': ['Hiệu lực', 'Hết hiệu lực'] };
+  /* lexical system types: group their attributes the way the model describes them */
+  var GROUPS = {
+    'lex|Document': [['Identification', ['doc_id', 'doc_no', 'title', 'type']], ['Validity', ['effective_date', 'expiry_date', 'version', 'status']]],
+    'lex|Chunk': [['Content', ['chunk_id', 'text', 'order', 'page', 'token_count', 'embedding']], ['Edit history', ['version', 'is_edited', 'edited_by', 'edited_at']]],
+    'lex|Section': [['Position', ['level', 'number', 'title', 'path']]],
+    'lex|Organization': [['Organization', ['org_id', 'name', 'short_name', 'org_type', 'parent_org']]]
+  };
+  var WIDE = { title: 1, text: 1, path: 1, 'Tiêu đề': 1, 'Cơ quan ban hành': 1 };
+  function enumOpts(l, type, name) {
+    var o = {}; (ENUMS[l + '|' + type + '|' + name] || []).forEach(function (v) { o[v] = 1; });
+    G(l).nodes.forEach(function (n) { if (tn(l, n) === type && n.a && n.a[name]) o[n.a[name]] = 1; });
+    return Object.keys(o);
   }
-  /* entity: name, type and the attributes its type defines */
-  function entityDlg(k, l, id, redraw) {
+  /* one control per data type; a value that does not fit the type stays in a text box so nothing is lost */
+  function ctl(l, type, a, v, key) {
+    var dt = a[1], at = ' data-' + key + '="' + esc(a[0]) + '" id="f-' + key + '-' + esc(a[0]).replace(/\W/g, '_') + '"'; v = v || '';
+    if (dt === 'Vector') return '<input class="inp"' + at + ' value="' + esc(v) + '" disabled placeholder="Computed by the pipeline">';
+    if (dt === 'Date' && (!v || /^\d{4}-\d\d-\d\d$/.test(v))) return '<input class="inp" type="date"' + at + ' value="' + esc(v) + '">';
+    if (dt === 'Number' && (!v || !isNaN(+v))) return '<input class="inp" type="number"' + at + ' value="' + esc(v) + '">';
+    if (dt === 'Enum' || dt === 'Boolean') {
+      var xs = dt === 'Boolean' ? (l === 'lex' ? ['true', 'false'] : ['Có', 'Không']) : enumOpts(l, type, a[0]);
+      if (v && xs.indexOf(v) < 0) xs = xs.concat([v]);
+      return '<select class="sel"' + at + '><option value="">Select…</option>' + xs.map(function (x) { return '<option' + (x === v ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>';
+    }
+    if (a[0] === 'text') return '<textarea class="ta" rows="3"' + at + '>' + esc(v) + '</textarea>';
+    return '<input class="inp"' + at + ' value="' + esc(v) + '">';
+  }
+  function fld(label, o) {
+    o = o || {};
+    return '<div class="kcf-f' + (o.wide ? ' wide' : '') + '"' + (o.key ? ' data-f="' + o.key + '"' : '') + '><div class="kcf-l"><label' + (o.for ? ' for="' + o.for + '"' : '') + '>' + esc(label) + (o.req ? '<span class="kcf-req" aria-label="required">*</span>' : '') + '</label>' + (o.dt ? '<span class="kcf-dt">' + esc(o.dt) + '</span>' : '') + '</div>' + o.ctl + (o.hint ? '<span class="kcf-h">' + o.hint + '</span>' : '') + '<span class="ferr"></span></div>';
+  }
+  function grp(title, inner, note) { return '<section class="kcf-g"><h3 class="kcf-gt">' + title + (note ? '<span class="kcf-gn">' + note + '</span>' : '') + '</h3><div class="kcf-grid">' + inner + '</div></section>'; }
+  function ferr(sc, key, msg) {
+    var f = sc.querySelector('[data-f="' + key + '"]'); if (!f) return;
+    f.classList.toggle('is-err', !!msg); f.querySelector('.ferr').textContent = msg || '';
+    if (msg) { var c = f.querySelector('input:not([type=hidden]), select, textarea'); if (c) c.focus(); }
+  }
+  function docOpts(k, cur) { return opts((D.DOCS[k.id] || []).slice(0, 10).map(function (d) { return [d.id, d.name]; }), cur); }
+  function attrGroups(l, type, vals) {
+    var at = attrs(l, type); if (!at.length) return grp('Attributes', '<p class="sm faint wide">The Entity Type "' + esc(type) + '" defines no attributes.</p>');
+    var row = function (x) { return fld(x[0], { dt: x[1], wide: WIDE[x[0]], for: 'f-ea-' + esc(x[0]).replace(/\W/g, '_'), ctl: ctl(l, type, x, (vals || {})[x[0]], 'ea') }); };
+    var gs = GROUPS[l + '|' + type], note = 'Empty values are reported in AI Issues';
+    if (gs) return gs.map(function (g) { return grp(g[0], at.filter(function (x) { return g[1].indexOf(x[0]) !== -1; }).map(row).join('')); }).join('');
+    var own = at.filter(function (x) { return !x[2]; }), from = {};
+    at.filter(function (x) { return x[2]; }).forEach(function (x) { (from[x[2]] = from[x[2]] || []).push(x); });
+    return (own.length ? grp('Attributes · ' + esc(type), own.map(row).join(''), note) : '') + Object.keys(from).map(function (p) { return grp('Inherited from ' + esc(p), from[p].map(row).join('')); }).join('');
+  }
+  /* entity: Name, Entity type, the attributes the type defines, Source document */
+  function entityDlg(k, l, id, redraw, onSaved) {
     var g = G(l), n = id ? byId(l, id) : null, types = g.ont.ents.filter(function (t) { return t.active !== false; }).map(function (t) { return t.n; });
-    function fields(type, vals) { var at = attrs(l, type); return at.length ? '<div class="kc-props">' + at.map(function (a) { return '<label class="kc-prow"><span class="sm">' + esc(a[0]) + ' <span class="xs faint">' + a[1] + (a[2] ? ' · from ' + esc(a[2]) : '') + '</span></span><input class="inp inp-sm" data-ea="' + esc(a[0]) + '" value="' + esc((vals || {})[a[0]] || '') + '"' + (a[1] === 'Vector' ? ' disabled placeholder="Computed by the pipeline"' : '') + '></label>'; }).join('') + '</div><p class="xs faint" style="margin-top:6px">Empty attributes are reported in AI Issues.</p>' : '<p class="sm faint">This Entity Type defines no attributes.</p>'; }
     var t0 = n ? tn(l, n) : types[0];
-    U.modal({ drawer: true, title: n ? 'Edit entity' : 'Add entity', sub: LAYERS[l] + ' layer', body:
-      '<div class="form"><label class="fld">Name<input class="inp" id="en-n" value="' + esc(n ? n.n : '') + '" placeholder="e.g. Hội đồng tín dụng Vùng"></label><label class="fld">Entity type<select class="sel" id="en-t">' + opts(types, t0) + '</select></label>' +
-      '<div class="fld">Attributes<div data-ena>' + fields(t0, n && n.a) + '</div></div>' +
-      '<label class="fld">Source document<select class="sel" id="en-d">' + opts((D.DOCS[k.id] || []).slice(0, 10).map(function (d) { return [d.id, d.name]; }), n ? n.doc : 'd1') + '</select></label></div>',
+    U.modal({ drawer: true, title: (n ? 'Edit Entity' : 'Add Entity') + ' – ' + LAYERS[l] + ' Layer', sub: onSaved ? 'You return to the triple with this entity selected.' : 'Stays in the candidate graph until you confirm and publish.', body:
+      '<div class="kcf">' + grp('Entity', fld('Name', { req: true, wide: true, key: 'n', for: 'en-n', ctl: '<input class="inp" id="en-n" value="' + esc(n ? n.n : '') + '" placeholder="e.g. Hội đồng tín dụng Vùng">' }) +
+        fld('Entity type', { req: true, key: 't', for: 'en-t', ctl: '<select class="sel" id="en-t">' + opts(types, t0) + '</select>', hint: l === 'lex' ? 'Lexical types only' : 'Semantic types from the ontology' }) +
+        fld('Source document', { key: 'd', for: 'en-d', ctl: '<select class="sel" id="en-d">' + docOpts(k, n ? n.doc : 'd1') + '</select>' })) +
+      '<div data-ena>' + attrGroups(l, t0, n && n.a) + '</div></div>',
       buttons: [{ label: 'Cancel' }, { label: n ? 'Save' : 'Add entity', cls: 'btn-p', fn: function (sc) {
-        if (!U.need(sc, '#en-n', 'Name is required.')) return false;
-        var a = {}; sc.querySelectorAll('[data-ea]').forEach(function (x) { a[x.getAttribute('data-ea')] = x.value.trim(); });
+        var nm = sc.querySelector('#en-n').value.trim(); ferr(sc, 'n', nm ? '' : 'Name is required.'); if (!nm) return false;
+        var a = {}; sc.querySelectorAll('[data-ea]').forEach(function (x) { if (!x.disabled || x.value) a[x.getAttribute('data-ea')] = x.value.trim(); });
         var ty = sc.querySelector('#en-t').value; snap(l);
         var x = n || { id: (l === 'lex' ? 'LX' : 'n') + Date.now() % 100000, ch: '', x: Math.max.apply(null, g.nodes.map(function (z) { return z.x; })) + 140, y: 60 + (g.nodes.length % 7) * 60 };
-        x.n = sc.querySelector('#en-n').value.trim(); x.type = l === 'lex' ? ty : tkey(ty); x.a = a; x.doc = sc.querySelector('#en-d').value; if (!n) g.nodes.push(x);
-        KC.sel = { t: 'n', id: x.id }; track(k, l, n ? 'Edited' : 'Added', 'Entity', x.n); U.toast(n ? 'Entity updated' : 'Entity added'); redraw();
+        x.n = nm; x.type = l === 'lex' ? ty : tkey(ty); x.a = a; x.doc = sc.querySelector('#en-d').value; if (!n) g.nodes.push(x);
+        track(k, l, n ? 'Edited' : 'Added', 'Entity', x.n); U.toast(n ? 'Entity updated' : 'Entity added');
+        if (onSaved) { redraw(); onSaved(x); } else { KC.sel = { t: 'n', id: x.id }; redraw(); }
       } }],
-      mount: function (sc) { sc.querySelector('#en-t').onchange = function (ev) { sc.querySelector('[data-ena]').innerHTML = fields(ev.target.value); }; } });
+      mount: function (sc) {
+        sc.querySelector('.drawer').classList.add('kc-dr');
+        sc.querySelector('#en-t').onchange = function (ev) { var cur = {}; sc.querySelectorAll('[data-ea]').forEach(function (x) { if (x.value) cur[x.getAttribute('data-ea')] = x.value; }); sc.querySelector('[data-ena]').innerHTML = attrGroups(l, ev.target.value, cur); };
+        sc.querySelector('#en-n').addEventListener('input', function () { ferr(sc, 'n', ''); });
+      } });
+  }
+  /* entity picker: search by name inside the layer, with a shortcut to add a new entity */
+  function picker(key, l, val, ed) {
+    var n = val && byId(l, val);
+    return '<div class="kc-pk" data-pk="' + key + '"><div class="kc-pkf"><label class="search grow"><span class="sr">Search entity</span>' + I('search') + '<input class="inp" data-pkq="' + key + '" autocomplete="off" role="combobox" aria-expanded="false" placeholder="Search ' + LAYERS[l].toLowerCase() + ' entities by name" value="' + esc(n ? n.n : '') + '"></label><input type="hidden" id="' + key + '" value="' + (n ? n.id : '') + '">' +
+      (ed !== false ? '<button type="button" class="btn btn-sm" data-pknew="' + key + '" title="Add a new entity and select it">' + I('plus') + 'New</button>' : '') + '</div><div class="kc-pl" role="listbox" hidden></div><span class="kc-pkt xs faint">' + (n ? esc(tn(l, n)) : '') + '</span></div>';
+  }
+  /* relationship / triple: Subject, Relationship type, Object, properties of the type, Source document, Evidence chunk.
+     mode 'triple' = Add Triple (any subject); otherwise Add/Edit Relationship (subject given when adding from an entity) */
+  function relDlg(k, l, o, redraw) {
+    var g = G(l), e = o.id ? g.edges.filter(function (x) { return x.id === o.id; })[0] : null, triple = o.mode === 'triple' && !e;
+    var rels = g.ont.rels.filter(function (r) { return r.active !== false; }).map(function (r) { return r.n; });
+    var s0 = e ? e.s : o.subject || '', o0 = e ? e.o : '', fixed = !e && !!o.subject;
+    function relOpts(sid, cur) {
+      var s = byId(l, sid), ok = s ? g.ont.triples.filter(function (t) { return t[0] === tn(l, s); }).map(function (t) { return t[1]; }) : [];
+      var a = rels.filter(function (r) { return ok.indexOf(r) !== -1; }), b = rels.filter(function (r) { return ok.indexOf(r) === -1; });
+      var op = function (r) { return '<option' + (r === cur ? ' selected' : '') + '>' + esc(r) + '</option>'; };
+      return '<option value="">Select…</option>' + (s && a.length ? '<optgroup label="Defined for ' + esc(tn(l, s)) + '">' + a.map(op).join('') + '</optgroup><optgroup label="Other ' + LAYERS[l].toLowerCase() + ' types">' + b.map(op).join('') + '</optgroup>' : rels.map(op).join(''));
+    }
+    function props(r, vals) {
+      var rt = rel(l, r);
+      return rt && rt.props.length ? grp('Properties · ' + esc(r), rt.props.map(function (p) { return fld(p[0], { dt: p[1], for: 'f-rp-' + esc(p[0]).replace(/\W/g, '_'), ctl: ctl(l, '', p, (vals || {})[p[0]], 'rp') }); }).join('')) : '';
+    }
+    var sub = fixed ? '<div class="kc-fix"><span class="tdot ' + tk(l, tn(l, byId(l, s0))) + '"></span><b>' + esc(byId(l, s0).n) + '</b><span class="xs faint">' + esc(tn(l, byId(l, s0))) + '</span></div><input type="hidden" id="tr-s" value="' + s0 + '">' : picker('tr-s', l, s0);
+    var title = (triple ? 'Add Triple' : e ? 'Edit Relationship' : 'Add Relationship') + ' – ' + LAYERS[l] + ' Layer';
+    var sc0 = U.modal({ drawer: true, title: title, sub: 'Stays in the candidate graph until you confirm and publish.', body:
+      '<div class="kcf">' + grp(triple ? 'Triple' : 'Relationship',
+        fld('Subject', { req: true, wide: true, key: 's', ctl: sub }) +
+        fld('Relationship', { req: true, wide: true, key: 'r', for: 'tr-r', ctl: '<select class="sel" id="tr-r">' + relOpts(s0, e ? e.r : '') + '</select>', hint: l === 'lex' ? 'Lexical relationship types only' : 'Semantic relationship types from the ontology' }) +
+        fld('Object', { req: true, wide: true, key: 'o', ctl: picker('tr-o', l, o0) }) +
+        '<div class="kc-warn wide" data-trw hidden></div>') +
+      '<div data-trp>' + props(e ? e.r : '', e && e.a) + '</div>' +
+      grp('Source / Evidence', fld('Source document', { key: 'd', for: 'tr-d', ctl: '<select class="sel" id="tr-d">' + docOpts(k, e ? e.doc : (byId(l, s0) || {}).doc || 'd1') + '</select>' }) +
+        fld('Evidence chunk', { key: 'c', for: 'tr-c', ctl: '<select class="sel" id="tr-c"><option value="">None</option>' + opts(D.CHUNKS.map(function (c) { return [c.id, c.id + ' · ' + c.h]; }), e ? e.ch : '') + '</select>' }) +
+        '<blockquote class="kc-ev sm wide" data-trev hidden></blockquote>') + '</div>',
+      buttons: [{ label: 'Cancel' }, { label: e ? 'Save' : triple ? 'Add triple' : 'Add relationship', cls: 'btn-p', fn: function (sc) {
+        var s = sc.querySelector('#tr-s').value, ob = sc.querySelector('#tr-o').value, r = sc.querySelector('#tr-r').value, bad = false;
+        ferr(sc, 's', s ? '' : 'Choose the subject entity.'); ferr(sc, 'r', r ? '' : 'Choose a relationship type.');
+        ferr(sc, 'o', !ob ? 'Choose the object entity.' : ob === s && r !== 'next_chunk' ? 'Subject and object must be different.' : '');
+        if (!s || !r || !ob || (ob === s && r !== 'next_chunk')) bad = true;
+        if (bad) { var f = sc.querySelector('.kcf-f.is-err'); if (f) f.scrollIntoView({ block: 'nearest' }); return false; }
+        var a = {}; sc.querySelectorAll('[data-rp]').forEach(function (x) { if (x.value.trim()) a[x.getAttribute('data-rp')] = x.value.trim(); });
+        snap(l);
+        var x = e || { id: l + 'e' + Date.now() % 100000 }; x.s = s; x.o = ob; x.r = r; x.a = a; x.doc = sc.querySelector('#tr-d').value; x.ch = sc.querySelector('#tr-c').value; if (!e) g.edges.push(x);
+        KC.sel = { t: 'e', id: x.id }; track(k, l, e ? 'Edited' : 'Added', 'Relationship', byId(l, s).n + ' — ' + r + ' → ' + byId(l, ob).n); U.toast(e ? 'Relationship updated' : triple ? 'Triple added' : 'Relationship added'); redraw();
+      } }],
+      mount: function (sc) {
+        sc.querySelector('.drawer').classList.add('kc-dr');
+        function check() {
+          var s = byId(l, sc.querySelector('#tr-s').value), ob = byId(l, sc.querySelector('#tr-o').value), r = sc.querySelector('#tr-r').value, w = sc.querySelector('[data-trw]');
+          var ok = !s || !ob || !r || allowed(l, s, r, ob); w.hidden = ok; w.innerHTML = ok ? '' : I('alert') + '<span>' + esc(tn(l, s)) + ' → ' + esc(r) + ' → ' + esc(tn(l, ob)) + ' is not defined in the ' + LAYERS[l].toLowerCase() + ' ontology. It will fail validation when you re-run, unless you add it in Ontology.</span>';
+          var c = D.CHUNKS.filter(function (x) { return x.id === sc.querySelector('#tr-c').value; })[0], ev = sc.querySelector('[data-trev]'); ev.hidden = !c; ev.textContent = c ? c.t : '';
+        }
+        function pick(key, n) {
+          var box = sc.querySelector('[data-pk="' + key + '"]'); if (!box) return;
+          box.querySelector('#' + key).value = n ? n.id : ''; box.querySelector('[data-pkq]').value = n ? n.n : ''; box.querySelector('.kc-pkt').textContent = n ? tn(l, n) : '';
+          box.querySelector('.kc-pl').hidden = true; ferr(sc, key === 'tr-s' ? 's' : 'o', '');
+          if (key === 'tr-s') { var rs = sc.querySelector('#tr-r'), cur = rs.value; rs.innerHTML = relOpts(n ? n.id : '', cur); }
+          check();
+        }
+        /* preferred object types for the chosen relationship come first in the list */
+        function want(key) { if (key !== 'tr-o') return null; var s = byId(l, sc.querySelector('#tr-s').value), r = sc.querySelector('#tr-r').value; return s && r ? g.ont.triples.filter(function (t) { return t[0] === tn(l, s) && t[1] === r; }).map(function (t) { return t[2]; }) : null; }
+        function list(key) {
+          var box = sc.querySelector('[data-pk="' + key + '"]'), q = norm(box.querySelector('[data-pkq]').value.trim()), w = want(key), cur = box.querySelector('#' + key).value;
+          if (cur && byId(l, cur) && byId(l, cur).n === box.querySelector('[data-pkq]').value) q = '';
+          var ns = g.nodes.filter(function (n) { return !q || norm(n.n).indexOf(q) !== -1; });
+          if (w && w.length) ns.sort(function (a, b) { return (w.indexOf(tn(l, b)) !== -1) - (w.indexOf(tn(l, a)) !== -1); });
+          var pl = box.querySelector('.kc-pl');
+          pl.innerHTML = ns.slice(0, 40).map(function (n) { var fit = !w || !w.length || w.indexOf(tn(l, n)) !== -1; return '<button type="button" role="option" class="kc-pi' + (fit ? '' : ' is-off') + (n.id === cur ? ' is-cur' : '') + '" data-pki="' + n.id + '"><span class="tdot ' + tk(l, tn(l, n)) + '"></span><span class="grow">' + esc(n.n) + '</span><span class="xs faint">' + esc(tn(l, n)) + '</span></button>'; }).join('') || '<div class="xs faint" style="padding:8px 10px">No entity matches. Use New to add one.</div>';
+          pl.hidden = false; box.querySelector('[data-pkq]').setAttribute('aria-expanded', 'true');
+        }
+        sc.addEventListener('focusin', function (ev) { var q = ev.target.closest('[data-pkq]'); if (q) list(q.getAttribute('data-pkq')); });
+        sc.addEventListener('input', function (ev) { var q = ev.target.closest('[data-pkq]'); if (q) { q.parentNode.parentNode.querySelector('input[type=hidden]').value = ''; list(q.getAttribute('data-pkq')); } });
+        sc.addEventListener('keydown', function (ev) { var q = ev.target.closest('[data-pkq]'); if (!q) return; var key = q.getAttribute('data-pkq'), box = sc.querySelector('[data-pk="' + key + '"]'); if (ev.key === 'Enter') { ev.preventDefault(); var f = box.querySelector('[data-pki]'); if (f) pick(key, byId(l, f.getAttribute('data-pki'))); } if (ev.key === 'Escape' && !box.querySelector('.kc-pl').hidden) { ev.stopPropagation(); box.querySelector('.kc-pl').hidden = true; } });
+        sc.addEventListener('mousedown', function (ev) { var b = ev.target.closest('[data-pki]'); if (b) { ev.preventDefault(); pick(b.closest('[data-pk]').getAttribute('data-pk'), byId(l, b.getAttribute('data-pki'))); } });
+        sc.addEventListener('focusout', function (ev) { var box = ev.target.closest && ev.target.closest('[data-pk]'); if (box) setTimeout(function () { if (!box.contains(document.activeElement)) { box.querySelector('.kc-pl').hidden = true; var id = box.querySelector('input[type=hidden]').value, n = id && byId(l, id); box.querySelector('[data-pkq]').value = n ? n.n : ''; } }, 120); });
+        sc.addEventListener('click', function (ev) { var b = ev.target.closest('[data-pknew]'); if (b) { var key = b.getAttribute('data-pknew'); entityDlg(k, l, null, redraw, function (x) { pick(key, x); }); } });
+        sc.addEventListener('change', function (ev) { if (ev.target.id === 'tr-r') { ferr(sc, 'r', ''); var cur = {}; sc.querySelectorAll('[data-rp]').forEach(function (x) { if (x.value) cur[x.getAttribute('data-rp')] = x.value; }); sc.querySelector('[data-trp]').innerHTML = props(ev.target.value, cur); } check(); });
+        check();
+      } });
+    return sc0;
   }
 
   /* =================== Ontology =================== */
