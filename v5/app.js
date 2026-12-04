@@ -41,7 +41,7 @@
   }
 
   /* ---------- sidebar ---------- */
-  function brand() { return '<a class="brand" href="#knowledge-bases" aria-label="MSB Context Platform home"><img class="logo logo-light" src="assets/msb_logo_black.svg" alt="MSB" height="32"><img class="logo logo-dark" src="assets/msb_logo_white.svg" alt="MSB" height="32"><img class="logo-symbol" src="assets/msb_symbol.svg" alt="MSB" height="32"><span class="brand-name">Context Platform</span></a>'; }
+  function brand() { return '<a class="brand" href="#knowledge-bases" aria-label="MSB Context Platform home"><img class="mark" src="assets/msb_mf_mark.svg" alt="MSB" width="36" height="21"><span class="brand-name"><small>MSB</small>Context Platform</span></a>'; }
   function navItem(href, label, icon, on, extra) { return '<a class="nav-i' + (on ? ' is-on' : '') + '" href="#' + href + '"' + (on ? ' aria-current="page"' : '') + ' title="' + esc(label) + '">' + I(icon) + '<span class="lbl">' + esc(label) + '</span>' + (extra || '') + '</a>'; }
   function sideL1(r) {
     var n = unread();
