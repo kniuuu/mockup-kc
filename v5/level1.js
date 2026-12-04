@@ -234,18 +234,37 @@
   }
   function owners() { var s = {}; D.KBS.forEach(function (k) { s[k.owner] = 1; }); return Object.keys(s); }
   /* hero illustration: an original knowledge-graph motif in the MSB palette */
-  function heroArt() {
-    var n = [[60, 70, 9, 'c1'], [150, 40, 6, 'c2'], [230, 86, 11, 'c1'], [130, 130, 7, 'c4'], [300, 40, 6, 'c3'], [330, 130, 8, 'c2'], [220, 170, 6, 'c4'], [40, 160, 5, 'c3']];
-    var e = [[0, 1], [1, 2], [0, 3], [3, 2], [2, 4], [2, 5], [5, 6], [3, 6], [0, 7], [4, 5]];
-    return '<svg class="kbh-art" viewBox="0 0 380 200" aria-hidden="true">' + e.map(function (x) { var a = n[x[0]], b = n[x[1]]; return '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '"/>'; }).join('') +
-      n.map(function (x, i) { return '<circle class="' + x[3] + (i === 2 ? ' hub' : '') + '" cx="' + x[0] + '" cy="' + x[1] + '" r="' + x[2] + '"/>'; }).join('') + '</svg>';
+  /* hero illustration: a knowledge graph on a sphere that turns slowly; drag to rotate it. Static when reduced motion is on. */
+  function heroArt() { return '<svg class="kbh-art" viewBox="-180 -100 360 200" data-g3d aria-hidden="true"></svg>'; }
+  function spin(svg) {
+    var NS = 'http://www.w3.org/2000/svg', N = 22, P = [], E = [], seen = {}, i, j, cls = ['c1', 'c2', 'c4', 'c1', 'c3', 'c4', 'c2'];
+    for (i = 0; i < N; i++) { var y = 1 - 2 * (i + .5) / N, r = Math.sqrt(1 - y * y), t = i * 2.39996; P.push({ x: Math.cos(t) * r, y: y, z: Math.sin(t) * r, c: cls[i % cls.length], s: i % 5 === 2 ? 8 : i % 3 ? 4.5 : 6 }); }
+    P.forEach(function (a, i) { P.map(function (b, j) { return [j, (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z)]; }).sort(function (u, v) { return u[1] - v[1]; }).slice(1, 3).forEach(function (q) { var k = Math.min(i, q[0]) + '-' + Math.max(i, q[0]); if (!seen[k]) { seen[k] = 1; E.push([i, q[0]]); } }); });
+    var ring = document.createElementNS(NS, 'ellipse'); ring.setAttribute('class', 'orbit'); ring.setAttribute('rx', 150); ring.setAttribute('ry', 34); svg.appendChild(ring);
+    var L = E.map(function () { var l = document.createElementNS(NS, 'line'); svg.appendChild(l); return l; });
+    var C = P.map(function (p) { var c = document.createElementNS(NS, 'circle'); c.setAttribute('class', p.c + (p.s === 8 ? ' hub' : '')); svg.appendChild(c); return c; });
+    var ang = .6, tilt = .38, R = 86, drag = null, still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function frame() {
+      var ca = Math.cos(ang), sa = Math.sin(ang), ct = Math.cos(tilt), st = Math.sin(tilt);
+      var Q = P.map(function (p) { var x = p.x * ca + p.z * sa, z = -p.x * sa + p.z * ca, y = p.y * ct - z * st; z = p.y * st + z * ct; var f = 3.2 / (3.2 - z); return { x: x * R * f, y: y * R * f, z: z, f: f }; });
+      E.forEach(function (e, k) { var a = Q[e[0]], b = Q[e[1]]; L[k].setAttribute('x1', a.x.toFixed(1)); L[k].setAttribute('y1', a.y.toFixed(1)); L[k].setAttribute('x2', b.x.toFixed(1)); L[k].setAttribute('y2', b.y.toFixed(1)); L[k].style.opacity = (.35 + .45 * ((a.z + b.z) / 4 + .5)).toFixed(2); });
+      Q.map(function (q, k) { return k; }).sort(function (u, v) { return Q[u].z - Q[v].z; }).forEach(function (k) { var q = Q[k], c = C[k]; c.setAttribute('cx', q.x.toFixed(1)); c.setAttribute('cy', q.y.toFixed(1)); c.setAttribute('r', (P[k].s * q.f).toFixed(1)); c.style.opacity = (.45 + .55 * (q.z / 2 + .5)).toFixed(2); svg.appendChild(c); });
+    }
+    function loop() { if (!svg.isConnected) return; if (!drag) ang += .0045; frame(); requestAnimationFrame(loop); }
+    svg.addEventListener('pointerdown', function (e) { drag = { x: e.clientX, y: e.clientY }; svg.setPointerCapture(e.pointerId); });
+    svg.addEventListener('pointermove', function (e) { if (!drag) return; ang += (e.clientX - drag.x) * .01; tilt = Math.max(-1.2, Math.min(1.2, tilt + (e.clientY - drag.y) * .01)); drag = { x: e.clientX, y: e.clientY }; if (still) frame(); });
+    svg.addEventListener('pointerup', function () { drag = null; });
+    frame(); if (!still) requestAnimationFrame(loop);
   }
   function kbs() {
     var sum = function (f) { return D.KBS.reduce(function (a, k) { return a + (k[f] || 0); }, 0); };
     var stats = [['Knowledge Bases', D.KBS.length], ['Documents', sum('docs')], ['Entities', sum('ents')], ['Relationships', sum('rels')]], me = U.user(D.ME).name.split(' ').pop();
     var h = '<div class="page-h kbp-h"><h1>Knowledge Bases</h1><label class="search kbp-q"><span class="sr">Search Knowledge Bases</span>' + I('search') + '<input class="inp" id="kb-q" placeholder="Search Knowledge Bases" value="' + esc(F.q) + '" autocomplete="off"></label>' +
       '<div class="acts ov-acts"><button type="button" class="btn btn-p" data-create>' + I('plus') + '<span class="l-full">Create Knowledge Base</span><span class="l-short">Create KB</span></button></div></div>' +
-      '<section class="kbh-hero"><div class="kbh-copy"><h2>Hi ' + esc(me) + ', <span>welcome back.</span></h2><p>Open a Knowledge Base to manage its sources, check quality and test answers.</p></div>' + heroArt() +
+      '<section class="kbh-hero"><div class="kbh-copy"><h2>Hi ' + esc(me) + ', <span>welcome back.</span></h2><p>Open a Knowledge Base to manage its sources, check quality and test answers.</p>' +
+        '<div class="kbh-recent"><span class="xs muted">Recently updated</span><div class="kbh-rcs">' + D.KBS.slice().sort(function (a, b) { return a.updated < b.updated ? 1 : -1; }).slice(0, 3).map(function (k) {
+          return '<a class="kbh-rc" href="#kb-' + k.id + '-overview"><span class="kb-ico ' + k.tone + '">' + I(k.icon) + '</span><span class="grow" style="min-width:0"><b class="sm trunc">' + esc(k.name) + '</b><span class="xs faint">' + U.rel(k.updated) + '</span></span></a>';
+        }).join('') + '</div></div></div>' + heroArt() +
       '<dl class="kbh-stats">' + stats.map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + U.num(x[1]) + '</dd></div>'; }).join('') + '</dl></section>' +
       '<section class="kbh-all"><div class="toolbar">' +
       '<select class="sel" id="kb-st" aria-label="Status"><option value="">All statuses</option>' + ['Active', 'Inactive'].map(function (s) { return '<option' + (F.status === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select>' +
@@ -254,7 +273,7 @@
       '<span class="grow"></span><span class="muted sm" data-kb-count></span><div class="seg ico" role="group" aria-label="View"><button type="button" data-view="grid" aria-pressed="' + (F.view === 'grid') + '" aria-label="Grid view">' + I('grid') + '</button><button type="button" data-view="list" aria-pressed="' + (F.view === 'list') + '" aria-label="List view">' + I('listv') + '</button></div></div>' +
       '<div data-kb-res></div></section>';
     return { title: 'Knowledge Bases', crumbs: [['Knowledge Bases']], html: h, mount: function (root) {
-      var box = root.querySelector('[data-kb-res]');
+      var box = root.querySelector('[data-kb-res]'), g3 = root.querySelector('[data-g3d]'); if (g3) spin(g3);
       function draw() {
         var list = filtered();
         root.querySelector('[data-kb-count]').textContent = list.length + ' of ' + D.KBS.length;
