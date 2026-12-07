@@ -827,7 +827,7 @@
 "Re-run ·": "Chạy lại ·",
 "Re-run started": "Đã bắt đầu chạy lại",
 "Changed chunks are re-embedded and re-indexed. Search and APIs use this version after the next Knowledge Base publish.": "Chunk đã đổi được embedding và index lại. Tìm kiếm và API dùng phiên bản này sau lần xuất bản Knowledge Base tiếp theo.",
-"Reordered": "Đã sắp xếp lại",
+"Reordered": "Sắp xếp lại",
 "New chunk order": "Thứ tự chunk mới",
 "High": "Cao",
 "Medium": "Trung bình",
@@ -1629,7 +1629,26 @@
 "Sources returned:": "Nguồn trả về:",
 "related concepts:": "khái niệm liên quan:",
 "relationship": "quan hệ",
-"Used:": "Đã dùng:"
+"Used:": "Đã dùng:",
+"The parse result is the text read from the original file after OCR. It is view only. To change what search and the APIs use, edit the chunks.": "Kết quả phân tích là văn bản đọc từ tệp gốc sau OCR, chỉ để xem. Muốn thay đổi nội dung mà tìm kiếm và API dùng, hãy sửa chunk.",
+"Chunk change history": "Lịch sử thay đổi chunk",
+"Change history": "Lịch sử thay đổi",
+"Changed": "Đã thay đổi",
+"This chunk has change history": "Chunk này có lịch sử thay đổi",
+"No changes recorded yet.": "Chưa có thay đổi nào được ghi nhận.",
+"Filter by chunk ID": "Lọc theo mã chunk",
+"New chunk": "Chunk mới",
+"Title or content": "Tiêu đề hoặc nội dung",
+"Chunk removed": "Đã xóa chunk",
+"Moved after": "Chuyển xuống sau",
+"Moved before": "Chuyển lên trước",
+"Duplicate of": "Trùng với",
+"System-defined · view only": "Hệ thống định nghĩa · chỉ xem",
+"Only cross-document links (replaces, amends, based_on, supplements) can be edited": "Chỉ sửa được liên kết giữa các văn bản (replaces, amends, based_on, supplements)",
+"Edit cross-document link – Lexical Layer": "Sửa liên kết giữa văn bản – Lớp Lexical",
+"Documents only": "Chỉ văn bản",
+"Cross-document links only: replaces, amends, based_on, supplements": "Chỉ liên kết giữa văn bản: replaces, amends, based_on, supplements",
+"View only · cross-document links editable": "Chỉ xem · sửa được liên kết giữa văn bản"
 };
   var keys = Object.keys(VI).sort(function (a, b) { return b.length - a.length; });
   /* word boundaries only where a phrase starts or ends with a letter or digit */

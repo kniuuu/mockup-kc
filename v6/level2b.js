@@ -223,7 +223,7 @@
         edit = L.canEdit(k) && d.cstage !== 'running';
         var ch = chunksOf(d);
         var pubV = d.draft ? d.ver.replace(' draft', '').replace(/\d+/, function (x) { return +x - 1; }) : d.ver, dr = CDR[d.id], nch = dr ? dr.log.length : d.draft ? 1 : 0;
-        var notes = { parsed: 'The parse result is the text read from the original file. Fix OCR or layout mistakes here. Affected chunks are rebuilt when you save and re-run.', chunks: 'Chunks are what search and the APIs retrieve. Edit, add, delete or drag to reorder. Changes stay in a draft: save and re-run the pipeline, then confirm to publish the version.', ent: 'Entities and relationships extracted from this document. Correct them in Knowledge Correction.' };
+        var notes = { parsed: 'The parse result is the text read from the original file after OCR. It is view only. To change what search and the APIs use, edit the chunks.', chunks: 'Chunks are what search and the APIs retrieve. Edit, add, delete or drag to reorder. Changes stay in a draft: save and re-run the pipeline, then confirm to publish the version.', ent: 'Entities and relationships extracted from this document. Correct them in Knowledge Correction.' };
         main.innerHTML = '<section class="panel cc-head"><div class="cc-hr"><span class="ftype lg">' + I('file') + '<b>' + esc(d.type) + '</b></span><div class="grow" style="min-width:0"><div class="row wrap" style="gap:8px"><button type="button" class="cc-sw" data-ccsw aria-haspopup="dialog" title="Switch document"><h2 class="cc-t">' + esc(d.name) + '</h2>' + I('chevd') + '</button><span class="ver">' + esc(d.ver) + '</span></div>' +
           '<div class="xs faint cc-meta"><span class="mono">' + L.docCode(d) + '</span><span>Source: ' + esc(d.src) + '</span><span>Updated by ' + esc(U.user(d.by).name) + ' · ' + window.UPF(d.updated) + '</span></div></div>' +
           '<div class="cc-st">' + (d.draft ? U.st('Draft', 'Draft ' + d.ver.replace(' draft', '')) : d.status === 'Published' ? U.st('Published', pubV + ' In use') : U.st(d.status, d.status === 'Review' ? 'Review chunks' : d.status)) + '<a class="btn btn-sm" href="#kb-' + k.id + '-doc-' + d.id + '">' + I('ext') + 'Open document</a></div></div>' +
@@ -265,11 +265,11 @@
         var host = main.querySelector('[data-ctab]');
         if (CT === 'parsed') {
           var bs = blocks(d), ne = bs.filter(function (b) { return b.ed; }).length;
-          host.innerHTML = '<div class="cc-2"><div data-ccv></div><section class="panel cc-pane"><div class="cc-ph"><b class="grow">Parse result' + (ne ? ' <span class="pill warn">Edited</span>' : '') + '</b><label class="search"><span class="sr">Search parse result</span>' + I('search') + '<input class="inp inp-sm" id="cc-pq" placeholder="Search" value="' + esc(CPQ) + '"></label><button type="button" class="btn btn-sm" data-cccmp' + (ne ? '' : ' disabled title="No edits to compare yet"') + '>' + I('compare') + 'View compare</button></div><div class="cc-box" data-pbox>' + pblocks(d, bs) + '</div></section></div>';
+          host.innerHTML = '<div class="cc-2"><div data-ccv></div><section class="panel cc-pane"><div class="cc-ph"><b class="grow">Parse result' + (ne ? ' <span class="pill warn">Edited</span>' : '') + '</b><label class="search"><span class="sr">Search parse result</span>' + I('search') + '<input class="inp inp-sm" id="cc-pq" placeholder="Search" value="' + esc(CPQ) + '"></label></div><div class="cc-box" data-pbox>' + pblocks(d, bs) + '</div></section></div>';
           L.viewer(d, CV, host.querySelector('[data-ccv]'), { box: true });
         } else if (CT === 'chunks') {
           host.innerHTML = '<div class="cc-2"><section class="panel cc-pane"><div class="cc-ph"><b class="grow">Parsed content</b><label class="search"><span class="sr">Search parsed content</span>' + I('search') + '<input class="inp inp-sm" id="cc-pq" placeholder="Search" value="' + esc(CPQ) + '"></label></div><div class="cc-box" data-sbox></div></section>' +
-            '<section class="panel cc-pane"><div class="cc-ph"><b class="grow">Chunks <span class="cnt-chip" data-ckn></span></b><label class="search"><span class="sr">Search chunks</span>' + I('search') + '<input class="inp inp-sm" id="cc-cq" placeholder="Chunk ID or content" value="' + esc(CHQ) + '"></label>' + (edit ? '<button type="button" class="btn btn-sm" data-ckadd>' + I('plus') + 'Add chunk</button>' : '') + '</div><div class="cc-box cc-cards" data-cbox></div></section></div>';
+            '<section class="panel cc-pane"><div class="cc-ph"><b class="grow">Chunks <span class="cnt-chip" data-ckn></span></b><label class="search"><span class="sr">Search chunks</span>' + I('search') + '<input class="inp inp-sm" id="cc-cq" placeholder="Chunk ID or content" value="' + esc(CHQ) + '"></label>' + '<button type="button" class="btn btn-g btn-i btn-sm" data-ckhist aria-label="Chunk change history" title="Change history">' + I('clock') + '</button>' + (edit ? '<button type="button" class="btn btn-sm" data-ckadd>' + I('plus') + 'Add chunk</button>' : '') + '</div><div class="cc-box cc-cards" data-cbox></div></section></div>';
           segs(d); cards(d);
         } else {
           var ns = D.NODES.filter(function (n) { return n.doc === d.id; }), es = D.EDGES.filter(function (e) { return e.doc === d.id; });
@@ -282,7 +282,7 @@
       function pblocks(d, bs) {
         return bs.map(function (b) {
           if (PEDIT === b.id) return '<div class="pblk is-edit"><div class="pblk-h"><b>' + esc(b.h) + '</b><span class="xs faint">Page ' + b.p + '</span></div><textarea class="ta" id="pb-t" rows="5">' + esc(b.t) + '</textarea><div class="row" style="justify-content:flex-end;gap:8px;margin-top:8px"><button type="button" class="btn btn-g btn-sm" data-pbcancel>Cancel</button><button type="button" class="btn btn-p btn-sm" data-pbsave="' + b.id + '">Save</button></div></div>';
-          return '<div class="pblk' + (b.ed ? ' is-ed' : '') + '"><div class="pblk-h"><b>' + hlq(b.h, CPQ.trim()) + '</b><span class="xs faint">Page ' + b.p + '</span>' + (b.ed ? '<span class="pill warn">Edited</span>' : '') + '<span class="grow"></span>' + (edit ? '<button type="button" class="btn btn-g btn-i btn-sm" data-pbedit="' + b.id + '" aria-label="Edit ' + esc(b.h) + '" title="Edit">' + I('edit') + '</button>' : '') + '</div><p>' + hlq(b.t, CPQ.trim()) + '</p></div>';
+          return '<div class="pblk' + (b.ed ? ' is-ed' : '') + '"><div class="pblk-h"><b>' + hlq(b.h, CPQ.trim()) + '</b><span class="xs faint">Page ' + b.p + '</span>' + (b.ed ? '<span class="pill warn">Edited</span>' : '') + '<span class="grow"></span>' + '' + '</div><p>' + hlq(b.t, CPQ.trim()) + '</p></div>';
         }).join('');
       }
       function segs(d) {
@@ -294,7 +294,7 @@
         var q = norm(CHQ.trim()), all = chunksOf(d), cs = all.filter(function (c) { return !q || norm(c.id + ' ' + c.h + ' ' + c.t).indexOf(q) !== -1; });
         main.querySelector('[data-ckn]').textContent = q ? cs.length + ' / ' + all.length : all.length;
         box.innerHTML = cs.map(function (c) {
-          return '<div class="chk' + (c.id === CSEL ? ' is-sel' : '') + (c.ex ? ' is-ex' : '') + '" data-ck="' + c.id + '"' + (edit && !q ? ' draggable="true"' : '') + '><div class="chk-h">' + (edit ? '<span class="chk-g" title="Drag to reorder" aria-hidden="true">' + I('grip') + '</span>' : '') + '<b class="mono">' + c.id + '</b><span class="xs faint grow">Page ' + c.p + (art(c.h) ? ' · ' + art(c.h) : '') + ' · ' + c.tok + ' tokens</span>' + (c.ex ? '<span class="pill">Not in search</span>' : '') + '</div>' +
+          return '<div class="chk' + (c.id === CSEL ? ' is-sel' : '') + '" data-ck="' + c.id + '"' + (edit && !q ? ' draggable="true"' : '') + '><div class="chk-h">' + (edit ? '<span class="chk-g" title="Drag to reorder" aria-hidden="true">' + I('grip') + '</span>' : '') + '<b class="mono">' + c.id + '</b><span class="xs faint grow">Page ' + c.p + (art(c.h) ? ' · ' + art(c.h) : '') + ' · ' + c.tok + ' tokens</span>' + (aud(d).some(function (x) { return x.id === c.id; }) ? '<span class="pill" title="This chunk has change history">' + I('clock') + 'Changed</span>' : '') + '</div>' +
             '<div class="chk-t">' + esc(c.h) + '</div><p class="chk-p">' + esc(c.t) + '</p><div class="chk-a"><button type="button" class="btn btn-g btn-sm" data-ckd="' + c.id + '">' + I('eye') + 'Detail</button>' + (edit ? '<button type="button" class="btn btn-g btn-sm" data-cke="' + c.id + '">' + I('edit') + 'Edit</button><button type="button" class="btn btn-g btn-sm btn-d" data-ckx="' + c.id + '">' + I('trash') + 'Delete</button>' : '') + '</div></div>';
         }).join('') || '<div class="empty sm">No chunks match.</div>';
       }
@@ -317,18 +317,33 @@
           '<div class="form"><div class="form-2"><label class="fld">Chunk ID<input class="inp mono" value="' + c.id + '" disabled></label><label class="fld">Page<input class="inp" type="number" min="1" id="ck-p" value="' + c.p + '"></label></div><label class="fld">Title<input class="inp" id="ck-h" value="' + esc(c.h) + '" placeholder="e.g. Điều 8. Hạn mức tín dụng"></label><label class="fld">Content<textarea class="ta" id="ck-t" rows="10">' + esc(c.t) + '</textarea><span class="hint" data-cktok>' + toks(c.t || ' ') + ' tokens</span></label></div>',
           buttons: [{ label: 'Cancel' }, { label: add ? 'Add chunk' : 'Save', cls: 'btn-p', fn: function (sc) {
             if (!U.need(sc, '#ck-h', 'Title is required.') || !U.need(sc, '#ck-t', 'Content is required.')) return false;
-            var dr = open(d), x = add ? Object.assign({}, c) : dr.chunks.filter(function (y) { return y.id === c.id; })[0];
+            var dr = open(d), x = add ? Object.assign({}, c) : dr.chunks.filter(function (y) { return y.id === c.id; })[0], b0 = add ? '' : x.h + ' · ' + x.t;
             x.h = sc.querySelector('#ck-h').value.trim(); x.t = sc.querySelector('#ck-t').value.trim(); x.p = +sc.querySelector('#ck-p').value || 1; x.tok = toks(x.t);
             if (add) { var at = dr.chunks.map(function (y) { return y.id; }).indexOf(CSEL); dr.chunks.splice(at < 0 ? dr.chunks.length : at + 1, 0, x); CSEL = x.id; }
+            if (add) audit(d, 'Added', x.id, 'New chunk', '', x.h + ' · ' + x.t); else if (b0 !== x.h + ' · ' + x.t) audit(d, 'Edited', x.id, 'Title or content', b0, x.h + ' · ' + x.t); else audit(d, 'Edited', x.id, 'Page', '', '');
             change(d, add ? 'Added' : 'Edited', 'Chunk', x.id, add ? x.id + ' added,' : x.id);
           } }],
           mount: function (sc) { var t = sc.querySelector('#ck-t'); t.addEventListener('input', function () { sc.querySelector('[data-cktok]').textContent = toks(t.value || ' ') + ' tokens'; }); } });
       }
       function detailDlg(d, c) {
         var ents = D.NODES.filter(function (n) { return n.ch === c.id && n.doc === d.id; });
-        U.modal({ drawer: true, title: c.id, sub: esc(c.h), body: '<dl class="dl" style="grid-template-columns:110px 1fr"><dt>Document</dt><dd>' + esc(d.name) + '</dd><dt>Page</dt><dd>' + c.p + '</dd><dt>Section</dt><dd>' + (art(c.h) || '—') + '</dd><dt>Tokens</dt><dd>' + c.tok + '</dd><dt>In search</dt><dd>' + (c.ex ? 'No, excluded' : 'Yes') + '</dd></dl>' +
-          '<h3 class="sub" style="margin:18px 0 6px">Content</h3><p class="chk-full">' + esc(c.t) + '</p><h3 class="sub" style="margin:18px 0 6px">Entities in this chunk</h3><div class="row wrap" style="gap:6px">' + (ents.length ? ents.map(function (n) { return '<span class="pill"><span class="tdot ' + D.TYPES[n.type].k + '"></span>' + esc(n.n) + '</span>'; }).join('') : '<span class="sm faint">No entities extracted</span>') + '</div>',
-          buttons: edit ? [{ label: 'Close' }, { label: c.ex ? 'Include in search' : 'Exclude from search', fn: function () { var x = open(d).chunks.filter(function (y) { return y.id === c.id; })[0]; x.ex = !x.ex; change(d, 'Edited', 'Chunk', c.id + (x.ex ? ' excluded from search' : ' included in search'), c.id); } }, { label: 'Edit', cls: 'btn-p', fn: function () { setTimeout(function () { chunkDlg(d, c); }); } }] : [{ label: 'Close' }] });
+        U.modal({ drawer: true, title: c.id, sub: esc(c.h), body: '<dl class="dl" style="grid-template-columns:110px 1fr"><dt>Document</dt><dd>' + esc(d.name) + '</dd><dt>Page</dt><dd>' + c.p + '</dd><dt>Section</dt><dd>' + (art(c.h) || '—') + '</dd><dt>Tokens</dt><dd>' + c.tok + '</dd></dl>' +
+          '<h3 class="sub" style="margin:18px 0 6px">Content</h3><p class="chk-full">' + esc(c.t) + '</p><h3 class="sub" style="margin:18px 0 6px">Entities in this chunk</h3><div class="row wrap" style="gap:6px">' + (ents.length ? ents.map(function (n) { return '<span class="pill"><span class="tdot ' + D.TYPES[n.type].k + '"></span>' + esc(n.n) + '</span>'; }).join('') : '<span class="sm faint">No entities extracted</span>') + '</div>' +
+          '<h3 class="sub" style="margin:18px 0 6px">Change history</h3>' + histList(aud(d).filter(function (x) { return x.id === c.id; }), false),
+          buttons: edit ? [{ label: 'Close' }, { label: 'Edit', cls: 'btn-p', fn: function () { setTimeout(function () { chunkDlg(d, c); }); } }] : [{ label: 'Close' }] });
+      }
+      /* chunk change history: every add, edit, delete and reorder is kept with who, when, before and after */
+      function aud(d) { return D.CAUD[d.id] = D.CAUD[d.id] || []; }
+      function audit(d, act, id, det, before, after) { aud(d).unshift({ at: D.NOW.toISOString(), by: D.ME, act: act, id: id, det: det, before: before || '', after: after || '' }); }
+      function histList(list, showId) {
+        if (!list.length) return '<p class="sm faint">No changes recorded yet.</p>';
+        return '<div class="ck-hist">' + list.map(function (x) { return '<div class="ck-hi"><div class="row" style="gap:8px"><span class="pill ' + ({ Added: 'ok', Edited: 'info', Deleted: 'err' }[x.act] || '') + '">' + x.act + '</span>' + (showId ? '<b class="mono sm">' + x.id + '</b>' : '') + '<span class="sm grow">' + esc(x.det) + '</span><span class="xs faint" style="white-space:nowrap">' + esc(U.user(x.by).name) + ' · ' + U.rel(x.at) + '</span></div>' +
+          (x.before || x.after ? '<div class="ck-diff">' + (x.before ? '<div class="cmp-a sm">' + esc(x.before) + '</div>' : '') + (x.after ? '<div class="cmp-b sm">' + esc(x.after) + '</div>' : '') + '</div>' : '') + '</div>'; }).join('') + '</div>';
+      }
+      function histDlg(d) {
+        var list = aud(d);
+        U.modal({ wide: true, title: 'Chunk change history', sub: esc(d.name) + ' · ' + list.length + ' change' + (list.length === 1 ? '' : 's'), body: '<label class="search" style="margin-bottom:12px"><span class="sr">Filter by chunk ID</span>' + I('search') + '<input class="inp" id="ckh-q" placeholder="Filter by chunk ID"></label><div data-ckh>' + histList(list, true) + '</div>',
+          mount: function (sc) { sc.querySelector('#ckh-q').addEventListener('input', function (e) { var q = e.target.value.trim().toUpperCase(); sc.querySelector('[data-ckh]').innerHTML = histList(list.filter(function (x) { return !q || x.id.indexOf(q) !== -1; }), true); }); } });
       }
       function changesDlg(d) {
         var lg = CDR[d.id] ? CDR[d.id].log : [];
@@ -364,12 +379,13 @@
           change(d, 'Edited', 'Parsed content', base.h, 'Parse result'); return;
         }
         if (e.target.closest('[data-ckadd]')) return chunkDlg(d, null);
+        if (e.target.closest('[data-ckhist]')) return histDlg(d);
         var all = chunksOf(d), byId = function (id) { return all.filter(function (x) { return x.id === id; })[0]; };
         if ((b = e.target.closest('[data-ckd]'))) return detailDlg(d, byId(b.getAttribute('data-ckd')));
         if ((b = e.target.closest('[data-cke]'))) return chunkDlg(d, byId(b.getAttribute('data-cke')));
         if ((b = e.target.closest('[data-ckx]'))) {
           var cid = b.getAttribute('data-ckx');
-          U.confirm({ title: 'Delete ' + cid + '?', text: 'The chunk is removed from search when you publish this version. Its text stays in the parse result.', ok: 'Delete', danger: true, fn: function () { var dr = open(d); dr.chunks = dr.chunks.filter(function (x) { return x.id !== cid; }); if (CSEL === cid) CSEL = null; change(d, 'Deleted', 'Chunk', cid, cid + ' deleted,'); } });
+          U.confirm({ title: 'Delete ' + cid + '?', text: 'The chunk is removed from search when you publish this version. Its text stays in the parse result.', ok: 'Delete', danger: true, fn: function () { var dr = open(d), gone = dr.chunks.filter(function (x) { return x.id === cid; })[0]; audit(d, 'Deleted', cid, 'Chunk removed', gone ? gone.h + ' · ' + gone.t : '', ''); dr.chunks = dr.chunks.filter(function (x) { return x.id !== cid; }); if (CSEL === cid) CSEL = null; change(d, 'Deleted', 'Chunk', cid, cid + ' deleted,'); } });
           return;
         }
         if ((b = e.target.closest('[data-ps]'))) { pick(b.getAttribute('data-ps'), 'seg'); return; }
@@ -413,6 +429,7 @@
         var to = c.getAttribute('data-ck'), from = drag, d = cur(); if (to === from) return;
         var dr = open(d), ids = dr.chunks.map(function (x) { return x.id; }), item = dr.chunks.splice(ids.indexOf(from), 1)[0];
         dr.chunks.splice(dr.chunks.map(function (x) { return x.id; }).indexOf(to) + (ids.indexOf(from) < ids.indexOf(to) ? 1 : 0), 0, item);
+        audit(d, 'Reordered', from, 'Moved ' + (ids.indexOf(from) < ids.indexOf(to) ? 'after ' : 'before ') + to, '', '');
         CSEL = from; change(d, 'Reordered', 'Chunk', from + ' moved ' + (ids.indexOf(from) < ids.indexOf(to) ? 'after ' : 'before ') + to, 'New chunk order');
       });
     } };

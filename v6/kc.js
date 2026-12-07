@@ -4,6 +4,9 @@
 (function () {
   var D = window.ECP, U = window.UI, I = U.I, esc = U.esc, L = window.L2U;
   var LAYERS = { lex: 'Lexical', sem: 'Semantic' };
+  /* Lexical layer is built by the system and read-only; only cross-document links between documents can be edited */
+  var XDOC = { replaces: 1, amends: 1, based_on: 1, supplements: 1 };
+  function canE(l, ed, e) { return ed && (l !== 'lex' || !!(e && XDOC[e.r])); }
   var ODT = ['Text', 'Number', 'Date', 'Boolean', 'Enum', 'List', 'Vector'];
   var KS = ['k1', 'k2', 'k3', 'k4', 'k6', 'k5'];
   var KC = { layer: 'lex', q: '', doc: '', sel: null, oq: '', osec: 'ent', osel: null };
@@ -54,7 +57,7 @@
     if (D.LNODES.some(function (n) { return n.doc === d.id && n.type === 'Document' && n.ch === ''; })) return;
     var y0 = Math.max.apply(null, D.LNODES.map(function (n) { return n.y; })) + 80, id = 'X' + d.id, nc = Math.min(3, d.chunks || 3);
     D.LNODES.push({ id: id, n: d.name, type: 'Document', doc: d.id, ch: '', x: 300, y: y0 + 40, a: { doc_id: 'DOC-' + String(1000 + parseInt(d.id.slice(1), 10)).padStart(5, '0'), doc_no: '', title: d.name, type: d.type === 'PDF' ? 'Quy định' : d.type, effective_date: '', expiry_date: '', version: d.ver.replace(' draft', ''), status: 'Hiệu lực' } });
-    D.LEDGES.push({ id: 'x' + d.id + 'o', s: id, r: 'issued_by', o: 'L2', doc: d.id, ch: '' }, { id: 'x' + d.id + 'b', s: id, r: 'based_on', o: 'L1', doc: d.id, ch: '' });
+    D.LEDGES.push({ id: 'x' + d.id + 'b', s: id, r: 'based_on', o: 'L1', doc: d.id, ch: '' });
     for (var i = 0; i < nc; i++) {
       D.LNODES.push({ id: id + 'S' + i, n: 'Điều ' + (i + 1), type: 'Section', doc: d.id, ch: 'CH-00' + (i + 1), x: 530, y: y0 + i * 64, a: { level: 'Điều', number: String(i + 1), title: '', path: 'Điều ' + (i + 1) } });
       D.LNODES.push({ id: id + 'C' + i, n: d.id.toUpperCase() + '-CH-00' + (i + 1), type: 'Chunk', doc: d.id, ch: 'CH-00' + (i + 1), x: 760, y: y0 + i * 64, a: { chunk_id: 'CH-00' + (i + 1), text: '…', embedding: '[1024 floats]', order: String(i + 1), page: String(i + 1), token_count: '312', version: d.ver.replace(' draft', ''), is_edited: 'false', edited_by: '', edited_at: '' } });
@@ -169,12 +172,12 @@
     var es = g.edges.filter(function (e) { var s = byId(l, e.s), o = byId(l, e.o); return s && o && (!q || norm(s.n + ' ' + e.r + ' ' + o.n).indexOf(q) !== -1) && (!KC.doc || e.doc === KC.doc); });
     var sel = KC.sel, selN = sel && sel.t === 'n' ? sel.id : null;
     var tb = '<div class="toolbar">' + laySel() + '<label class="search"><span class="sr">Search triples</span>' + I('search') + '<input class="inp" id="kc-q" placeholder="Search entities or relationships" value="' + esc(KC.q) + '"></label><select class="sel" id="kc-d" aria-label="Document"><option value="">All documents</option>' + opts(Object.keys(docsUsed).map(function (d) { return [d, L.docName(d)]; }), KC.doc) + '</select><span class="grow"></span>' +
-      (ed ? '<button type="button" class="btn" data-kcaddn>' + I('plus') + 'Add entity</button><button type="button" class="btn" data-kcadde>' + I('plus') + 'Add triple</button>' : '') + '</div>';
+      (ed && l !== 'lex' ? '<button type="button" class="btn" data-kcaddn>' + I('plus') + 'Add entity</button><button type="button" class="btn" data-kcadde>' + I('plus') + 'Add triple</button>' : l === 'lex' ? '<span class="pill" title="Only cross-document links (replaces, amends, based_on, supplements) can be edited">' + I('lock') + 'View only · cross-document links editable</span>' : '') + '</div>';
     var rows = es.map(function (e) {
       var s = byId(l, e.s), o = byId(l, e.o), on = sel && sel.t === 'e' && sel.id === e.id, rel2 = selN && (e.s === selN || e.o === selN);
       var bad = !allowed(l, s, e.r, o);
       return '<tr class="click' + (on ? ' is-sel' : rel2 ? ' is-rel' : '') + '" data-ke="' + e.id + '"><td><div class="ttl"><span class="tdot ' + tk(l, tn(l, s)) + '"></span>' + esc(s.n) + '</div><div class="xs faint">' + esc(tn(l, s)) + '</div></td><td><span class="pill acc">' + esc(e.r) + '</span>' + (bad ? '<div class="xs" style="color:var(--warn);margin-top:2px" title="Not defined in the ontology">Not in ontology</div>' : '') + '</td><td><div class="ttl"><span class="tdot ' + tk(l, tn(l, o)) + '"></span>' + esc(o.n) + '</div><div class="xs faint">' + esc(tn(l, o)) + '</div></td>' +
-        '<td class="sm"><div class="trunc" style="max-width:180px">' + esc(L.docName(e.doc)) + '</div><div class="xs faint mono">' + (e.ch || '—') + '</div></td><td class="act">' + (ed ? '<button type="button" class="btn btn-g btn-i btn-sm" data-kee="' + e.id + '" aria-label="Edit triple" title="Edit">' + I('edit') + '</button><button type="button" class="btn btn-g btn-i btn-sm" data-ked="' + e.id + '" aria-label="Delete triple" title="Delete">' + I('trash') + '</button>' : '') + '</td></tr>';
+        '<td class="sm"><div class="trunc" style="max-width:180px">' + esc(L.docName(e.doc)) + '</div><div class="xs faint mono">' + (e.ch || '—') + '</div></td><td class="act">' + (canE(l, ed, e) ? '<button type="button" class="btn btn-g btn-i btn-sm" data-kee="' + e.id + '" aria-label="Edit triple" title="Edit">' + I('edit') + '</button>' : '') + (ed && l !== 'lex' ? '<button type="button" class="btn btn-g btn-i btn-sm" data-ked="' + e.id + '" aria-label="Delete triple" title="Delete">' + I('trash') + '</button>' : '') + '</td></tr>';
     }).join('');
     var ids = {}; es.forEach(function (e) { ids[e.s] = ids[e.o] = 1; });
     var gn = g.nodes.filter(function (n) { return ids[n.id] || (!q && !KC.doc); }), present = {};
@@ -194,7 +197,7 @@
       if (e.target.closest('[data-kcall]')) { KC.doc = ''; redraw(); return; }
       if (e.target.closest('[data-kcadde]')) return relDlg(k, l, { mode: 'triple' }, redraw);
       if (e.target.closest('[data-kcaddn]')) return entityDlg(k, l, null, redraw);
-      if ((b = e.target.closest('[data-kee]'))) return relDlg(k, l, { id: b.getAttribute('data-kee') }, redraw);
+      if ((b = e.target.closest('[data-kee]'))) return relDlg(k, l, { id: b.getAttribute('data-kee'), xdoc: l === 'lex' }, redraw);
       if ((b = e.target.closest('[data-kar]'))) return relDlg(k, l, { subject: b.getAttribute('data-kar') }, redraw);
       if ((b = e.target.closest('[data-ken]'))) return entityDlg(k, l, b.getAttribute('data-ken'), redraw);
       if ((b = e.target.closest('[data-ked]'))) return delTriple(k, l, b.getAttribute('data-ked'), redraw);
@@ -210,13 +213,13 @@
     if (sel.t === 'n') {
       var n = byId(l, sel.id); if (!n) return '';
       var at = attrs(l, tn(l, n)), es = G(l).edges.filter(function (e) { return e.s === n.id || e.o === n.id; });
-      return '<div class="kc-dh"><span class="tdot ' + tk(l, tn(l, n)) + '"></span><div class="grow" style="min-width:0"><div class="xs faint">' + esc(tn(l, n)) + ' · entity</div><b>' + esc(n.n) + '</b></div>' + (ed ? '<button type="button" class="btn btn-sm" data-kar="' + n.id + '" title="Add a relationship from this entity">' + I('plus') + 'Relationship</button><button type="button" class="btn btn-sm" data-ken="' + n.id + '">' + I('edit') + 'Edit</button>' : '') + '<button type="button" class="btn btn-g btn-i btn-sm" data-kdx aria-label="Clear selection">' + I('x') + '</button></div>' +
+      return '<div class="kc-dh"><span class="tdot ' + tk(l, tn(l, n)) + '"></span><div class="grow" style="min-width:0"><div class="xs faint">' + esc(tn(l, n)) + ' · entity</div><b>' + esc(n.n) + '</b></div>' + (ed && l !== 'lex' ? '<button type="button" class="btn btn-sm" data-kar="' + n.id + '" title="Add a relationship from this entity">' + I('plus') + 'Relationship</button><button type="button" class="btn btn-sm" data-ken="' + n.id + '">' + I('edit') + 'Edit</button>' : '') + '<button type="button" class="btn btn-g btn-i btn-sm" data-kdx aria-label="Clear selection">' + I('x') + '</button></div>' +
         '<dl class="kc-attrs">' + (at.length ? at.map(function (a) { var v = n.a && n.a[a[0]]; return '<dt>' + esc(a[0]) + (a[2] ? ' <span class="faint">· from ' + esc(a[2]) + '</span>' : '') + '</dt><dd>' + (v ? esc(v) : '<span class="kc-miss">Empty</span>') + '</dd>'; }).join('') : '<dt>Attributes</dt><dd class="faint">None defined for this type</dd>') + '<dt>Source</dt><dd><a class="lnk" href="#kb-' + k.id + '-doc-' + n.doc + '">' + esc(L.docName(n.doc)) + '</a>' + (n.ch ? ' · <span class="mono">' + n.ch + '</span>' : '') + '</dd></dl>' +
         '<div class="xs faint" style="margin-top:8px">' + es.length + ' relationship' + (es.length === 1 ? '' : 's') + '</div>';
     }
     var e = G(l).edges.filter(function (x) { return x.id === sel.id; })[0]; if (!e) return '';
     var s = byId(l, e.s), o = byId(l, e.o), c = D.CHUNKS.filter(function (x) { return x.id === e.ch; })[0], rt = rel(l, e.r);
-    return '<div class="kc-dh"><span class="pill acc">' + esc(e.r) + '</span><div class="grow" style="min-width:0"><div class="xs faint">Relationship</div><b class="sm"><button type="button" class="lnk" data-kgo="' + s.id + '">' + esc(s.n) + '</button> → <button type="button" class="lnk" data-kgo="' + o.id + '">' + esc(o.n) + '</button></b></div>' + (ed ? '<button type="button" class="btn btn-sm" data-kee="' + e.id + '">' + I('edit') + 'Edit</button>' : '') + '<button type="button" class="btn btn-g btn-i btn-sm" data-kdx aria-label="Clear selection">' + I('x') + '</button></div>' +
+    return '<div class="kc-dh"><span class="pill acc">' + esc(e.r) + '</span><div class="grow" style="min-width:0"><div class="xs faint">Relationship</div><b class="sm"><button type="button" class="lnk" data-kgo="' + s.id + '">' + esc(s.n) + '</button> → <button type="button" class="lnk" data-kgo="' + o.id + '">' + esc(o.n) + '</button></b></div>' + (canE(l, ed, e) ? '<button type="button" class="btn btn-sm" data-kee="' + e.id + '">' + I('edit') + 'Edit</button>' : '') + '<button type="button" class="btn btn-g btn-i btn-sm" data-kdx aria-label="Clear selection">' + I('x') + '</button></div>' +
       '<dl class="kc-attrs">' + (rt && rt.props.length ? rt.props.map(function (p) { var v = e.a && e.a[p[0]]; return '<dt>' + esc(p[0]) + '</dt><dd>' + (v ? esc(v) : '<span class="faint">Not set</span>') + '</dd>'; }).join('') : '') + '<dt>Source</dt><dd><a class="lnk" href="#kb-' + k.id + '-doc-' + e.doc + '">' + esc(L.docName(e.doc)) + '</a>' + (e.ch ? ' · <span class="mono">' + e.ch + '</span>' : '') + '</dd></dl>' +
       (c ? '<blockquote class="kc-ev sm">' + esc(c.t) + '</blockquote>' : '');
   }
@@ -231,8 +234,7 @@
   var GROUPS = {
     'lex|Document': [['Identification', ['doc_id', 'doc_no', 'title', 'type']], ['Validity', ['effective_date', 'expiry_date', 'version', 'status']]],
     'lex|Chunk': [['Content', ['chunk_id', 'text', 'order', 'page', 'token_count', 'embedding']], ['Edit history', ['version', 'is_edited', 'edited_by', 'edited_at']]],
-    'lex|Section': [['Position', ['level', 'number', 'title', 'path']]],
-    'lex|Organization': [['Organization', ['org_id', 'name', 'short_name', 'org_type', 'parent_org']]]
+    'lex|Section': [['Position', ['level', 'number', 'title', 'path']]]
   };
   var WIDE = { title: 1, text: 1, path: 1, 'Tiêu đề': 1, 'Cơ quan ban hành': 1 };
   function enumOpts(l, type, name) {
@@ -308,12 +310,13 @@
      mode 'triple' = Add Triple (any subject); otherwise Add/Edit Relationship (subject given when adding from an entity) */
   function relDlg(k, l, o, redraw) {
     var g = G(l), e = o.id ? g.edges.filter(function (x) { return x.id === o.id; })[0] : null, triple = o.mode === 'triple' && !e;
-    var rels = g.ont.rels.filter(function (r) { return r.active !== false; }).map(function (r) { return r.n; });
-    var s0 = e ? e.s : o.subject || '', o0 = e ? e.o : '', fixed = !e && !!o.subject;
+    var rels = g.ont.rels.filter(function (r) { return r.active !== false && (!o.xdoc || XDOC[r.n]); }).map(function (r) { return r.n; });
+    var s0 = e ? e.s : o.subject || '', o0 = e ? e.o : '', fixed = (!e && !!o.subject) || !!o.xdoc;
     function relOpts(sid, cur) {
       var s = byId(l, sid), ok = s ? g.ont.triples.filter(function (t) { return t[0] === tn(l, s); }).map(function (t) { return t[1]; }) : [];
       var a = rels.filter(function (r) { return ok.indexOf(r) !== -1; }), b = rels.filter(function (r) { return ok.indexOf(r) === -1; });
       var op = function (r) { return '<option' + (r === cur ? ' selected' : '') + '>' + esc(r) + '</option>'; };
+      if (o.xdoc) return '<option value="">Select…</option>' + rels.map(op).join('');
       return '<option value="">Select…</option>' + (s && a.length ? '<optgroup label="Defined for ' + esc(tn(l, s)) + '">' + a.map(op).join('') + '</optgroup><optgroup label="Other ' + LAYERS[l].toLowerCase() + ' types">' + b.map(op).join('') + '</optgroup>' : rels.map(op).join(''));
     }
     function props(r, vals) {
@@ -321,12 +324,13 @@
       return rt && rt.props.length ? grp('Properties · ' + esc(r), rt.props.map(function (p) { return fld(p[0], { dt: p[1], for: 'f-rp-' + esc(p[0]).replace(/\W/g, '_'), ctl: ctl(l, '', p, (vals || {})[p[0]], 'rp') }); }).join('')) : '';
     }
     var sub = fixed ? '<div class="kc-fix"><span class="tdot ' + tk(l, tn(l, byId(l, s0))) + '"></span><b>' + esc(byId(l, s0).n) + '</b><span class="xs faint">' + esc(tn(l, byId(l, s0))) + '</span></div><input type="hidden" id="tr-s" value="' + s0 + '">' : picker('tr-s', l, s0);
-    var title = (triple ? 'Add Triple' : e ? 'Edit Relationship' : 'Add Relationship') + ' – ' + LAYERS[l] + ' Layer';
+    var title = o.xdoc ? 'Edit cross-document link – Lexical Layer' : (triple ? 'Add Triple' : e ? 'Edit Relationship' : 'Add Relationship') + ' – ' + LAYERS[l] + ' Layer';
+    var objCtl = o.xdoc ? '<select class="sel" id="tr-o">' + g.nodes.filter(function (n) { return n.type === 'Document' && n.id !== s0; }).map(function (n) { return '<option value="' + n.id + '"' + (n.id === o0 ? ' selected' : '') + '>' + esc(n.n) + '</option>'; }).join('') + '</select>' : picker('tr-o', l, o0);
     var sc0 = U.modal({ drawer: true, title: title, sub: 'Stays in the candidate graph until you confirm and publish.', body:
       '<div class="kcf">' + grp(triple ? 'Triple' : 'Relationship',
         fld('Subject', { req: true, wide: true, key: 's', ctl: sub }) +
-        fld('Relationship', { req: true, wide: true, key: 'r', for: 'tr-r', ctl: '<select class="sel" id="tr-r">' + relOpts(s0, e ? e.r : '') + '</select>', hint: l === 'lex' ? 'Lexical relationship types only' : 'Semantic relationship types from the ontology' }) +
-        fld('Object', { req: true, wide: true, key: 'o', ctl: picker('tr-o', l, o0) }) +
+        fld('Relationship', { req: true, wide: true, key: 'r', for: 'tr-r', ctl: '<select class="sel" id="tr-r">' + relOpts(s0, e ? e.r : '') + '</select>', hint: o.xdoc ? 'Cross-document links only: replaces, amends, based_on, supplements' : l === 'lex' ? 'Lexical relationship types only' : 'Semantic relationship types from the ontology' }) +
+        fld('Object', { req: true, wide: true, key: 'o', ctl: objCtl, hint: o.xdoc ? 'Documents only' : '' }) +
         '<div class="kc-warn wide" data-trw hidden></div>') +
       '<div data-trp>' + props(e ? e.r : '', e && e.a) + '</div>' +
       grp('Source / Evidence', fld('Source document', { key: 'd', for: 'tr-d', ctl: '<select class="sel" id="tr-d">' + docOpts(k, e ? e.doc : (byId(l, s0) || {}).doc || 'd1') + '</select>' }) +

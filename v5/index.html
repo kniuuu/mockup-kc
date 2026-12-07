@@ -664,6 +664,12 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 2px; border-radi
 .pgx-rels .lnk-row:hover { color: var(--accent); }
 .pgx-q { margin: 0; padding: 10px 12px; background: var(--sunken); border-radius: 8px; }
 .sh-perm { width: auto; flex: none; }
+.ck-hist { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 10px; }
+.ck-hi { padding: 10px 12px; border-top: 1px solid var(--line); } .ck-hi:first-child { border-top: 0; }
+.ck-diff { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.ck-diff > div { padding: 8px 10px; border-radius: 8px; }
+.ck-diff > .cmp-b:only-child { grid-column: 1 / -1; }
+@media (max-width: 760px) { .ck-diff { grid-template-columns: 1fr; } }
 @media (max-width: 860px) { .pgx-main { grid-template-columns: 1fr; } .pgx-det { max-height: none; } } .kc-big .gwrap svg { max-height: 70vh; }
 .kc-gp { position: sticky; top: 16px; display: flex; flex-direction: column; max-height: calc(100vh - 120px); overflow: auto; }
 .kc-gb { padding: 12px 14px; }
