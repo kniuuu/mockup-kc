@@ -9,20 +9,107 @@
   function bump(v) { var m = /v(\d+)(?:\.(\d+))?/.exec(v || 'v0'); return +m[1] === 0 ? 'v1.0' : 'v' + m[1] + '.' + ((+m[2] || 0) + 1); }
   window.L2U = { unpub: unpub, upload: function (k) { upload(k); }, docs: docs, canEdit: canEdit, head: head, srcFilter: function (st) { SF.q = SF.st = SF.by = SF.from = SF.to = ''; SF.proc = st; PAGER.src = 1; }, cTab: function (t) { CTAB = t; } };
 
-  /* ---------- publish (header action) ---------- */
+  /* ---------- publish (header action): every unpublished change with its diff, then the release note ---------- */
+  var PBI = { Relationship: 'link', Document: 'file', Entity: 'graph', Metadata: 'tag', Ontology: 'branch', Chunks: 'layers', Version: 'cal' };
+  var PBCAT = [['all', 'All'], ['mod', 'Edited'], ['up', 'Uploaded'], ['add', 'Added'], ['del', 'Deleted']];
+  function pbCat(c) { return c.act === 'Uploaded' ? 'up' : c.act === 'Added' ? 'add' : c.act === 'Deleted' || c.act === 'Removed' ? 'del' : 'mod'; }
+  function pbSt(c) { var t = pbCat(c); return t === 'up' || t === 'add' ? 'Added' : t === 'del' ? 'Deleted' : 'Modified'; }
+  /* what changed: c.diff when the change recorded it, otherwise built from what the change log knows */
+  function pbDiff(k, c) {
+    if (c.diff) return c.diff;
+    var st = pbSt(c), m = /^(.*?) — (.*?) → (.*)$/.exec(c.target || '');
+    if (c.obj === 'Document' && st === 'Added') return { kind: 'new', doc: docs(k).filter(function (d) { return d.name === c.target; })[0] };
+    var rows = c.obj === 'Relationship' && m ? [['Source entity', m[1]], ['Relationship type', m[2]], ['Target entity', m[3]]] : [[c.obj, c.target]];
+    return { kind: 'fields', rows: rows.map(function (r) { return [r[0], st === 'Added' ? '' : r[1], st === 'Deleted' ? '' : r[1]]; }), partial: st === 'Modified' };
+  }
+  var pbDel = function (s) { return '<del>' + esc(s) + '</del>'; }, pbIns = function (s) { return '<ins>' + esc(s) + '</ins>'; };
+  function pbSide(ops, t) { return ops.filter(function (o) { return o[0] === '=' || o[0] === t; }).map(function (o) { return o[0] === '=' ? esc(o[1]) : o[0] === '-' ? pbDel(o[1]) : pbIns(o[1]); }).join(''); }
+  function pbInline(ops) { return ops.map(function (o) { return o[0] === '=' ? esc(o[1]) : o[0] === '-' ? pbDel(o[1]) : pbIns(o[1]); }).join(''); }
+  /* field rows [label, before, after]: split = Before | After columns, unified = one column with old struck through and new in green */
+  function pbFields(rows, mode) {
+    if (mode === 'split') return '<div class="pbd-t"><div class="pbd-h"><span></span><span>Before</span><span>After</span></div>' + rows.map(function (r) {
+      var b = r[1] || '', a = r[2] || '', cls = !b && a ? 'is-add' : b && !a ? 'is-del' : b !== a ? 'is-mod' : '', ops = cls === 'is-mod' ? U.wdiff(b, a) : null;
+      return '<div class="pbd-r ' + cls + '"><span class="pbd-k">' + esc(r[0]) + '</span><span class="pbd-b">' + (ops ? pbSide(ops, '-') : b ? (a ? esc(b) : pbDel(b)) : '<span class="faint">—</span>') + '</span><span class="pbd-a">' + (ops ? pbSide(ops, '+') : a ? (b ? esc(a) : pbIns(a)) : '<span class="faint">—</span>') + '</span></div>';
+    }).join('') + '</div>';
+    return '<div class="pbd-u">' + rows.map(function (r) {
+      var b = r[1] || '', a = r[2] || '', cls = !b && a ? 'is-add' : b && !a ? 'is-del' : b !== a ? 'is-mod' : '';
+      return '<div class="pbd-ur ' + cls + '"><span class="pbd-k">' + esc(r[0]) + '</span><span>' + (cls === 'is-mod' ? pbInline(U.wdiff(b, a)) : cls === 'is-add' ? pbIns(a) : cls === 'is-del' ? pbDel(b) : esc(a)) + '</span></div>';
+    }).join('') + '</div>';
+  }
+  /* document text by section: changed sections diffed, unchanged ones folded */
+  function pbText(secs, mode) {
+    var same = secs.filter(function (s) { return s[1] === s[2]; }).length;
+    return secs.filter(function (s) { return s[1] !== s[2]; }).map(function (s) {
+      var ops = U.wdiff(s[1], s[2]);
+      return '<section class="pbd-sec"><div class="pbd-sh">' + esc(s[0]) + '</div>' + (mode === 'split' ? '<div class="pbd-sp"><div class="pbd-tx is-b">' + pbSide(ops, '-') + '</div><div class="pbd-tx is-a">' + pbSide(ops, '+') + '</div></div>' : '<div class="pbd-tx">' + pbInline(ops) + '</div>') + '</section>';
+    }).join('') + (same ? '<div class="pbd-fold">' + I('minus') + same + (same > 1 ? ' unchanged sections hidden' : ' unchanged section hidden') + '</div>' : '');
+  }
+  function pbNew(k, x) {
+    var d = x.doc || {}, ln = D.LNODES.filter(function (n) { return n.doc === d.id && n.type === 'Document'; })[0], meta = x.meta || (ln ? Object.keys(ln.a).filter(function (a) { return ln.a[a]; }).map(function (a) { return [a, ln.a[a]]; }) : []);
+    var dl = function (rows) { return '<dl class="pbd-dl">' + rows.map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + r[1] + '</dd>'; }).join('') + '</dl>'; };
+    return '<div class="pbd-new">' + I('plus') + '<span><b>New document</b> · added to this Knowledge Base in this version. There is no earlier version to compare.</span></div>' +
+      '<h4 class="pbd-gt">Document</h4>' + dl([['Name', esc(d.name || '')], ['File details', esc((d.type || '') + (d.size ? ' · ' + d.size : '') + (d.pages ? ' · ' + d.pages + ' pages' : ''))], ['Source', esc(d.src || 'Upload')], ['Uploaded', d.updated ? esc(U.user(d.by || D.ME).name) + ' · ' + U.rel(d.updated) : '—'], ['Processing status', U.st(d.status || 'Published') + (d.chunks ? ' <span class="xs muted">' + d.chunks + ' chunks</span>' : '')]]) +
+      (d.err ? '<div class="pbd-warn">' + I('alert') + '<span class="sm"><b>No content extracted yet.</b> ' + esc(d.err) + ' The document is published without chunks and stays out of search until it is reprocessed.</span></div>' : '') +
+      (meta.length ? '<h4 class="pbd-gt">Extracted metadata</h4>' + dl(meta.map(function (m) { return [m[0], esc(m[1])]; })) : '') +
+      (x.preview ? '<h4 class="pbd-gt">Extracted content</h4>' + x.preview.map(function (p) { return '<section class="pbd-sec"><div class="pbd-sh">' + esc(p[0]) + '</div><div class="pbd-tx">' + esc(p[1]) + '</div></section>'; }).join('') : '');
+  }
+  function pbBody(k, c, mode, from, to) {
+    var x = pbDiff(k, c), st = pbSt(c);
+    if (x.kind === 'new') return pbNew(k, x);
+    if (st === 'Deleted') return '<div class="pbd-gone">' + I('trash') + '<span><b>Deleted in ' + to + '</b> · Shown as it is in ' + from + '.</span></div>' + pbFields(x.rows, 'unified');
+    if (st === 'Added') return '<div class="pbd-new">' + I('plus') + '<span><b>Added in ' + to + '</b> · There is no earlier version to compare.</span></div>' + pbFields(x.rows, 'unified');
+    var tri = c.obj === 'Relationship' && x.kind === 'fields' && x.rows.length >= 3 ? function (i) { return '<div class="pbd-tri">' + [0, 1, 2].map(function (j) { var v = x.rows[j][i], o = x.rows[j][3 - i]; return '<span class="' + (v !== o ? (i === 1 ? 'is-b' : 'is-a') : '') + '">' + esc(v) + '</span>'; }).join(I('arrowr')) + '</div>'; } : null;
+    return (tri ? '<div class="pbd-tris"><div><div class="pbd-vl">' + from + '</div>' + tri(1) + '</div><div><div class="pbd-vl">' + to + '</div>' + tri(2) + '</div></div>' : '') +
+      (x.kind === 'text' ? pbText(x.secs, mode) : pbFields(x.rows, mode)) +
+      (x.partial ? '<p class="xs faint" style="margin-top:10px">Only the new value was recorded for this change.</p>' : '');
+  }
   KBACT.publish = function (k) {
     var ch = unpub(k), next = bump(k.ver), first = k.ver === 'v0';
-    U.modal({ title: 'Publish ' + next, sub: 'Search, Q&A and APIs will use this version once it is published.', body:
-      (ch.length ? '<div class="xs faint" style="margin-bottom:6px">' + ch.length + ' unpublished changes</div><div class="list" style="border:1px solid var(--line);border-radius:10px;margin-bottom:14px">' + ch.map(function (c) { return '<div class="li" style="padding:9px 12px"><span class="pill">' + c.act + '</span><span class="grow sm trunc">' + c.obj + ' · ' + esc(c.target) + '</span><span class="when">' + U.rel(c.at) + '</span></div>'; }).join('') + '</div>' : '<p class="muted" style="margin-bottom:14px">' + (first ? 'This will be the first published version of this Knowledge Base.' : 'No unpublished changes. Publishing creates a new version identical to ' + k.ver + '.') + '</p>') +
-      '<label class="fld">Release note<textarea class="ta" id="pb-n" placeholder="What changed in this version?"></textarea></label>',
-      buttons: [{ label: 'Cancel' }, { label: 'Publish ' + next, cls: 'btn-p', fn: function (sc) {
+    function doPublish(note) {
+      if (k.id === 'credit') { D.VERS.forEach(function (v) { if (v.st === 'Current') v.st = 'Archived'; }); D.VERS.unshift({ v: next, at: D.NOW.toISOString(), by: D.ME, st: 'Current', note: note, ch: { docs: '~' + ch.filter(function (c) { return c.obj === 'Document'; }).length, ents: '~1', rels: '~' + ch.filter(function (c) { return c.obj === 'Relationship'; }).length } }); D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, act: 'Published', obj: 'Version', target: next, v: next }); }
+      ch.forEach(function (c) { c.v = next; });
+      k.ver = next; k.updated = D.NOW.toISOString(); if (k.status === 'Draft') k.status = 'Active';
+      D.ACT.unshift({ at: D.NOW.toISOString(), kb: k.id, by: D.ME, type: 'Publish', t: 'Published version ' + next });
+      U.toast(next + ' published'); location.hash = 'kb-' + k.id + '-versions'; APP.rerender();
+    }
+    if (!ch.length) {
+      U.modal({ title: 'Publish ' + next, sub: 'Search, Q&A and APIs will use this version once it is published.', body: '<p class="muted" style="margin-bottom:14px">' + (first ? 'This will be the first published version of this Knowledge Base.' : 'No unpublished changes. Publishing creates a new version identical to ' + k.ver + '.') + '</p><label class="fld">Release note<textarea class="ta" id="pb-n" placeholder="What changed in this version?"></textarea></label>',
+        buttons: [{ label: 'Cancel' }, { label: 'Publish ' + next, cls: 'btn-p', fn: function (sc) { doPublish(sc.querySelector('#pb-n').value.trim() || 'Published ' + next + '.'); } }] });
+      return;
+    }
+    var S = { tab: 'all', sel: 0, mode: 'split' }, from = first ? 'Draft' : k.ver, MAX = 500;
+    var note0 = ch.map(function (c) { return c.desc || (c.obj + ' · ' + c.target); }).join(' ').slice(0, MAX);
+    function list() { return ch.map(function (c, i) { return { c: c, i: i }; }).filter(function (x) { return S.tab === 'all' || pbCat(x.c) === S.tab; }); }
+    function tabs() { return '<div class="tabs pbx-tabs" role="tablist">' + PBCAT.map(function (t) { var n = t[0] === 'all' ? ch.length : ch.filter(function (c) { return pbCat(c) === t[0]; }).length; return n || t[0] === 'all' ? '<button type="button" role="tab" data-pbt="' + t[0] + '" aria-selected="' + (S.tab === t[0]) + '">' + t[1] + ' <span class="cnt-chip">' + n + '</span></button>' : ''; }).join('') + '</div>'; }
+    function items() { return list().map(function (x) { var c = x.c, st = pbSt(c); return '<button type="button" class="pbx-it' + (x.i === S.sel ? ' is-on' : '') + '" data-pbi="' + x.i + '" aria-pressed="' + (x.i === S.sel) + '"><span class="ico-sq">' + I(PBI[c.obj] || 'file') + '</span><span class="pbx-itb"><span class="pbx-itt"><b class="trunc">' + esc(c.title || c.target) + '</b><span class="pill ' + (st === 'Added' ? 'ok' : st === 'Deleted' ? 'err' : '') + '">' + st + '</span></span><span class="xs faint">' + c.obj + ' · ' + U.rel(c.at) + ' · ' + esc(U.user(c.by).name) + '</span>' + (c.desc ? '<span class="sm muted pbx-d">' + esc(c.desc) + '</span>' : '') + '</span></button>'; }).join(''); }
+    function detail() {
+      var c = ch[S.sel], st = pbSt(c), x = pbDiff(k, c), canMode = st === 'Modified';
+      return '<div class="pbx-rh"><span class="ico-sq">' + I(PBI[c.obj] || 'file') + '</span><div class="grow" style="min-width:0"><b class="trunc" style="display:block">' + esc(c.title || c.target) + '</b><span class="xs faint">' + c.obj + ' · ' + (st === 'Added' ? 'new in ' + next : st === 'Deleted' ? 'removed in ' + next : from + ' → ' + next) + '</span></div>' +
+        (canMode ? '<div class="seg seg-sm" role="group" aria-label="Diff view"><button type="button" data-pbm="split" aria-pressed="' + (S.mode === 'split') + '">Split</button><button type="button" data-pbm="unified" aria-pressed="' + (S.mode === 'unified') + '">Unified</button></div>' : '') + '</div>' +
+        '<div class="pbx-rb">' + pbBody(k, c, S.mode, from, next) + '</div>';
+    }
+    U.modal({ wide: true, title: 'Publish ' + next, sub: 'Review the changes before you publish the new version.', body:
+      '<div class="pbx"><div class="pbx-bar">' + I('alert') + '<span class="grow sm"><b>' + ch.length + ' unpublished change' + (ch.length > 1 ? 's' : '') + '</b></span><span class="ver">' + from + '</span>' + I('arrowr') + '<span class="ver is-to">' + next + '</span></div>' +
+      '<div class="pbx-main"><section class="pbx-l" aria-label="Changes">' + tabs() + '<div class="pbx-list" data-pbl>' + items() + '</div></section><section class="pbx-r" data-pbr aria-live="polite">' + detail() + '</section></div>' +
+      '<label class="fld pbx-note"><span class="row"><span class="grow">' + I('msg') + ' Release note</span><span class="xs faint" data-pbc>' + note0.length + '/' + MAX + '</span></span><textarea class="ta" id="pb-n" maxlength="' + MAX + '" rows="2" placeholder="Describe the main changes in this version...">' + esc(note0) + '</textarea></label></div>',
+      buttons: [{ label: 'Cancel' }, { label: 'Publish ' + next, cls: 'btn-p', fn: function (sc, close) {
         var note = sc.querySelector('#pb-n').value.trim() || 'Published ' + ch.length + ' changes.';
-        if (k.id === 'credit') { D.VERS.forEach(function (v) { if (v.st === 'Current') v.st = 'Archived'; }); D.VERS.unshift({ v: next, at: D.NOW.toISOString(), by: D.ME, st: 'Current', note: note, ch: { docs: '~' + ch.filter(function (c) { return c.obj === 'Document'; }).length, ents: '~1', rels: '~' + ch.filter(function (c) { return c.obj === 'Relationship'; }).length } }); D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, act: 'Published', obj: 'Version', target: next, v: next }); }
-        ch.forEach(function (c) { c.v = next; });
-        k.ver = next; k.updated = D.NOW.toISOString(); if (k.status === 'Draft') k.status = 'Active';
-        D.ACT.unshift({ at: D.NOW.toISOString(), kb: k.id, by: D.ME, type: 'Publish', t: 'Published version ' + next });
-        U.toast(next + ' published'); location.hash = 'kb-' + k.id + '-versions'; APP.rerender();
-      } }] });
+        U.confirm({ title: 'Publish ' + next + '?', text: 'Search, Q&amp;A and APIs switch to ' + next + ' right away. You can restore ' + from + ' from Versions.', ok: 'Publish ' + next, fn: function () { close(true); doPublish(note); } });
+        return false;
+      } }],
+      mount: function (sc) {
+        var mb = sc.querySelector('.pbx'), pub = sc.querySelector('.modal-f .btn-p');
+        pub.innerHTML = I('send') + esc(pub.textContent);
+        function drawL() { mb.querySelector('.pbx-tabs').outerHTML = tabs(); mb.querySelector('[data-pbl]').innerHTML = items(); }
+        function drawR() { mb.querySelector('[data-pbr]').innerHTML = detail(); }
+        mb.addEventListener('click', function (e) {
+          var b;
+          if ((b = e.target.closest('[data-pbt]'))) { S.tab = b.getAttribute('data-pbt'); var l = list(); if (l.length && !l.some(function (x) { return x.i === S.sel; })) { S.sel = l[0].i; drawR(); } drawL(); return; }
+          if ((b = e.target.closest('[data-pbi]'))) { S.sel = +b.getAttribute('data-pbi'); drawL(); drawR(); return; }
+          if ((b = e.target.closest('[data-pbm]'))) { S.mode = b.getAttribute('data-pbm'); drawR(); }
+        });
+        mb.querySelector('#pb-n').addEventListener('input', function (e) { mb.querySelector('[data-pbc]').textContent = e.target.value.length + '/' + MAX; });
+      } });
   };
 
   /* ---------- Overview ---------- */

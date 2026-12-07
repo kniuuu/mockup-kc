@@ -924,6 +924,65 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 2px; border-radi
 .imp-msg.err { background: var(--err-soft); color: var(--err); } .imp-msg.err .sm { color: var(--fg); }
 .imp-prev { border: 1px solid var(--line); border-radius: var(--r); max-height: 300px; overflow: auto; }
 .modal.wide:has(.tc-imp) { width: min(920px, calc(100vw - 32px)); }
+.modal.wide:has(.pbx) { width: min(1180px, calc(100vw - 32px)); height: min(860px, calc(100% - 32px)); max-height: none; }
+.modal:has(.pbx) .modal-b { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.pbx { display: flex; flex-direction: column; gap: 14px; flex: 1; min-height: 0; }
+.pbx-bar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; background: var(--info-soft); color: var(--fg); flex: none; }
+.pbx-bar > .i { color: var(--info); flex: none; }
+.pbx-bar .ver.is-to { background: var(--surface); color: var(--accent-ink); font-weight: 600; }
+.pbx-main { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 16px; flex: 1; min-height: 0; }
+.pbx-l, .pbx-r { border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.pbx-tabs { padding: 0 12px; flex: none; overflow-x: auto; }
+.pbx-list { flex: 1; min-height: 0; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.pbx-it { display: flex; gap: 10px; align-items: flex-start; width: 100%; text-align: left; padding: 10px; border: 1px solid transparent; border-radius: 10px; background: none; cursor: pointer; color: var(--fg); font: inherit; }
+.pbx-it:hover { background: var(--hover); }
+.pbx-it.is-on { border-color: var(--accent); background: var(--accent-soft); }
+.pbx-it .ico-sq { width: 32px; height: 32px; flex: none; }
+.pbx-itb { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.pbx-itt { display: flex; align-items: flex-start; gap: 8px; } .pbx-itt b { flex: 1; font-weight: 500; font-size: 13.5px; white-space: normal; }
+.pbx-d { margin-top: 2px; }
+.pbx-rh { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); flex: none; }
+.pbx-rh .ico-sq { width: 32px; height: 32px; flex: none; }
+.pbx-rb { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; }
+.pbx-note { flex: none; margin: 0; }
+.pbx-note .row { gap: 6px; align-items: center; } .pbx-note .i { width: 15px; height: 15px; vertical-align: -3px; color: var(--fg-3); }
+.pbx-note .ta { min-height: 56px; }
+.pbx del, .pbx ins { border-radius: 3px; padding: 0 2px; }
+.pbx del { background: var(--err-soft); color: var(--err); text-decoration: line-through; }
+.pbx ins { background: var(--ok-soft); color: var(--ok); text-decoration: none; }
+.pbd-t { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; font-size: 13.5px; }
+.pbd-h, .pbd-r { display: grid; grid-template-columns: 170px minmax(0, 1fr) minmax(0, 1fr); }
+.pbd-h { background: var(--sunken); font-size: 12px; color: var(--fg-3); text-transform: uppercase; letter-spacing: .05em; }
+.pbd-h > span, .pbd-r > span { padding: 9px 12px; }
+.pbd-r { border-top: 1px solid var(--line); }
+.pbd-k { color: var(--fg-3); }
+.pbd-r > .pbd-b { border-left: 1px solid var(--line); } .pbd-r > .pbd-a { border-left: 1px solid var(--line); }
+.pbd-r.is-mod .pbd-b, .pbd-r.is-del .pbd-b { background: color-mix(in srgb, var(--err-soft) 55%, transparent); }
+.pbd-r.is-mod .pbd-a, .pbd-r.is-add .pbd-a { background: color-mix(in srgb, var(--ok-soft) 55%, transparent); }
+.pbd-u { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; font-size: 13.5px; }
+.pbd-ur { display: grid; grid-template-columns: 170px minmax(0, 1fr); border-top: 1px solid var(--line); } .pbd-ur:first-child { border-top: 0; }
+.pbd-ur > span { padding: 9px 12px; }
+.pbd-ur.is-del { background: color-mix(in srgb, var(--err-soft) 45%, transparent); } .pbd-ur.is-add { background: color-mix(in srgb, var(--ok-soft) 45%, transparent); }
+.pbd-tris { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+.pbd-vl { font-size: 12px; color: var(--fg-3); margin-bottom: 4px; }
+.pbd-tri { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 13.5px; font-weight: 500; }
+.pbd-tri .i { width: 14px; height: 14px; color: var(--fg-3); }
+.pbd-tri .is-b { background: var(--err-soft); color: var(--err); text-decoration: line-through; border-radius: 4px; padding: 0 4px; }
+.pbd-tri .is-a { background: var(--ok-soft); color: var(--ok); border-radius: 4px; padding: 0 4px; }
+.pbd-sec + .pbd-sec { margin-top: 14px; }
+.pbd-sh { font-weight: 600; font-size: 13.5px; margin-bottom: 6px; }
+.pbd-sp { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pbd-tx { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; line-height: 1.65; font-size: 13.5px; }
+.pbd-tx.is-b { background: color-mix(in srgb, var(--err-soft) 35%, transparent); } .pbd-tx.is-a { background: color-mix(in srgb, var(--ok-soft) 35%, transparent); }
+.pbd-fold { margin-top: 12px; padding: 8px 12px; border: 1px dashed var(--line-2); border-radius: 10px; color: var(--fg-3); font-size: 12.5px; display: flex; align-items: center; gap: 6px; }
+.pbd-new, .pbd-gone, .pbd-warn { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; margin-bottom: 14px; font-size: 13.5px; }
+.pbd-new { background: var(--ok-soft); } .pbd-new > .i { color: var(--ok); flex: none; margin-top: 2px; }
+.pbd-gone { background: var(--err-soft); } .pbd-gone > .i { color: var(--err); flex: none; margin-top: 2px; }
+.pbd-warn { background: var(--warn-soft); margin: 12px 0 0; } .pbd-warn > .i { color: var(--warn); flex: none; margin-top: 2px; }
+.pbd-gt { font-size: 12px; color: var(--fg-3); text-transform: uppercase; letter-spacing: .05em; margin: 16px 0 8px; font-weight: 600; }
+.pbd-dl { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 8px 12px; margin: 0; font-size: 13.5px; }
+.pbd-dl dt { color: var(--fg-3); } .pbd-dl dd { margin: 0; }
+@media (max-width: 860px) { .modal.wide:has(.pbx) { height: calc(100% - 32px); } .pbx-main { grid-template-columns: 1fr; grid-template-rows: 220px minmax(0, 1fr); } .pbd-h, .pbd-r { grid-template-columns: 110px minmax(0, 1fr) minmax(0, 1fr); } .pbd-ur, .pbd-dl { grid-template-columns: 110px minmax(0, 1fr); } .pbd-tris, .pbd-sp { grid-template-columns: 1fr; } }
 .imp-prev tr.is-err td { background: color-mix(in srgb, var(--err-soft) 60%, transparent); }
 
 .menu-btn { display: none; }

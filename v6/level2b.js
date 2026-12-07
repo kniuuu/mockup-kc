@@ -335,26 +335,7 @@
       /* chunk change history: every add, edit, delete and reorder is kept with who, when, before and after */
       function aud(d) { return D.CAUD[d.id] = D.CAUD[d.id] || []; }
       function audit(d, act, id, det, before, after) { aud(d).unshift({ at: D.NOW.toISOString(), by: D.ME, act: act, id: id, det: det, before: before || '', after: after || '' }); }
-      /* word-level diff of two chunk texts: [['=', text] | ['-', text] | ['+', text]] */
-      function wdiff(a, b) {
-        var x = a.split(/(\s+)/), y = b.split(/(\s+)/), n = x.length, m = y.length, L = [], i, j, out = [];
-        for (i = n; i >= 0; i--) { L[i] = []; for (j = m; j >= 0; j--) L[i][j] = i === n || j === m ? 0 : x[i] === y[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]); }
-        function push(t, s) { var l = out[out.length - 1]; if (l && l[0] === t) l[1] += s; else out.push([t, s]); }
-        for (i = 0, j = 0; i < n || j < m;) {
-          if (i < n && j < m && x[i] === y[j]) { push('=', x[i]); i++; j++; }
-          else if (j < m && (i === n || L[i][j + 1] >= L[i + 1][j])) push('+', y[j++]);
-          else push('-', x[i++]);
-        }
-        /* group each changed stretch (only whitespace between edits) into one removed block then one added block, so it reads like a sentence */
-        var g = [], k = 0;
-        while (k < out.length) {
-          if (out[k][0] === '=') { g.push(out[k++]); continue; }
-          var del = '', ins = '';
-          while (k < out.length && (out[k][0] !== '=' || (!out[k][1].trim() && k + 1 < out.length && out[k + 1][0] !== '='))) { if (out[k][0] !== '+') del += out[k][1]; if (out[k][0] !== '-') ins += out[k][1]; k++; }
-          if (del) g.push(['-', del]); if (ins) g.push(['+', ins]);
-        }
-        return g;
-      }
+      var wdiff = U.wdiff;
       function wcount(ops, t) { return ops.filter(function (o) { return o[0] === t; }).reduce(function (s, o) { return s + o[1].trim().split(/\s+/).filter(Boolean).length; }, 0); }
       function dside(ops, t) { return ops.filter(function (o) { return o[0] === '=' || o[0] === t; }).map(function (o) { return o[0] === '=' ? esc(o[1]) : o[0] === '-' ? '<del>' + esc(o[1]) + '</del>' : '<ins>' + esc(o[1]) + '</ins>'; }).join(''); }
       function dinline(ops) { return ops.map(function (o) { return o[0] === '=' ? esc(o[1]) : o[0] === '-' ? '<del>' + esc(o[1]) + '</del>' : '<ins>' + esc(o[1]) + '</ins>'; }).join(''); }

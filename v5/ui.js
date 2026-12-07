@@ -257,5 +257,25 @@
   }
 
   function closeAll() { while (stack.length) stack[stack.length - 1].close(); }
-  window.UI = { closeAll: closeAll, I: I, esc: esc, rel: rel, date: date, dtime: dtime, num: num, pct: pct, user: user, av: av, who: who, st: st, load: load, save: save, toast: toast, menu: menu, closeMenu: closeMenu, modal: modal, confirm: confirmDlg, need: need, pager: pager, graph: graph, gzReset: gzReset, ring: ring, initials: initials };
+  /* word-level diff of two texts: [['=', text] | ['-', text] | ['+', text]] */
+  function wdiff(a, b) {
+    var x = a.split(/(\s+)/), y = b.split(/(\s+)/), n = x.length, m = y.length, L = [], i, j, out = [];
+    for (i = n; i >= 0; i--) { L[i] = []; for (j = m; j >= 0; j--) L[i][j] = i === n || j === m ? 0 : x[i] === y[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]); }
+    function push(t, s) { var l = out[out.length - 1]; if (l && l[0] === t) l[1] += s; else out.push([t, s]); }
+    for (i = 0, j = 0; i < n || j < m;) {
+      if (i < n && j < m && x[i] === y[j]) { push('=', x[i]); i++; j++; }
+      else if (j < m && (i === n || L[i][j + 1] >= L[i + 1][j])) push('+', y[j++]);
+      else push('-', x[i++]);
+    }
+    /* group each changed stretch (only whitespace between edits) into one removed block then one added block, so it reads like a sentence */
+    var g = [], k = 0;
+    while (k < out.length) {
+      if (out[k][0] === '=') { g.push(out[k++]); continue; }
+      var del = '', ins = '';
+      while (k < out.length && (out[k][0] !== '=' || (!out[k][1].trim() && k + 1 < out.length && out[k + 1][0] !== '='))) { if (out[k][0] !== '+') del += out[k][1]; if (out[k][0] !== '-') ins += out[k][1]; k++; }
+      if (del) g.push(['-', del]); if (ins) g.push(['+', ins]);
+    }
+    return g;
+  }
+  window.UI = { closeAll: closeAll, I: I, esc: esc, rel: rel, date: date, dtime: dtime, num: num, pct: pct, user: user, av: av, who: who, st: st, load: load, save: save, toast: toast, menu: menu, closeMenu: closeMenu, modal: modal, confirm: confirmDlg, need: need, pager: pager, graph: graph, gzReset: gzReset, ring: ring, initials: initials, wdiff: wdiff };
 })();

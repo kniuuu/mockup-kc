@@ -69,11 +69,15 @@
 
   /* ----- changes, save & re-run, confirm ----- */
   function snap(l) { var K = D.KG[l], g = G(l); if (!K.snap) K.snap = { nodes: JSON.parse(JSON.stringify(g.nodes)), edges: JSON.parse(JSON.stringify(g.edges)) }; }
-  function track(k, l, act, obj, target) {
+  function track(k, l, act, obj, target, rows) {
     var K = D.KG[l]; K.chg.unshift({ act: act, obj: obj, target: target, at: D.NOW.toISOString() }); if (K.st === 'review' || K.st === 'published') K.st = 'edited';
-    D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, layer: l, act: act, obj: obj, target: target, v: 'Unpublished' });
+    D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, layer: l, act: act, obj: obj, target: target, v: 'Unpublished', diff: rows ? { kind: 'fields', rows: rows.filter(function (r) { return r[1] || r[2]; }) } : null });
     window.KCISSUES(); APP.refreshChrome();
   }
+  /* before / after rows of an entity or a relationship, for the diff shown when publishing */
+  function attrRows(b, a) { var ks = {}; [b, a].forEach(function (z) { if (z) Object.keys(z.a || {}).forEach(function (x) { ks[x] = 1; }); }); return Object.keys(ks).map(function (x) { return [x, (b && b.a && b.a[x]) || '', (a && a.a && a.a[x]) || '']; }); }
+  function entRows(l, b, a) { var v = function (z, f) { return z ? f(z) : ''; }; return [['Name', v(b, function (z) { return z.n; }), v(a, function (z) { return z.n; })], ['Entity type', v(b, function (z) { return tn(l, z); }), v(a, function (z) { return tn(l, z); })], ['Source document', v(b, function (z) { return L.docName(z.doc); }), v(a, function (z) { return L.docName(z.doc); })]].concat(attrRows(b, a)); }
+  function relRows(l, b, a) { var v = function (z, f) { return z ? f(z) : ''; }, nm = function (id) { var n = byId(l, id); return n ? n.n : id; }; return [['Source entity', v(b, function (z) { return nm(z.s); }), v(a, function (z) { return nm(z.s); })], ['Relationship type', v(b, function (z) { return z.r; }), v(a, function (z) { return z.r; })], ['Target entity', v(b, function (z) { return nm(z.o); }), v(a, function (z) { return nm(z.o); })]].concat(attrRows(b, a), [['Source document', v(b, function (z) { return L.docName(z.doc); }), v(a, function (z) { return L.docName(z.doc); })], ['Evidence chunk', v(b, function (z) { return z.ch || ''; }), v(a, function (z) { return z.ch || ''; })]]); }
   function ontTrack(k, l, act, target) {
     D.KG[l].ont.unshift({ act: act, obj: 'Ontology', target: target, at: D.NOW.toISOString() });
     D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, layer: l, act: act, obj: 'Ontology', target: target, v: 'Unpublished' });
@@ -258,7 +262,7 @@
   }
   function delTriple(k, l, id, redraw) {
     var g = G(l), e = g.edges.filter(function (x) { return x.id === id; })[0], label = byId(l, e.s).n + ' — ' + e.r + ' → ' + byId(l, e.o).n;
-    U.confirm({ title: 'Delete relationship?', text: esc(label) + ' is removed when you save, re-run and confirm.', ok: 'Delete', danger: true, fn: function () { snap(l); g.edges.splice(g.edges.indexOf(e), 1); KC.sel = null; track(k, l, 'Deleted', 'Relationship', label); U.toast('Relationship deleted'); redraw(); } });
+    U.confirm({ title: 'Delete relationship?', text: esc(label) + ' is removed when you save, re-run and confirm.', ok: 'Delete', danger: true, fn: function () { snap(l); var rows = relRows(l, e, null); g.edges.splice(g.edges.indexOf(e), 1); KC.sel = null; track(k, l, 'Deleted', 'Relationship', label, rows); U.toast('Relationship deleted'); redraw(); } });
   }
   /* ----- entity / relationship / triple drawers: same fields and rules as before, laid out per data type ----- */
   /* Enum choices: values already used in the layer plus the known levels of the lexical model */
@@ -321,10 +325,10 @@
       buttons: [{ label: 'Cancel' }, { label: n ? 'Save' : 'Add entity', cls: 'btn-p', fn: function (sc) {
         var nm = sc.querySelector('#en-n').value.trim(); ferr(sc, 'n', nm ? '' : 'Name is required.'); if (!nm) return false;
         var a = {}; sc.querySelectorAll('[data-ea]').forEach(function (x) { if (!x.disabled || x.value) a[x.getAttribute('data-ea')] = x.value.trim(); });
-        var ty = sc.querySelector('#en-t').value; snap(l);
+        var ty = sc.querySelector('#en-t').value, b0 = n ? JSON.parse(JSON.stringify(n)) : null; snap(l);
         var x = n || { id: (l === 'lex' ? 'LX' : 'n') + Date.now() % 100000, ch: '', x: Math.max.apply(null, g.nodes.map(function (z) { return z.x; })) + 140, y: 60 + (g.nodes.length % 7) * 60 };
         x.n = nm; x.type = l === 'lex' ? ty : tkey(ty); x.a = a; x.doc = sc.querySelector('#en-d').value; if (!n) g.nodes.push(x);
-        track(k, l, n ? 'Edited' : 'Added', 'Entity', x.n); U.toast(n ? 'Entity updated' : 'Entity added');
+        track(k, l, n ? 'Edited' : 'Added', 'Entity', x.n, entRows(l, b0, x)); U.toast(n ? 'Entity updated' : 'Entity added');
         if (onSaved) { redraw(); onSaved(x); } else { KC.sel = { t: 'n', id: x.id }; redraw(); }
       } }],
       mount: function (sc) {
@@ -376,9 +380,9 @@
         if (!s || !r || !ob || (ob === s && r !== 'next_chunk')) bad = true;
         if (bad) { var f = sc.querySelector('.kcf-f.is-err'); if (f) f.scrollIntoView({ block: 'nearest' }); return false; }
         var a = {}; sc.querySelectorAll('[data-rp]').forEach(function (x) { if (x.value.trim()) a[x.getAttribute('data-rp')] = x.value.trim(); });
-        snap(l);
+        var b0 = e ? JSON.parse(JSON.stringify(e)) : null; snap(l);
         var x = e || { id: l + 'e' + Date.now() % 100000 }; x.s = s; x.o = ob; x.r = r; x.a = a; x.doc = sc.querySelector('#tr-d').value; x.ch = sc.querySelector('#tr-c').value; if (!e) g.edges.push(x);
-        KC.sel = { t: 'e', id: x.id }; track(k, l, e ? 'Edited' : 'Added', 'Relationship', byId(l, s).n + ' — ' + r + ' → ' + byId(l, ob).n); U.toast(e ? 'Relationship updated' : triple ? 'Triple added' : 'Relationship added'); redraw();
+        KC.sel = { t: 'e', id: x.id }; track(k, l, e ? 'Edited' : 'Added', 'Relationship', byId(l, s).n + ' — ' + r + ' → ' + byId(l, ob).n, relRows(l, b0, x)); U.toast(e ? 'Relationship updated' : triple ? 'Triple added' : 'Relationship added'); redraw();
       } }],
       mount: function (sc) {
         sc.querySelector('.drawer').classList.add('kc-dr');
