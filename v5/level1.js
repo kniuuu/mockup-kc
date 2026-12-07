@@ -646,69 +646,103 @@
   }
 
   function shareKb(k) {
-    var undo = SHR.snap(), gen0 = k.general, gp0 = k.genPerm, wsName = D.WS[U.user(k.owner).ws], S = { tab: 'user', np: 'edit', idt: 'bound', aid: '', uid: '', T: {} };
+    var undo = SHR.snap(), gen0 = k.general, gp0 = k.genPerm, wsName = D.WS[U.user(k.owner).ws], S = { tab: 'user', np: 'edit', idt: 'bound', aid: '', uid: '', T: {}, pop: false };
+    function pub() { return k.general === 'workspace'; }
     function members() { return SHR.kbItems(k); }
     function candidates() { var has = {}; has['u:' + k.owner] = 1; members().forEach(function (m) { has[SHR.key(m.g)] = 1; }); return SHR.ws(k).filter(function (id) { return !has['u:' + id]; }).map(function (id) { return { kind: 'user', who: id }; }); }
     function agentErr() {
-      var e = {}, aid = S.aid;
-      if (!aid) e.aid = 'Select an agent.';
+      var e = {};
+      if (!S.aid) e.aid = 'Select an agent.';
       if (S.idt === 'bound' && !S.uid) e.uid = 'Select the user this agent acts for.';
       return e;
     }
+    /* 1. add people (Private only: in Public every workspace member already has full access) or agents */
     function addBlock() {
-      if (S.tab === 'user') {
-        var sug = candidates().slice(0, 3);
-        return '<div class="row" style="gap:8px;align-items:flex-start"><div class="grow">' + pSearch('sh-q', 'Search people in ' + esc(wsName), []) + '</div>' + permSel('id="sh-np"', S.np, 'Permission for people you add') + '</div>' +
-          '<p class="xs muted" style="margin:0">Only members of the ' + esc(wsName) + ' workspace can be added. Can edit: change documents and knowledge. Can view: open and search only.</p>' +
-          (sug.length ? '<div class="row wrap" style="gap:6px"><span class="xs faint">Suggested</span>' + sug.map(function (p) { return '<button type="button" class="chip" data-sug="' + p.who + '">' + U.av(p.who, true) + esc(U.user(p.who).name) + '</button>'; }).join('') + '</div>' : '');
-      }
+      var tab = pub() ? 'agent' : S.tab;
+      if (tab === 'user') return '<div class="sh2-q"><div class="grow">' + pSearch('sh-q', 'Search people in ' + esc(wsName), []) + '</div>' + permSel('id="sh-np"', S.np, 'Permission for people you add') + '</div>';
       var E = agentErr();
-      function sel(f, label, opts) { return '<label class="fld"><span>' + label + ' <b class="req">*</b></span><select class="sel' + (S.T[f] && E[f] ? ' is-err' : '') + '" data-af="' + f + '">' + opts + '</select><span class="ferr" data-aerr="' + f + '">' + (S.T[f] && E[f] ? esc(E[f]) : '') + '</span></label>'; }
+      function sel(f, label, opts) { return '<label class="fld"><span>' + label + '</span><select class="sel' + (S.T[f] && E[f] ? ' is-err' : '') + '" data-af="' + f + '">' + opts + '</select><span class="ferr" data-aerr="' + f + '">' + (S.T[f] && E[f] ? esc(E[f]) : '') + '</span></label>'; }
       var taken = function (id) { return members().some(function (m) { return m.g.kind === 'agent' && m.g.aid === id; }) ? 'already has access' : ''; };
-      return '<div class="idt">' + IDT.map(function (o) { return '<label class="idt-o' + (S.idt === o[0] ? ' is-on' : '') + '"><input type="radio" name="sh-idt" value="' + o[0] + '"' + (S.idt === o[0] ? ' checked' : '') + '><span><b>' + o[1] + '</b><span class="xs muted">' + o[2] + '</span></span></label>'; }).join('') + '</div>' +
-        (S.idt === 'bound' ? '<div class="form-2">' + sel('aid', 'Agent', agentOpts(S.aid, taken)) + sel('uid', 'User ID', uidOpts(S.uid, U.user(k.owner).ws)) + '</div>' : sel('aid', 'Agent', agentOpts(S.aid, taken)) + '<div class="note info">' + I('lock') + '<span>Automated does not mean public. Only this registered agent can retrieve content from this Knowledge Base.</span></div>') +
-        '<div class="row" style="gap:10px"><span class="xs muted grow">' + I('shieldc') + ' Permission: <b>Retrieve content only</b> on the whole Knowledge Base</span><button type="button" class="btn btn-sm" data-addag' + (Object.keys(E).length ? ' disabled' : '') + '>' + I('plus') + 'Add agent</button></div>';
+      return '<div class="sh2-ag"><label class="fld"><span>Agent type</span><select class="sel" id="sh-idt">' + IDT.map(function (o) { return '<option value="' + o[0] + '"' + (S.idt === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' + sel('aid', 'Agent', agentOpts(S.aid, taken)) +
+        (S.idt === 'bound' ? sel('uid', 'User ID', uidOpts(S.uid, U.user(k.owner).ws)) : '<div></div>') +
+        '<div class="sh2-agb"><span class="xs muted">' + I('shieldc') + 'Retrieve content only</span><button type="button" class="btn btn-sm" data-addag' + (Object.keys(E).length ? ' disabled' : '') + '>' + I('plus') + 'Add agent</button></div></div>';
     }
-    /* Workspace: people are covered by the workspace, so only the count and the agents are listed */
-    function listBlock() {
-      var ms = members(), wsMode = k.general === 'workspace', shown = ms.map(function (m, i) { return { m: m, i: i }; }).filter(function (x) { return !wsMode || x.m.g.kind === 'agent'; });
-      var rows = pRow({ kind: 'user', who: k.owner }, badge(null, true)) + (wsMode ? wsRow(k) : '') + shown.map(function (x) { return pRow(x.m.g, (x.m.g.kind === 'user' ? permSel('data-sperm="' + x.i + '"', x.m.it.perm, 'Permission for ' + esc(U.user(x.m.g.who).name)) : badge(x.m.g)) + (x.m.it.except && x.m.it.except.length ? '<span class="xs faint" title="Removed from some restricted documents">−' + x.m.it.except.length + ' doc</span>' : ''), String(x.i)); }).join('');
-      return accList(wsMode ? 'Who has access' : 'People &amp; agents with access', wsMode ? SHR.ws(k).length + ' people · ' + shown.length + ' agent' + (shown.length === 1 ? '' : 's') : 1 + shown.length, rows);
+    function addSec() {
+      return '<section class="sh2-add"><div class="row"><h3 class="sub grow">' + (pub() ? 'Add agents' : 'Add people or agents') + '</h3>' +
+        (pub() ? '' : '<div class="seg seg-sm" role="group" aria-label="Add"><button type="button" data-tab="user" aria-pressed="' + (S.tab === 'user') + '">' + I('user') + 'People</button><button type="button" data-tab="agent" aria-pressed="' + (S.tab === 'agent') + '">' + I('bot') + 'Agent</button></div>') +
+        '</div><div class="sh-add">' + addBlock() + '</div></section>';
     }
-    function body() {
-      var n = SHR.ws(k).length;
-      return '<div class="sh">' +
-        '<section><div class="row"><h3 class="sub grow">Add people or agents</h3><div class="seg seg-sm" role="group" aria-label="Add"><button type="button" data-tab="user" aria-pressed="' + (S.tab === 'user') + '">' + I('user') + 'People</button><button type="button" data-tab="agent" aria-pressed="' + (S.tab === 'agent') + '">' + I('bot') + 'Agent</button></div></div><div class="sh-add">' + addBlock() + '</div></section>' +
-        (S.tab === 'user' ? '<section><h3 class="sub">General access</h3><div class="sh-gen"><span class="ico-sq ' + (k.general === 'workspace' ? 'ok' : '') + '">' + I(k.general === 'workspace' ? 'users' : 'lock') + '</span><div class="grow" style="min-width:0"><select class="sel" id="sh-gen" aria-label="General access"><option value="workspace"' + (k.general === 'workspace' ? ' selected' : '') + '>Workspace</option><option value="restricted"' + (k.general === 'restricted' ? ' selected' : '') + '>Restricted</option></select>' +
-          '<div class="xs muted" style="margin-top:4px">' + (k.general === 'workspace' ? 'Anyone in ' + esc(wsName) + ' (' + n + ' members) ' + (k.genPerm === 'view' ? 'can open and search' : 'can edit') + ' this Knowledge Base and all its documents.' : 'Only the people and agents listed below can open this Knowledge Base.') + '</div></div>' + (k.general === 'workspace' ? permSel('id="sh-gperm"', k.genPerm, 'Workspace permission') : '') + '</div></section>' : '') +
-        '<section class="sh-lw">' + listBlock() + '</section></div>';
+    /* 2. general access: compact card, the mode is switched in a small popover */
+    var MODES = [['workspace', 'Public', 'globe', 'Everyone in the workspace has full access: view and edit.'], ['restricted', 'Private', 'lock', 'Only the people and agents listed below can open this Knowledge Base.']];
+    function genSec() {
+      var m = MODES[pub() ? 0 : 1];
+      return '<section class="sh2-gen"><button type="button" class="sh2-ga" data-gpop aria-haspopup="true" aria-expanded="' + S.pop + '"><span class="ico-sq ' + (pub() ? 'info' : '') + '">' + I(m[2]) + '</span><span class="grow" style="min-width:0"><span class="sh2-gl">General access <span class="pill ' + (pub() ? 'info' : '') + '">' + m[1] + '</span></span><span class="xs muted">' + (pub() ? 'Everyone in ' + esc(wsName) + ' (' + SHR.ws(k).length + ' members) has full access: view and edit.' : m[3]) + '</span></span>' + I('chevd') + '</button>' +
+        (S.pop ? '<div class="sh2-pop" role="menu">' + MODES.map(function (o) { var on = k.general === o[0]; return '<button type="button" role="menuitemradio" aria-checked="' + on + '" class="sh2-po' + (on ? ' is-on' : '') + '" data-gen="' + o[0] + '"><span class="ico-sq ' + (o[0] === 'workspace' ? 'info' : '') + '">' + I(o[2]) + '</span><span class="grow"><span class="sh2-pt">' + o[1] + '</span><span class="xs muted">' + o[3] + '</span></span>' + (on ? I('check') : '<span style="width:16px"></span>') + '</button>'; }).join('') + '</div>' : '') + '</section>';
     }
-    U.modal({ title: 'Share "' + k.name + '"', sub: '<span class="pill info">Knowledge Base</span> Whole Knowledge Base · Workspace: ' + esc(wsName), body: '<div data-sh></div>', onCancel: function () { undo(); k.general = gen0; k.genPerm = gp0; },
+    /* 3. people & agents with access: Public lists the workspace (inherited, no dropdown) and agents; Private lists everyone with a dropdown each */
+    function shown() { return members().map(function (m, i) { return { m: m, i: i }; }).filter(function (x) { return !pub() || x.m.g.kind === 'agent'; }); }
+    var MORE = function (i) { return '<button type="button" class="btn btn-g btn-i btn-sm" data-more="' + i + '" aria-label="More actions" title="More actions">' + I('more') + '</button>'; };
+    function row(key, who, ctl, more) { return '<div class="sh2-r" data-acc="' + key + '">' + who + '<div class="sh2-c">' + ctl + '</div>' + (more || '<span class="sh2-sp"></span>') + '</div>'; }
+    function userWho(id, owner, extra) { var u = U.user(id); return U.av(id) + '<div class="grow sh2-n"><div class="t trunc"><span>' + esc(u.name) + '</span>' + (id === D.ME ? ' <span class="faint">(you)</span>' : '') + (owner ? ' <span class="pill acc">Owner</span>' : '') + '</div><div class="xs faint trunc">' + esc(u.email) + (extra || '') + '</div></div>'; }
+    function agentWho(g, extra) { return '<span class="ico-sq info sh2-av">' + I('bot') + '</span><div class="grow sh2-n"><div class="t trunc">' + esc(g.name) + '</div><div class="xs faint trunc"><span class="mono">' + esc(g.aid) + '</span> · ' + idtText(g) + (extra || '') + '</div></div>'; }
+    function agentSel(i) { return '<select class="sel sel-sm sh-perm" data-aperm="' + i + '" aria-label="Agent permission"><option selected>Retrieve content only</option></select>'; }
+    function exc(it) { var n = it.except ? it.except.length : 0; return n ? ' · ' + n + (n > 1 ? ' documents excluded' : ' document excluded') : ''; }
+    function listSec() {
+      var xs = shown(), n = pub() ? SHR.ws(k).length + xs.length : 1 + xs.length;
+      var rows = row('owner', userWho(k.owner, true), '<span class="sh2-fa">Full access</span>') +
+        (pub() ? row('ws', '<span class="ico-sq info sh2-av">' + I('users') + '</span><div class="grow sh2-n"><div class="t trunc">Everyone in ' + esc(wsName) + '</div><div class="xs faint trunc">' + SHR.ws(k).length + ' members · from General access</div></div>', '<span class="sh2-fa">Full access</span>') : '') +
+        xs.map(function (x) { var g = x.m.g; return g.kind === 'agent' ? row(x.i, agentWho(g, exc(x.m.it)), agentSel(x.i), MORE(x.i)) : row(x.i, userWho(g.who, false, exc(x.m.it)), permSel('data-sperm="' + x.i + '"', x.m.it.perm, 'Permission for ' + esc(U.user(g.who).name)), MORE(x.i)); }).join('');
+      return '<div class="row sh2-lh"><h3 class="sub">People &amp; agents with access</h3><span class="cnt-chip">' + n + '</span></div><div class="sh2-list">' + rows + '</div>';
+    }
+    function details(key, box, redraw) {
+      var dl, title, sub, rm = null;
+      function dd(a) { return '<dl class="sh2-dl">' + a.map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + x[1] + '</dd>'; }).join('') + '</dl>'; }
+      if (key === 'owner') { var o = U.user(k.owner); title = o.name; sub = esc(o.email); dl = dd([['Permission', 'Full access'], ['Scope', 'Whole Knowledge Base'], ['Created on', U.date(k.created) + ' · Owner of this Knowledge Base']]); }
+      else if (key === 'ws') { title = 'Everyone in ' + wsName; sub = SHR.ws(k).length + ' members · from General access'; dl = dd([['Permission', 'Full access: view and edit, same as the Owner'], ['Scope', 'Whole Knowledge Base']]) + '<div class="sh2-list sh2-mini">' + SHR.ws(k).map(function (id) { return row('', userWho(id, id === k.owner), '<span class="sh2-fa">Full access</span>'); }).join('') + '</div>'; }
+      else {
+        var m = members()[+key], g = m.g, it = m.it, ag = g.kind === 'agent';
+        title = ag ? g.name : U.user(g.who).name; sub = ag ? '<span class="mono">' + esc(g.aid) + '</span>' : esc(U.user(g.who).email);
+        dl = dd([['Type', ag ? 'Agent' : 'User'], ['Permission', ag ? 'Retrieve content only' : permLabel(it.perm)]].concat(ag ? [['Agent type', g.idt === 'bound' ? 'Agent acting for a user' : 'Automated agent']].concat(g.idt === 'bound' ? [['Acts for', esc(uidLabel(g.uid))]] : []) : []).concat([
+          ['Scope', 'Whole Knowledge Base' + (it.except && it.except.length ? '<div class="xs muted">Except: ' + it.except.map(function (d) { return esc(docName(k.id, d)); }).join(', ') + '</div>' : '')],
+          ['Granted by', esc(U.user(g.by || k.owner).name)], ['Granted', g.at ? U.date(g.at) : '—']]));
+        rm = function () { SHR.dropItem(g, it); U.toast('Access removed'); redraw(); };
+      }
+      U.modal({ title: title, sub: sub, body: dl, buttons: (rm ? [{ label: 'Remove access', cls: 'btn-g btn-d f-left', fn: rm }] : []).concat([{ label: 'Close' }]) });
+    }
+    U.modal({ title: 'Share Knowledge Base', sub: esc(k.name) + ' · ' + esc(wsName), body: '<div class="sh2" data-sh></div>', onCancel: function () { undo(); k.general = gen0; k.genPerm = gp0; },
       buttons: [{ label: 'Copy link', cls: 'btn-g f-left', fn: function () { copy('https://ecp.msb.com.vn/kb/' + k.id, 'Link copied'); return false; } }, { label: 'Cancel' }, { label: 'Done', cls: 'btn-p', fn: function () { U.toast('Sharing updated'); if (location.hash.slice(1) === 'access' || /-access$/.test(location.hash)) APP.rerender(); } }],
       mount: function (sc) {
         var box = sc.querySelector('[data-sh]');
-        function draw() { box.innerHTML = body(); }
-        function drawAdd() { box.querySelector('.sh-add').innerHTML = addBlock(); }
-        function drawList() { var w = box.querySelector('.sh-lw'), open = w.querySelector('details').open; w.innerHTML = listBlock(); w.querySelector('details').open = open; }
+        box.innerHTML = '<div class="sh2-a"></div><div class="sh2-g"></div><section class="sh2-l"></section>';
+        function drawAdd() { box.querySelector('.sh2-a').innerHTML = addSec(); }
+        function drawGen() { box.querySelector('.sh2-g').innerHTML = genSec(); }
+        function drawList() { var l = box.querySelector('.sh2-l'), st = l.querySelector('.sh2-list'), y = st ? st.scrollTop : 0; l.innerHTML = listSec(); l.querySelector('.sh2-list').scrollTop = y; }
+        function draw() { drawAdd(); drawGen(); drawList(); }
         draw();
         wireSearch(box, 'sh-q', function (q) { return acItems(candidates(), q, 'No users found in this workspace'); }, function (key) { SHR.addKb(k, { kind: 'user', who: key.slice(2) }, S.np); drawAdd(); drawList(); });
         function aRefresh(f) { var E = agentErr(), on = !!(S.T[f] && E[f]); var el = box.querySelector('[data-aerr="' + f + '"]'), inp = box.querySelector('[data-af="' + f + '"]'); if (el) el.textContent = on ? E[f] : ''; if (inp) inp.classList.toggle('is-err', on); var b = box.querySelector('[data-addag]'); if (b) b.disabled = !!Object.keys(E).length; }
-        box.addEventListener('input', function (e) { var f = e.target.getAttribute('data-af'); if (f) { S[f] = e.target.value; aRefresh(f); } });
         box.addEventListener('focusout', function (e) { var f = e.target.getAttribute && e.target.getAttribute('data-af'); if (f) { S.T[f] = 1; aRefresh(f); } });
         box.addEventListener('change', function (e) {
-          if (e.target.name === 'sh-idt') { S.idt = e.target.value; drawAdd(); }
-          if (e.target.id === 'sh-gen') { k.general = e.target.value; draw(); }
-          if (e.target.id === 'sh-gperm') { k.genPerm = e.target.value; draw(); }
+          if (e.target.id === 'sh-idt') { S.idt = e.target.value; drawAdd(); }
           if (e.target.id === 'sh-np') S.np = e.target.value;
           if (e.target.hasAttribute('data-sperm')) { var mm = members()[+e.target.getAttribute('data-sperm')]; if (e.target.value === 'view') mm.it.perm = 'view'; else delete mm.it.perm; U.toast(U.user(mm.g.who).name + ': ' + permLabel(e.target.value)); }
           var af = e.target.getAttribute('data-af'); if (af) { S[af] = e.target.value; S.T[af] = 1; drawAdd(); }
         });
+        /* close the general-access popover on any click outside it */
+        sc.addEventListener('mousedown', function (e) { if (S.pop && !e.target.closest('.sh2-gen')) { S.pop = false; drawGen(); } });
         box.addEventListener('click', function (e) {
           var b;
-          if ((b = e.target.closest('[data-tab]'))) { S.tab = b.getAttribute('data-tab'); draw(); return; }
-          if ((b = e.target.closest('[data-sug]'))) { SHR.addKb(k, { kind: 'user', who: b.getAttribute('data-sug') }, S.np); drawAdd(); drawList(); return; }
+          if ((b = e.target.closest('[data-tab]'))) { S.tab = b.getAttribute('data-tab'); drawAdd(); return; }
+          if (e.target.closest('[data-gpop]')) { S.pop = !S.pop; drawGen(); return; }
+          if ((b = e.target.closest('[data-gen]'))) { k.general = b.getAttribute('data-gen'); if (pub()) k.genPerm = 'edit'; S.pop = false; draw(); U.toast('General access: ' + (pub() ? 'Public' : 'Private')); return; }
           if (e.target.closest('[data-addag]')) { var a = { kind: 'agent', aid: S.aid, name: D.AGENT_REG[S.aid], idt: S.idt }; if (S.idt === 'bound') a.uid = S.uid; SHR.addKb(k, a); S.aid = S.uid = ''; S.T = {}; drawAdd(); drawList(); return; }
-          if ((b = e.target.closest('[data-rm]'))) { var m = members()[+b.getAttribute('data-rm')]; SHR.dropItem(m.g, m.it); drawAdd(); drawList(); }
+          if ((b = e.target.closest('[data-more]'))) {
+            var i = b.getAttribute('data-more');
+            U.menu(b, [{ label: 'View access details', icon: 'eye', fn: function () { details(i, box, function () { drawAdd(); drawList(); }); } }, '-', { label: 'Remove access', icon: 'trash', danger: true, fn: function () { var m = members()[+i]; SHR.dropItem(m.g, m.it); U.toast('Access removed'); drawAdd(); drawList(); } }]);
+            return;
+          }
+          if (e.target.closest('select, button, a')) return;
+          if ((b = e.target.closest('[data-acc]')) && b.getAttribute('data-acc')) details(b.getAttribute('data-acc'), box, function () { drawAdd(); drawList(); });
         });
       } });
   }

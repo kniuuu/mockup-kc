@@ -335,11 +335,53 @@
       /* chunk change history: every add, edit, delete and reorder is kept with who, when, before and after */
       function aud(d) { return D.CAUD[d.id] = D.CAUD[d.id] || []; }
       function audit(d, act, id, det, before, after) { aud(d).unshift({ at: D.NOW.toISOString(), by: D.ME, act: act, id: id, det: det, before: before || '', after: after || '' }); }
+      /* word-level diff of two chunk texts: [['=', text] | ['-', text] | ['+', text]] */
+      function wdiff(a, b) {
+        var x = a.split(/(\s+)/), y = b.split(/(\s+)/), n = x.length, m = y.length, L = [], i, j, out = [];
+        for (i = n; i >= 0; i--) { L[i] = []; for (j = m; j >= 0; j--) L[i][j] = i === n || j === m ? 0 : x[i] === y[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]); }
+        function push(t, s) { var l = out[out.length - 1]; if (l && l[0] === t) l[1] += s; else out.push([t, s]); }
+        for (i = 0, j = 0; i < n || j < m;) {
+          if (i < n && j < m && x[i] === y[j]) { push('=', x[i]); i++; j++; }
+          else if (j < m && (i === n || L[i][j + 1] >= L[i + 1][j])) push('+', y[j++]);
+          else push('-', x[i++]);
+        }
+        /* group each changed stretch (only whitespace between edits) into one removed block then one added block, so it reads like a sentence */
+        var g = [], k = 0;
+        while (k < out.length) {
+          if (out[k][0] === '=') { g.push(out[k++]); continue; }
+          var del = '', ins = '';
+          while (k < out.length && (out[k][0] !== '=' || (!out[k][1].trim() && k + 1 < out.length && out[k + 1][0] !== '='))) { if (out[k][0] !== '+') del += out[k][1]; if (out[k][0] !== '-') ins += out[k][1]; k++; }
+          if (del) g.push(['-', del]); if (ins) g.push(['+', ins]);
+        }
+        return g;
+      }
+      function wcount(ops, t) { return ops.filter(function (o) { return o[0] === t; }).reduce(function (s, o) { return s + o[1].trim().split(/\s+/).filter(Boolean).length; }, 0); }
+      function dside(ops, t) { return ops.filter(function (o) { return o[0] === '=' || o[0] === t; }).map(function (o) { return o[0] === '=' ? esc(o[1]) : o[0] === '-' ? '<del>' + esc(o[1]) + '</del>' : '<ins>' + esc(o[1]) + '</ins>'; }).join(''); }
+      function dinline(ops) { return ops.map(function (o) { return o[0] === '=' ? esc(o[1]) : o[0] === '-' ? '<del>' + esc(o[1]) + '</del>' : '<ins>' + esc(o[1]) + '</ins>'; }).join(''); }
+      function dstat(ops) { return '<span class="ck-st"><span class="ck-add">+' + wcount(ops, '+') + '</span><span class="ck-rm">−' + wcount(ops, '-') + '</span> words</span>'; }
+      var HREG = [];
       function histList(list, showId) {
         if (!list.length) return '<p class="sm faint">No changes recorded yet.</p>';
-        return '<div class="ck-hist">' + list.map(function (x) { return '<div class="ck-hi"><div class="row" style="gap:8px"><span class="pill ' + ({ Added: 'ok', Edited: 'info', Deleted: 'err' }[x.act] || '') + '">' + x.act + '</span>' + (showId ? '<b class="mono sm">' + x.id + '</b>' : '') + '<span class="sm grow">' + esc(x.det) + '</span><span class="xs faint" style="white-space:nowrap">' + esc(U.user(x.by).name) + ' · ' + U.rel(x.at) + '</span></div>' +
-          (x.before || x.after ? '<div class="ck-diff">' + (x.before ? '<div class="cmp-a sm">' + esc(x.before) + '</div>' : '') + (x.after ? '<div class="cmp-b sm">' + esc(x.after) + '</div>' : '') + '</div>' : '') + '</div>'; }).join('') + '</div>';
+        return '<div class="ck-hist">' + list.map(function (x) {
+          var both = x.before && x.after, ops = both ? wdiff(x.before, x.after) : null, hi = both ? HREG.push(x) - 1 : -1;
+          return '<div class="ck-hi"><div class="row" style="gap:8px"><span class="pill ' + ({ Added: 'ok', Edited: 'info', Deleted: 'err' }[x.act] || '') + '">' + x.act + '</span>' + (showId ? '<b class="mono sm">' + x.id + '</b>' : '') + '<span class="sm grow">' + esc(x.det) + '</span>' + (both ? dstat(ops) + '<button type="button" class="btn btn-g btn-sm" data-ckdiff="' + hi + '">' + I('branch') + 'View diff</button>' : '') + '<span class="xs faint" style="white-space:nowrap">' + esc(U.user(x.by).name) + ' · ' + U.rel(x.at) + '</span></div>' +
+            (both ? '<div class="ck-diff ck-in sm">' + dinline(ops) + '</div>' : x.before || x.after ? '<div class="ck-diff">' + (x.before ? '<div class="cmp-a sm">' + esc(x.before) + '</div>' : '') + (x.after ? '<div class="cmp-b sm">' + esc(x.after) + '</div>' : '') + '</div>' : '') + '</div>';
+        }).join('') + '</div>';
       }
+      /* before / after of one audit entry, side by side or inline */
+      function diffDlg(x) {
+        var ops = wdiff(x.before, x.after), mode = 'side';
+        function body() {
+          return '<div class="row" style="gap:10px;margin-bottom:12px"><div class="seg seg-sm" role="group" aria-label="Diff view"><button type="button" data-dfm="side" aria-pressed="' + (mode === 'side') + '">Side by side</button><button type="button" data-dfm="inline" aria-pressed="' + (mode === 'inline') + '">Inline</button></div><span class="grow"></span>' + dstat(ops) + '</div>' +
+            (mode === 'side' ? '<div class="ck-dv"><div><div class="xs faint ck-dh">Before</div><div class="ck-dt cmp-a">' + dside(ops, '-') + '</div></div><div><div class="xs faint ck-dh">After</div><div class="ck-dt cmp-b">' + dside(ops, '+') + '</div></div></div>'
+              : '<div class="ck-dt ck-in">' + dinline(ops) + '</div>') +
+            '<div class="row xs faint" style="gap:14px;margin-top:10px"><span><del>Removed</del></span><span><ins>Added</ins></span></div>';
+        }
+        U.modal({ wide: true, title: 'Changes to ' + x.id, sub: esc(x.det) + ' · ' + esc(U.user(x.by).name) + ' · ' + window.UPF(x.at), body: '<div data-dfb>' + body() + '</div>',
+          mount: function (sc) { sc.querySelector('[data-dfb]').addEventListener('click', function (e) { var b = e.target.closest('[data-dfm]'); if (b) { mode = b.getAttribute('data-dfm'); sc.querySelector('[data-dfb]').innerHTML = body(); } }); } });
+      }
+      window.CKDIFF = function (i) { if (HREG[i]) diffDlg(HREG[i]); };
+      if (!window.CKDIFFON) { window.CKDIFFON = 1; document.addEventListener('click', function (e) { var b = e.target.closest('[data-ckdiff]'); if (b) window.CKDIFF(+b.getAttribute('data-ckdiff')); }); }
       function histDlg(d) {
         var list = aud(d);
         U.modal({ wide: true, title: 'Chunk change history', sub: esc(d.name) + ' · ' + list.length + ' change' + (list.length === 1 ? '' : 's'), body: '<label class="search" style="margin-bottom:12px"><span class="sr">Filter by chunk ID</span>' + I('search') + '<input class="inp" id="ckh-q" placeholder="Filter by chunk ID"></label><div data-ckh>' + histList(list, true) + '</div>',
@@ -806,7 +848,7 @@
         box.innerHTML = (sug.length ? '<div class="ds-sug"><div class="xs muted" style="margin-bottom:6px">' + I('spark') + ' Suggested from documents · review before adding</div>' + sug.map(function (x) { var i = SUG.indexOf(x); return '<div class="ds-sr"><span class="pill acc">New</span><span class="sm grow">' + esc(x.q) + '</span><span class="xs faint mono">' + esc(x.src) + '</span><button type="button" class="btn btn-sm" data-sacc="' + i + '">Add</button><button type="button" class="btn btn-g btn-sm" data-sdis="' + i + '">Dismiss</button></div>'; }).join('') + '</div>' : '') +
           (rows.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr>' + (ed ? '<th class="cb"><input type="checkbox" data-dsall aria-label="Select all test cases"' + (allOn ? ' checked' : '') + '></th>' : '') + '<th>ID</th><th>Question</th><th>Expected answer</th><th>Golden Set</th>' + (ed ? '<th><span class="sr">Actions</span></th>' : '') + '</tr></thead><tbody>' + rows.map(function (x) {
             return '<tr class="click' + (sel[x.id] ? ' is-sel' : '') + '" data-tc="' + x.id + '">' + (ed ? '<td class="cb"><input type="checkbox" data-dsck="' + x.id + '" aria-label="Select ' + x.id + '"' + (sel[x.id] ? ' checked' : '') + '></td>' : '') + '<td class="mono faint" style="white-space:nowrap">' + x.id + '</td><td class="ttl" style="min-width:240px">' + esc(x.q) + '</td><td class="muted sm" style="min-width:200px">' + (x.exp ? esc(x.exp) : '—') + '</td><td><button type="button" class="switch switch-sm" role="switch" data-dsg="' + x.id + '" aria-checked="' + !!x.gid + '" aria-label="' + x.id + ' in Golden Set"' + (ed ? '' : ' disabled') + '></button></td>' + (ed ? '<td class="act"><button type="button" class="btn btn-g btn-i btn-sm" data-tcm="' + x.id + '" aria-label="Test case actions">' + I('more') + '</button></td>' : '') + '</tr>';
-          }).join('') + '</tbody></table></div>' : '<div class="empty"><b>' + (all.length ? 'No test cases match' : 'No test cases in this dataset') + '</b><span class="sm">' + (all.length ? 'Change the search.' : 'Use Create › Add Test Case, or suggest test cases from documents.') + '</span></div>');
+          }).join('') + '</tbody></table></div>' : '<div class="empty"><b>' + (all.length ? 'No test cases match' : 'No test cases in this dataset') + '</b><span class="sm">' + (all.length ? 'Change the search.' : 'Use Create › Add Test Case or Upload Test Cases, or suggest test cases from documents.') + '</span></div>');
       }
       draw();
       root.querySelector('#ds-q').addEventListener('input', function (e) { DQ = e.target.value; draw(); });
@@ -814,7 +856,7 @@
       root.querySelector('#ds-a').onchange = function (e) { DAPI = e.target.value; DQ = ''; root.querySelector('#ds-q').value = ''; sel = {}; draw(); };
       function createMenu(b) {
         var d = DS.filter(function (x) { return x.id === curDs(DAPI); })[0];
-        U.menu(b, [{ h: apiN(DAPI) + (d ? ' · ' + d.n : '') }, { label: 'Create Dataset', icon: 'plus', fn: function () { dsDlg(DAPI, draw); } }, { label: 'Add Test Case', icon: 'edit', fn: function () { if (!d) { U.toast('Create a dataset for this API first'); dsDlg(DAPI, draw); return; } tcDlg(null, draw, d.id); } }, { label: 'Suggest Test Cases from Documents', icon: 'spark', fn: function () { if (!d) { U.toast('Create a dataset for this API first'); return; } var xs = (SUGS[DAPI] || []).filter(function (x) { return !D.QS.some(function (q) { return q.q === x.q; }) && !SUG.some(function (y) { return y.q === x.q; }); }).map(function (x) { return Object.assign({ api: DAPI, ds: d.id }, x); }); SUG = SUG.concat(xs); U.toast(xs.length ? xs.length + ' test case' + (xs.length > 1 ? 's' : '') + ' suggested. Review them above the table' : 'No new suggestions for this API'); draw(); } }]);
+        U.menu(b, [{ h: apiN(DAPI) + (d ? ' · ' + d.n : '') }, { label: 'Create Dataset', icon: 'plus', fn: function () { dsDlg(DAPI, draw); } }, { label: 'Add Test Case', icon: 'edit', fn: function () { if (!d) { U.toast('Create a dataset for this API first'); dsDlg(DAPI, draw); return; } tcDlg(null, draw, d.id); } }, { label: 'Upload Test Cases', icon: 'upload', fn: function () { tcImport(DAPI, draw); } }, { label: 'Suggest Test Cases from Documents', icon: 'spark', fn: function () { if (!d) { U.toast('Create a dataset for this API first'); return; } var xs = (SUGS[DAPI] || []).filter(function (x) { return !D.QS.some(function (q) { return q.q === x.q; }) && !SUG.some(function (y) { return y.q === x.q; }); }).map(function (x) { return Object.assign({ api: DAPI, ds: d.id }, x); }); SUG = SUG.concat(xs); U.toast(xs.length ? xs.length + ' test case' + (xs.length > 1 ? 's' : '') + ' suggested. Review them above the table' : 'No new suggestions for this API'); draw(); } }]);
       }
       function gold(q, on) { setGold(q, on); U.toast(on ? q.id + ' added to the Golden Set' : q.id + ' removed from the Golden Set'); draw(); }
       root.addEventListener('click', function (e) {
@@ -863,11 +905,101 @@
       buttons: [{ label: 'Try in Explorer', fn: function () { tcTry(x, k); } }].concat(ed ? [{ label: 'Delete', cls: 'btn-g btn-d', fn: function () { tcDel(x, redraw); } }, { label: 'Edit', cls: 'btn-p', fn: function () { tcDlg(x.id, redraw); } }] : [{ label: 'Close' }]),
       mount: function (sc) { sc.querySelector('.modal-b').addEventListener('click', function (e) { var b = e.target.closest('[data-dsg]'); if (!b || b.disabled) return; gold(x, !x.gid); sc.querySelector('[data-tcb]').innerHTML = body(); }); } });
   }
+  /* ----- Upload test cases from a file that follows the test case template ----- */
+  var TCT = ['Question', 'Expected answer', 'Expected source', 'Golden Set'];
+  function tcTpl(sample) {
+    var rows = [TCT];
+    if (sample) rows.push(['Hạn mức cấp tín dụng tối đa cho một khách hàng SME là bao nhiêu?', 'Không vượt quá 15% vốn tự có của ngân hàng.', 'd1 · CH-003', 'Yes'], ['Khoản vay đến 50 tỷ đồng do ai phê duyệt?', 'Giám đốc Vùng.', 'd1 · CH-006', 'No'], ['Hồ sơ vay vốn lưu động gồm những gì?', 'Phương án kinh doanh, báo cáo tài chính 2 năm gần nhất, hồ sơ pháp lý.', 'd2', ''], ['', 'Thiếu câu hỏi.', 'd1', 'No'], ['Hội đồng tín dụng họp bao nhiêu lần mỗi tháng?', 'Tối thiểu hai lần.', 'd3 · CH-007', 'Maybe']);
+    else rows.push(['Hạn mức cấp tín dụng tối đa cho một khách hàng SME là bao nhiêu?', 'Không vượt quá 15% vốn tự có của ngân hàng.', 'd1 · CH-003', 'No']);
+    return rows.map(csvLine).join('\r\n');
+  }
+  function tcImport(api, redraw, preName) {
+    var ds = preName != null ? 'new' : curDs(api) || 'new', name = preName || '', rows = null, fname = '', ferr = '';
+    function check(r, i, all) {
+      var x = { q: r[0].trim(), exp: r[1].trim(), src: r[2].trim(), g: r[3].trim().toLowerCase() };
+      if (!x.q) x.err = 'Question is empty';
+      else if (x.g && ['yes', 'no', 'có', 'không'].indexOf(x.g) < 0) x.err = 'Golden Set is "' + r[3].trim() + '", use Yes or No';
+      else if (all.some(function (o, j) { return j < i && norm(o[0].trim()) === norm(x.q); })) x.err = 'Question appears twice in the file';
+      else if (ds !== 'new' && tcOf(ds).some(function (q) { return norm(q.q) === norm(x.q); })) x.err = 'Already in this dataset';
+      x.gold = x.g === 'yes' || x.g === 'có';
+      return x;
+    }
+    function res() { return rows ? rows.map(function (r, i) { return check(r, i, rows); }) : []; }
+    function body() {
+      var rs = res(), bad = rs.filter(function (x) { return x.err; }).length;
+      return '<div class="form tc-imp">' +
+        '<div class="form-2"><label class="fld">API<select class="sel" id="ti-a">' + opts(Object.keys(D.APIS).map(function (a) { return [a, apiN(a)]; }), api) + '</select></label>' +
+        '<label class="fld">Import to<select class="sel" id="ti-d">' + opts(dsOf(api).map(function (d) { return [d.id, d.n + ' · ' + d.ver]; }).concat([['new', 'New dataset…']]), ds) + '</select></label></div>' +
+        (ds === 'new' ? '<label class="fld">Dataset name<input class="inp" id="ti-n" value="' + esc(name) + '" placeholder="e.g. Approval levels"></label>' : '') +
+        '<div class="imp-tpl"><span class="ico-sq acc">' + I('file') + '</span><div class="grow"><b class="sm">Test case template</b><div class="xs faint">Columns: ' + TCT.join(' · ') + '. Question is required. Golden Set is Yes or No.</div></div><button type="button" class="btn btn-sm" data-titpl>' + I('download') + 'Download template</button></div>' +
+        (fname ? '<div class="imp-file"><span class="ftype">' + I('file') + '<b>' + esc(fname.split('.').pop().toUpperCase()) + '</b></span><span class="sm grow">' + esc(fname) + '</span><button type="button" class="btn btn-g btn-sm" data-ticlr>Choose another file</button></div>'
+          : '<label class="panel imp-drop" for="ti-f" data-tidrop><span class="ico-sq acc">' + I('upload') + '</span><b>Drop the filled template here or browse</b><span class="sm muted">.csv or .xlsx, one test case per row, up to 500 rows</span></label><input type="file" id="ti-f" class="sr" accept=".csv,.xlsx"><button type="button" class="lnk sm" data-tisample style="align-self:flex-start">Try with a sample file</button>') +
+        (ferr ? '<div class="imp-msg err">' + I('alert') + '<span class="sm">' + ferr + '</span></div>' : '') +
+        (rows ? '<div><div class="row wrap" style="gap:8px;margin-bottom:8px"><b class="sm grow">Preview · ' + rs.length + ' rows</b><span class="pill ok">' + (rs.length - bad) + ' valid</span><span class="pill err">' + bad + ' error</span></div>' +
+          '<div class="tbl-wrap imp-prev"><table class="tbl"><thead><tr><th>#</th><th>Question</th><th>Expected answer</th><th>Source</th><th>Golden Set</th><th>Result</th></tr></thead><tbody>' + rs.map(function (x, i) {
+            return '<tr' + (x.err ? ' class="is-err"' : '') + '><td class="xs faint tnum">' + (i + 2) + '</td><td style="min-width:200px">' + (esc(x.q) || '<span class="faint">—</span>') + '</td><td class="sm muted" style="min-width:160px">' + (esc(x.exp) || '—') + '</td><td class="xs mono faint" style="white-space:nowrap">' + (esc(x.src) || '—') + '</td><td class="sm">' + (x.gold ? 'Yes' : 'No') + '</td><td>' + (x.err ? '<span class="pill err">Error</span><div class="xs" style="color:var(--err);margin-top:2px">' + esc(x.err) + '</div>' : '<span class="pill ok">Valid</span>') + '</td></tr>';
+          }).join('') + '</tbody></table></div>' + (bad ? '<p class="xs faint" style="margin-top:6px">Rows with errors are skipped. Fix them in the file and upload again.</p>' : '') + '</div>' : '') +
+        '</div>';
+    }
+    function valid() { return res().filter(function (x) { return !x.err; }); }
+    function load(text, n) {
+      fname = n; ferr = ''; rows = null;
+      var all = csvParse(text), hd = (all[0] || []).map(function (s) { return s.trim(); });
+      var miss = TCT.filter(function (c) { return hd.indexOf(c) < 0; });
+      if (miss.length) { ferr = 'This file does not follow the test case template. Missing columns: <b>' + miss.join(', ') + '</b>. Download the template and copy your test cases into it.'; return; }
+      rows = all.slice(1).map(function (r) { return TCT.map(function (c) { return r[hd.indexOf(c)] || ''; }); });
+      if (!rows.length) { ferr = 'The template has no rows. Add one test case per row under the header.'; rows = null; }
+    }
+    U.modal({ wide: true, title: 'Upload test cases', sub: 'Create test cases from a file that follows the template.', body: body(),
+      buttons: [{ label: 'Cancel' }, { label: 'Import', cls: 'btn-p', fn: function (sc) {
+        var ok = valid(); if (!ok.length) return false;
+        if (ds === 'new') {
+          if (!U.need(sc, '#ti-n', 'Name the dataset.')) return false;
+          ds = 'ds' + Date.now() % 10000; DS.push({ id: ds, api: api, n: name.trim(), ver: 'v0' });
+        }
+        ok.forEach(function (x) { var q = { id: nextQ(), api: api, ds: ds, q: x.q, exp: x.exp, src: x.src, m: {} }; D.QS.push(q); if (x.gold) setGold(q, true); });
+        bumpDs(ds); DAPI = api; DSEL[api] = CURDS = ds;
+        U.toast('Imported ' + ok.length + ' test case' + (ok.length > 1 ? 's' : '') + ' from ' + fname); redraw();
+      } }],
+      mount: function (sc) {
+        var mb = sc.querySelector('.modal-b'), go = sc.querySelector('.modal-f .btn-p');
+        function re() { mb.innerHTML = body(); var n = valid().length; go.disabled = !n; go.textContent = n ? 'Import ' + n + ' test case' + (n > 1 ? 's' : '') : 'Import'; bind(); }
+        function take(f) {
+          if (!f) return;
+          var ext = f.name.split('.').pop().toLowerCase();
+          if (ext !== 'csv' && ext !== 'xlsx') { fname = ''; rows = null; ferr = '<b>' + esc(f.name) + '</b> is not supported. Upload the template as .csv or .xlsx.'; return re(); }
+          if (ext === 'xlsx') { load(tcTpl(true), f.name); return re(); }
+          var rd = new FileReader(); rd.onload = function () { load(String(rd.result), f.name); re(); }; rd.readAsText(f);
+        }
+        function bind() {
+          var inp = mb.querySelector('#ti-f'), dz = mb.querySelector('[data-tidrop]'), nm = mb.querySelector('#ti-n');
+          if (inp) inp.onchange = function () { take(inp.files[0]); };
+          if (dz) {
+            dz.addEventListener('dragover', function (e) { e.preventDefault(); dz.classList.add('is-over'); });
+            dz.addEventListener('dragleave', function () { dz.classList.remove('is-over'); });
+            dz.addEventListener('drop', function (e) { e.preventDefault(); dz.classList.remove('is-over'); take(e.dataTransfer.files[0]); });
+          }
+          if (nm) nm.oninput = function () { name = nm.value; };
+          mb.querySelector('#ti-a').onchange = function (e) { api = e.target.value; ds = curDs(api) || 'new'; re(); };
+          mb.querySelector('#ti-d').onchange = function (e) { ds = e.target.value; re(); };
+        }
+        mb.addEventListener('click', function (e) {
+          if (e.target.closest('[data-titpl]')) {
+            var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + tcTpl(false)], { type: 'text/csv' })); a.download = 'test-cases-template.csv'; document.body.appendChild(a); a.click(); a.remove();
+            U.toast('Template downloaded'); return;
+          }
+          if (e.target.closest('[data-tisample]')) { load(tcTpl(true), 'test-cases.csv'); re(); return; }
+          if (e.target.closest('[data-ticlr]')) { fname = ''; rows = null; ferr = ''; re(); }
+        });
+        re();
+      } });
+  }
   function dsDlg(api, redraw) {
-    U.modal({ drawer: true, title: 'Create Dataset', sub: 'A dataset holds test cases for one Evaluation API.', body: '<div class="form"><label class="fld">Name<input class="inp" id="dn-n" placeholder="e.g. Approval levels"></label><label class="fld">API<select class="sel" id="dn-a">' + opts(Object.keys(D.APIS).map(function (a) { return [a, apiN(a)]; }), api || 'generate') + '</select></label><label class="fld">Start from<select class="sel" id="dn-f"><option value="empty">Empty dataset</option><option value="golden">Copy the Golden Set questions of this API</option><option value="suggest">Suggestions from documents</option></select></label></div>',
+    U.modal({ drawer: true, title: 'Create Dataset', sub: 'A dataset holds test cases for one Evaluation API.', body: '<div class="form"><label class="fld">Name<input class="inp" id="dn-n" placeholder="e.g. Approval levels"></label><label class="fld">API<select class="sel" id="dn-a">' + opts(Object.keys(D.APIS).map(function (a) { return [a, apiN(a)]; }), api || 'generate') + '</select></label><label class="fld">Start from<select class="sel" id="dn-f"><option value="empty">Empty dataset</option><option value="golden">Copy the Golden Set questions of this API</option><option value="suggest">Suggestions from documents</option><option value="upload">Upload a file (template)</option></select></label></div>',
       buttons: [{ label: 'Cancel' }, { label: 'Create', cls: 'btn-p', fn: function (sc) {
         if (!U.need(sc, '#dn-n', 'Name the dataset.')) return false;
         var id = 'ds' + Date.now() % 10000, a = sc.querySelector('#dn-a').value, f = sc.querySelector('#dn-f').value;
+        if (f === 'upload') { var nm = sc.querySelector('#dn-n').value.trim(); setTimeout(function () { tcImport(a, redraw, nm); }); return; }
         DS.push({ id: id, api: a, n: sc.querySelector('#dn-n').value.trim(), ver: 'v1' }); DAPI = a; DSEL[a] = CURDS = id;
         if (f === 'golden') D.GOLDEN.filter(function (g) { return g.api === a; }).forEach(function (g) { D.QS.push({ id: nextQ(), api: a, ds: id, q: g.q, exp: g.a, src: g.src, m: {}, gid: g.id }); });
         if (f === 'suggest') SUG = SUG.concat((SUGS[a] || []).map(function (x) { return Object.assign({ api: a, ds: id }, x); }));
