@@ -1623,7 +1623,6 @@
 "Click a node or relationship to see its details.": "Bấm vào một node hoặc quan hệ để xem chi tiết.",
 "In this answer": "Trong câu trả lời",
 "Used": "Đã dùng",
-"Context": "Ngữ cảnh",
 "hop away": "bước",
 "hops away": "bước",
 "Answer in run": "Câu trả lời ở lần chạy",

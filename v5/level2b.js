@@ -645,7 +645,7 @@
           var e = L.edges.filter(function (x) { return x.id === S.id; })[0]; if (!e) return '';
           var a = nOf(L, e.s), b = nOf(L, e.o), c = D.CHUNKS.filter(function (x) { return x.id === e.ch; })[0];
           return '<div class="pgx-dh"><span class="pill acc">' + esc(e.r) + '</span><div class="grow" style="min-width:0"><div class="xs faint">Relationship · ' + (BG.layer === 'lex' ? 'Lexical' : 'Semantic') + ' layer</div><b class="sm">' + esc(a.n) + ' → ' + esc(b.n) + '</b></div><button type="button" class="btn btn-g btn-i btn-sm" data-pxclr aria-label="Clear selection">' + I('x') + '</button></div>' +
-            '<dl class="kc-attrs">' + row('Subject', '<button type="button" class="lnk" data-pxn="' + a.id + '">' + esc(a.n) + '</button>') + row('Relationship', esc(e.r)) + row('Object', '<button type="button" class="lnk" data-pxn="' + b.id + '">' + esc(b.n) + '</button>') + (e.conf != null ? row('Confidence', U.pct(e.conf)) : '') + row('Document', doc(e.doc)) + row('In this answer', used(e.s) && used(e.o) ? '<span class="pill acc">Used</span>' : 'Context') + '</dl>' +
+            '<dl class="kc-attrs">' + row('Subject', '<button type="button" class="lnk" data-pxn="' + a.id + '">' + esc(a.n) + '</button>') + row('Relationship', esc(e.r)) + row('Object', '<button type="button" class="lnk" data-pxn="' + b.id + '">' + esc(b.n) + '</button>') + (e.conf != null ? row('Confidence', U.pct(e.conf)) : '') + row('Document', doc(e.doc)) + row('In this answer', used(e.s) && used(e.o) ? '<span class="pill acc">Used</span>' : 'Surrounding node') + '</dl>' +
             (c ? '<h3 class="kcf-gt">Evidence · <span class="mono">' + c.id + '</span></h3><blockquote class="pgx-q sm">' + esc(c.t) + '</blockquote>' : '');
         }
         var box;
