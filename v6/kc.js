@@ -91,7 +91,7 @@
     var K = D.KG[l], n = K.chg.length, job = K.job && D.JOBS.filter(function (j) { return j.id === K.job; })[0];
     if (K.st === 'running' && !job) K.st = 'review';
     if (K.st === 'running') return '<div class="kc-st run"><span class="ico-sq info">' + I('refresh') + '</span><div class="grow sm"><b>Re-running the ' + LAYERS[l].toLowerCase() + ' graph</b> · ' + esc(job.name) + ' · ' + job.prog + '%<div class="xs muted">Editing is paused until the job finishes. You will then confirm the result.</div></div><a class="btn btn-sm" href="#kb-' + k.id + '-job-' + job.id.replace('JOB-', '') + '">Open job</a></div>';
-    if (K.st === 'review') return '<div class="kc-st rev"><span class="ico-sq acc">' + I('check') + '</span><div class="grow sm"><b>' + LAYERS[l] + ' graph is ready for review.</b> Check the triples and graph, then confirm to publish it as ' + bumpV(k.ver) + '.<div class="xs muted">Search, Explorer and the APIs keep using ' + k.ver + ' until you confirm.</div></div><button type="button" class="btn btn-g btn-sm" data-kcchg>View changes</button>' + (ed ? '<button type="button" class="btn btn-p btn-sm" data-kcpub>' + I('send') + 'Confirm &amp; publish</button>' : '') + '</div>';
+    if (K.st === 'review') return '<div class="kc-st rev"><span class="ico-sq acc">' + I('check') + '</span><div class="grow sm"><b>' + LAYERS[l] + ' graph is ready for review.</b> Check the triples and graph, then confirm to publish it as ' + bumpV(k.ver) + '.<div class="xs muted">Search, Explorer and the APIs keep using ' + k.ver + ' until you confirm.</div></div><button type="button" class="btn btn-g btn-sm" data-kcchg>View changes</button>' + (ed ? '<button type="button" class="btn btn-sm" data-kccancel>Cancel</button><button type="button" class="btn btn-p btn-sm" data-kcpub>' + I('send') + 'Confirm &amp; publish</button>' : '') + '</div>';
     if (n) return '<div class="kc-st edit"><span class="ico-sq warn">' + I('edit') + '</span><div class="grow sm"><b>' + n + ' unsaved change' + (n > 1 ? 's' : '') + '</b> to the ' + LAYERS[l].toLowerCase() + ' graph.<div class="xs muted">Save to re-run the graph pipeline (validate against the ontology, resolve entities, update the graph). You confirm the result before it is published.</div></div><button type="button" class="btn btn-g btn-sm" data-kcchg>View changes</button>' + (ed ? '<button type="button" class="btn btn-sm" data-kcdis>Discard</button><button type="button" class="btn btn-p btn-sm" data-kcsave>' + I('play') + 'Save &amp; re-run</button>' : '') + '</div>';
     var g = G(l);
     return '<div class="kc-st"><span class="ico-sq ok">' + I('check') + '</span><div class="grow sm"><b>Published graph · ' + k.ver + '</b> · ' + g.nodes.length + ' entities · ' + g.edges.length + ' relationships</div></div>';
@@ -133,6 +133,14 @@
             var g = G(l); if (K.snap) { g.nodes.splice.apply(g.nodes, [0, g.nodes.length].concat(K.snap.nodes)); g.edges.splice.apply(g.edges, [0, g.edges.length].concat(K.snap.edges)); }
             for (var i = D.CLOG.length - 1; i >= 0; i--) if (D.CLOG[i].layer === l && D.CLOG[i].v === 'Unpublished' && D.CLOG[i].obj !== 'Ontology') D.CLOG.splice(i, 1);
             K.chg = []; K.snap = null; K.st = 'published'; KC.sel = null; window.KCISSUES(); APP.refreshChrome(); U.toast('Changes discarded'); draw(); } });
+          return;
+        }
+        if (e.target.closest('[data-kccancel]')) {
+          U.confirm({ title: 'Cancel this result?', text: 'The result of the job is dropped. The graph stays at ' + k.ver + '.', ok: 'Cancel result', danger: true, fn: function () {
+            var g = G(l); if (K.snap) { g.nodes.splice.apply(g.nodes, [0, g.nodes.length].concat(K.snap.nodes)); g.edges.splice.apply(g.edges, [0, g.edges.length].concat(K.snap.edges)); }
+            if (K.applied && K.applied.length) K.ont = K.applied.concat(K.ont);
+            for (var i = D.CLOG.length - 1; i >= 0; i--) if (D.CLOG[i].layer === l && D.CLOG[i].v === 'Unpublished' && D.CLOG[i].obj !== 'Ontology') D.CLOG.splice(i, 1);
+            K.chg = []; K.snap = null; K.docs = null; K.applied = null; K.st = 'published'; KC.sel = null; window.KCISSUES(); APP.refreshChrome(); U.toast('Result cancelled'); draw(); } });
           return;
         }
         if (e.target.closest('[data-kcsave]')) {

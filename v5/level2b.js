@@ -228,7 +228,7 @@
           '<div class="xs faint cc-meta"><span class="mono">' + L.docCode(d) + '</span><span>Source: ' + esc(d.src) + '</span><span>Updated by ' + esc(U.user(d.by).name) + ' · ' + window.UPF(d.updated) + '</span></div></div>' +
           '<div class="cc-st">' + (d.draft ? U.st('Draft', 'Draft ' + d.ver.replace(' draft', '')) : d.status === 'Published' ? U.st('Published', pubV + ' In use') : U.st(d.status, d.status === 'Review' ? 'Review chunks' : d.status)) + '<a class="btn btn-sm" href="#kb-' + k.id + '-doc-' + d.id + '">' + I('ext') + 'Open document</a></div></div>' +
           '<div class="tabs" role="tablist">' + [['parsed', 'Parsed content', ''], ['chunks', 'Chunks', d.chunks ? ch.length : '']].map(function (t) { return '<button type="button" role="tab" data-ctb="' + t[0] + '" aria-selected="' + (CT === t[0]) + '">' + t[1] + (t[2] !== '' ? ' <span class="cnt-chip">' + t[2] + '</span>' : '') + '</button>'; }).join('') + '</div></section>' +
-          (d.chunks ? '<div class="cc-note">' + I('alert') + '<span class="sm">' + notes[CT] + '</span></div><div data-ctab></div>' : '<div class="panel empty"><b>' + (d.status === 'Failed' ? 'Processing failed' : 'Not processed yet') + '</b><span class="sm">' + (d.status === 'Failed' ? 'There is no content to check. Reprocess the document first.' : 'Parsed content and chunks appear when processing finishes.') + '</span><a class="btn btn-sm" href="#kb-' + k.id + '-construction">Open Construction</a></div>') +
+          (d.chunks ? '<div class="cc-note">' + I('alert') + '<span class="sm">' + notes[CT] + '</span></div><div data-ctab></div>' : '<div class="panel empty"><b>' + (d.status === 'Failed' ? 'Processing failed' : d.status === 'Cancelled' ? 'Processing cancelled' : 'Not processed yet') + '</b><span class="sm">' + (d.status === 'Failed' ? 'There is no content to check. Reprocess the document first.' : d.status === 'Cancelled' ? 'The result was cancelled. Reprocess the document to start again.' : 'Parsed content and chunks appear when processing finishes.') + '</span><a class="btn btn-sm" href="#kb-' + k.id + '-construction">Open Construction</a></div>') +
           (d.chunks ? bar(d, pubV, nch) : '');
         if (d.chunks) tab(d);
       }
@@ -248,7 +248,7 @@
         } else if (d.status === 'Review') {
           ico = '<span class="ico-sq warn">' + I('alert') + '</span>';
           txt = '<b>Review chunks</b> · Validate, processing and chunking finished. Check the chunks, then confirm to run indexing and the lexical graph.' + (nch ? ' · ' + nch + ' edit' + (nch > 1 ? 's' : '') : '');
-          if (can) btns = chg + '<button type="button" class="btn btn-p btn-sm" data-ccconf>' + I('check') + 'Confirm chunks</button>';
+          if (can) btns = chg + '<button type="button" class="btn btn-sm" data-cccancel>Cancel</button><button type="button" class="btn btn-p btn-sm" data-ccconf>' + I('check') + 'Confirm chunks</button>';
         } else if (d.draft) {
           ico = '<span class="ico-sq warn">' + I('edit') + '</span>';
           txt = '<b>Draft ' + dv + '</b> · ' + nch + ' change' + (nch > 1 ? 's' : '') + ' not run · <span class="muted">' + pubV + ' is in use</span>';
@@ -395,6 +395,10 @@
           return;
         }
         if (e.target.closest('[data-cclex]')) { window.KCDOC(d.id, 'lex'); location.hash = 'kb-' + k.id + '-correction'; return; }
+        if (e.target.closest('[data-cccancel]')) {
+          U.confirm({ title: 'Cancel this result?', text: 'The chunks from this processing run are dropped and the document is not indexed. Reprocess the document to start again.', ok: 'Cancel result', danger: true, fn: function () { delete CDR[d.id]; d.status = 'Cancelled'; d.chunks = 0; d.cstage = ''; CSEL = null; U.toast('Result cancelled'); APP.refreshChrome(); draw(); } });
+          return;
+        }
         if (e.target.closest('[data-ccconf]')) {
           U.confirm({ title: 'Confirm chunks?', text: 'A job runs indexing (embedding, search index) and the lexical graph (document structure, cross-document links) in parallel. You then review the Lexical layer in Knowledge Correction before it is published.', ok: 'Confirm and run', fn: function () {
             if (CDR[d.id]) { CPUB[d.id] = CDR[d.id].chunks; PPUB[d.id] = CDR[d.id].parse; delete CDR[d.id]; }
