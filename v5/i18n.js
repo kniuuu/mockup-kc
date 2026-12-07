@@ -1731,7 +1731,18 @@
 "There is no earlier version to compare.": "Không có phiên bản trước để so sánh.",
 "Search, Q&A and APIs switch to": "Tìm kiếm, Hỏi đáp và API chuyển sang",
 "right away. You can restore": "ngay. Bạn có thể khôi phục",
-"Processing status": "Trạng thái xử lý"
+"Processing status": "Trạng thái xử lý",
+"Uploads": "Tải lên",
+"Compare with…": "So sánh với…",
+"Expand all": "Mở rộng tất cả",
+"Collapse all": "Thu gọn tất cả",
+"Version details": "Chi tiết phiên bản",
+"Used by": "Đang dùng bởi",
+"Explorer, the APIs and Evaluation": "Explorer, API và Đánh giá",
+"Not in use": "Không sử dụng",
+"read only": "chỉ đọc",
+"Knowledge Graph changes": "Thay đổi Knowledge Graph",
+"Changes in this version": "Thay đổi trong phiên bản"
 };
   var keys = Object.keys(VI).sort(function (a, b) { return b.length - a.length; });
   /* word boundaries only where a phrase starts or ends with a letter or digit */

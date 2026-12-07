@@ -10,8 +10,8 @@
   window.L2U = { unpub: unpub, upload: function (k) { upload(k); }, docs: docs, canEdit: canEdit, head: head, srcFilter: function (st) { SF.q = SF.st = SF.by = SF.from = SF.to = ''; SF.proc = st; PAGER.src = 1; }, cTab: function (t) { CTAB = t; } };
 
   /* ---------- publish (header action): every unpublished change with its diff, then the release note ---------- */
-  var PBI = { Relationship: 'link', Document: 'file', Entity: 'graph', Metadata: 'tag', Ontology: 'branch', Chunks: 'layers', Version: 'cal' };
-  var PBCAT = [['all', 'All'], ['mod', 'Edited'], ['up', 'Uploaded'], ['add', 'Added'], ['del', 'Deleted']];
+  var PBI = { Relationship: 'link', Document: 'file', Chunk: 'layers', Entity: 'graph', Metadata: 'tag', Ontology: 'branch', Chunks: 'layers', Version: 'cal' };
+  var PBCAT = [['all', 'All'], ['mod', 'Edited'], ['up', 'Uploads'], ['add', 'Added'], ['del', 'Deleted']];
   function pbCat(c) { return c.act === 'Uploaded' ? 'up' : c.act === 'Added' ? 'add' : c.act === 'Deleted' || c.act === 'Removed' ? 'del' : 'mod'; }
   function pbSt(c) { var t = pbCat(c); return t === 'up' || t === 'add' ? 'Added' : t === 'del' ? 'Deleted' : 'Modified'; }
   /* what changed: c.diff when the change recorded it, otherwise built from what the change log knows */
@@ -56,6 +56,7 @@
   function pbBody(k, c, mode, from, to) {
     var x = pbDiff(k, c), st = pbSt(c);
     if (x.kind === 'new') return pbNew(k, x);
+    if (x.kind === 'text' && st !== 'Modified') x = { kind: 'fields', rows: x.secs };
     if (st === 'Deleted') return '<div class="pbd-gone">' + I('trash') + '<span><b>Deleted in ' + to + '</b> · Shown as it is in ' + from + '.</span></div>' + pbFields(x.rows, 'unified');
     if (st === 'Added') return '<div class="pbd-new">' + I('plus') + '<span><b>Added in ' + to + '</b> · There is no earlier version to compare.</span></div>' + pbFields(x.rows, 'unified');
     var tri = c.obj === 'Relationship' && x.kind === 'fields' && x.rows.length >= 3 ? function (i) { return '<div class="pbd-tri">' + [0, 1, 2].map(function (j) { var v = x.rows[j][i], o = x.rows[j][3 - i]; return '<span class="' + (v !== o ? (i === 1 ? 'is-b' : 'is-a') : '') + '">' + esc(v) + '</span>'; }).join(I('arrowr')) + '</div>'; } : null;
@@ -711,7 +712,7 @@
   }
 
   /* ---------- Versions ---------- */
-  var VTAB = 'timeline', VSEL = null, VF = { q: '', obj: '', by: '' };
+  var VTAB = 'timeline', VSEL = null, VF = { q: '', obj: '', by: '' }, VOPEN = { kg: true, chg: true, det: false };
   /* ----- KB version helpers: components, processing and compare, in the same format as the document history ----- */
   var KGOBJ = { Entity: 1, Relationship: 1, Triple: 1, 'Entity type': 1, 'Relationship type': 1, Graph: 1, Ontology: 1 };
   function vcomp(v, chg) {
@@ -752,19 +753,26 @@
           var cnt = { Add: 0, Edit: 0, Delete: 0 }; chg.forEach(function (c) { cnt[c[0]] = (cnt[c[0]] || 0) + 1; });
           var cur = sel.st === 'Current', comp = vcomp(sel, chg), kg = chg.filter(function (c) { return KGOBJ[c[2]]; });
           var at0 = new Date(sel.at).getTime();
-          body.innerHTML = '<div class="split l vsplit"><section class="panel" style="padding:8px"><div class="panel-h" style="padding:6px 8px 10px"><h2 class="sec grow">Version history</h2></div><ol class="tl">' + vs.map(function (v) {
-            return '<li class="' + (v === sel ? 'is-sel ' : '') + (v.st === 'Current' ? 'is-cur' : '') + '"><span class="pt"></span><button type="button" data-vs="' + v.v + '"><span class="row wrap" style="gap:6px"><b class="mono" style="font-size:13px">' + v.v + '</b><span class="xs faint">· ' + gi(v) + '</span>' + U.st('Published') + (v.st === 'Current' ? '<span class="xs muted">Current</span>' : '') + '</span><span class="xs faint">' + window.UPF(v.at) + ' · ' + esc(U.user(v.by).name) + '</span><span class="sm">' + esc(v.note) + '</span></button></li>';
+          var ACT = { Add: 'Added', Edit: 'Edited', Delete: 'Deleted' }, PILL = { Add: 'ok', Edit: '', Delete: 'err' };
+          function sec(key, title, n, inner) { return '<details class="vsec" data-vsec="' + key + '"' + (VOPEN[key] ? ' open' : '') + '><summary><span class="vsec-c">' + I('chevr') + '</span><span class="vsec-t">' + title + '</span>' + (n != null ? '<span class="cnt-chip">' + n + '</span>' : '') + '</summary><div class="vsec-b">' + inner + '</div></details>'; }
+          var stat = function (lbl, v) { return '<span class="vstat"><b>' + esc(v) + '</b> ' + lbl + '</span>'; };
+          var kgRows = kg.map(function (c) {
+            var ba = /^(.*?):\s*(.+?)\s*→\s*(.+)$/.exec(c[1]);
+            return '<div class="vrow"><span class="pill ' + (PILL[c[0]] || '') + '">' + (ACT[c[0]] || c[0]) + '</span><div class="grow" style="min-width:0"><div class="sm">' + esc(ba ? ba[1] : c[1]) + '</div><div class="xs faint">' + esc(c[2]) + (ba ? ' · <del>' + esc(ba[2]) + '</del> → <ins>' + esc(ba[3]) + '</ins>' : '') + '</div></div>' + (c[3] ? '<span class="mono xs faint">' + c[3] + '</span>' : '') + '</div>';
+          }).join('');
+          var chRows = chg.map(function (c, i) { return '<div class="vrow"><span class="pill ' + (PILL[c[0]] || '') + '">' + (ACT[c[0]] || c[0]) + '</span><div class="grow" style="min-width:0"><div class="sm">' + esc(c[1]) + '</div><div class="xs faint">' + esc(c[2]) + ' · ' + esc(U.user(sel.by).name) + ' · ' + window.UPF(new Date(at0 - (i + 1) * 9 * 60000).toISOString()) + '</div></div></div>'; }).join('');
+          body.innerHTML = '<div class="split l vsplit"><section class="panel" style="padding:8px"><div class="panel-h" style="padding:6px 8px 10px"><h2 class="sec grow">Version history</h2></div><ol class="tl vtl">' + vs.map(function (v) {
+            return '<li class="' + (v === sel ? 'is-sel ' : '') + (v.st === 'Current' ? 'is-cur' : '') + '"><span class="pt"></span><button type="button" data-vs="' + v.v + '"><span class="row" style="gap:8px"><b class="mono" style="font-size:13px">' + v.v + '</b>' + (v.st === 'Current' ? '<span class="pill ok">Current</span>' : '') + '<span class="grow"></span><span class="xs faint">' + U.rel(v.at) + '</span></span><span class="sm vtl-n">' + esc(v.note) + '</span></button></li>';
           }).join('') + '</ol></section>' +
-            '<section class="panel"><div class="panel-h" style="flex-wrap:wrap"><div class="grow"><h2 class="sec">Version ' + sel.v + '</h2><div class="xs faint">' + window.UPF(sel.at) + ' · ' + esc(U.user(sel.by).name) + '</div></div>' + U.st('Published', cur ? 'Published · Current' : 'Published') + '</div>' +
-            '<div class="panel-b" style="display:flex;flex-direction:column;gap:16px"><p style="margin:0">' + esc(sel.note) + '</p>' +
-            '<dl class="dl" style="grid-template-columns:150px 1fr"><dt>Changed components</dt><dd>' + comp.join(', ') + '</dd><dt>Processed</dt><dd>' + esc(vproc(comp)) + '</dd><dt>Published graph</dt><dd><span class="mono">' + gi(sel) + '</span> <span class="xs faint">· documents ' + esc(sel.ch.docs) + ' · entities ' + esc(sel.ch.ents) + ' · relationships ' + esc(sel.ch.rels) + '</span></dd></dl>' +
-            '<p class="xs faint" style="margin:-6px 0 0">' + (cur ? 'This version is used by Explorer, the APIs and Evaluation. ' : '') + 'Published versions are read only. Edit in Quality to create the next version.</p>' +
-            (kg.length ? '<div><h3 class="sub" style="margin-bottom:8px">Knowledge Graph changes · ' + sel.v + ' · ' + gi(sel) + '</h3><div class="tbl-wrap" style="border:1px solid var(--line);border-radius:10px"><table class="tbl"><thead><tr><th>Object</th><th>Change</th><th>Before</th><th>After</th><th>Evidence</th></tr></thead><tbody>' + kg.map(function (c) {
-              var ba = /^(.*?):\s*(.+?)\s*→\s*(.+)$/.exec(c[1]);
-              return '<tr><td style="min-width:200px"><div>' + esc(ba ? ba[1] : c[1]) + '</div><div class="xs faint">' + esc(c[2]) + '</div></td><td><span class="pill ' + ({ Add: 'ok', Edit: 'info', Delete: 'err' }[c[0]] || '') + '">' + ({ Add: 'Added', Edit: 'Edited', Delete: 'Deleted' }[c[0]] || c[0]) + '</span></td><td class="sm muted">' + (ba ? esc(ba[2]) : c[0] === 'Add' ? '—' : '<span class="faint">' + esc(gi(vs[vs.indexOf(sel) + 1] || sel)) + '</span>') + '</td><td class="sm">' + (ba ? esc(ba[3]) : c[0] === 'Delete' ? '—' : '<span class="faint">' + gi(sel) + '</span>') + '</td><td><span class="mono xs">' + (c[3] || '—') + '</span></td></tr>';
-            }).join('') + '</tbody></table></div></div>' : '') +
-            (vs.length > 1 ? '<div class="row wrap" style="gap:8px"><span class="sm muted">Compare with</span><select class="sel sel-sm" id="kv-cmp" aria-label="Compare with version"><option value="">Choose a version…</option>' + vs.filter(function (v) { return v !== sel; }).map(function (v) { return '<option>' + v.v + '</option>'; }).join('') + '</select><span class="grow"></span><a class="btn btn-sm" href="#kb-' + k.id + '-playground">' + I('compass') + 'Open Explorer</a>' + (!cur && canEdit(k) ? '<button type="button" class="btn btn-sm" data-vrestore="' + sel.v + '">' + I('undo') + 'Restore this version</button>' : '') + '</div>' : '') +
-            '<div><h3 class="sub" style="margin-bottom:6px">Changes in this version (' + chg.length + ')</h3>' + (chg.length ? '<div class="list" style="border:1px solid var(--line);border-radius:10px">' + chg.map(function (c, i) { return '<div class="li" style="padding:9px 12px;flex-direction:column;align-items:flex-start;gap:2px"><span class="sm"><span class="muted">' + ({ Add: 'Added', Edit: 'Edited', Delete: 'Deleted' }[c[0]] || c[0]) + '</span> ' + esc(c[1]) + '</span><span class="xs faint">' + esc(c[2]) + ' · ' + esc(U.user(sel.by).name) + ' · ' + window.UPF(new Date(at0 - (i + 1) * 9 * 60000).toISOString()) + '</span></div>'; }).join('') + '</div>' : '<p class="sm muted" style="margin:0">No itemised changes for this version.</p>') + '<a class="lnk sm" style="display:inline-block;margin-top:8px" href="#kb-' + k.id + '-versions" data-vlog>Open in change log</a></div></div></section></div>';
+            '<section class="panel"><div class="panel-h vhd"><div class="grow" style="min-width:0"><div class="row" style="gap:8px"><h2 class="sec">Version ' + sel.v + '</h2>' + (cur ? '<span class="pill ok">Current</span>' : '') + '</div><div class="xs faint">' + window.UPF(sel.at) + ' · ' + esc(U.user(sel.by).name) + '</div></div>' +
+            (vs.length > 1 ? '<select class="sel sel-sm" id="kv-cmp" aria-label="Compare with version"><option value="">Compare with…</option>' + vs.filter(function (v) { return v !== sel; }).map(function (v) { return '<option>' + v.v + '</option>'; }).join('') + '</select>' : '') +
+            '<a class="btn btn-g btn-i btn-sm" href="#kb-' + k.id + '-playground" title="Open Explorer" aria-label="Open Explorer">' + I('compass') + '</a>' + (!cur && canEdit(k) ? '<button type="button" class="btn btn-sm" data-vrestore="' + sel.v + '">' + I('undo') + 'Restore</button>' : '') + '</div>' +
+            '<div class="panel-b vbody"><p class="vnote">' + esc(sel.note) + '</p><div class="vstats">' + stat('documents', sel.ch.docs) + stat('entities', sel.ch.ents) + stat('relationships', sel.ch.rels) + '<span class="grow"></span><button type="button" class="btn btn-g btn-sm" data-vall>' + (VOPEN.kg && VOPEN.chg && VOPEN.det ? 'Collapse all' : 'Expand all') + '</button></div>' +
+            (kg.length ? sec('kg', 'Knowledge Graph changes', kg.length, kgRows) : '') +
+            sec('chg', 'Changes in this version', chg.length, (chg.length ? chRows : '<p class="sm muted" style="margin:0;padding:10px 12px">No itemised changes for this version.</p>') + '<a class="lnk xs vlog" href="#kb-' + k.id + '-versions" data-vlog>Open in change log</a>') +
+            sec('det', 'Version details', null, '<dl class="dl" style="grid-template-columns:150px 1fr;padding:10px 12px"><dt>Changed components</dt><dd>' + comp.join(', ') + '</dd><dt>Processed</dt><dd>' + esc(vproc(comp)) + '</dd><dt>Published graph</dt><dd><span class="mono">' + gi(sel) + '</span></dd><dt>Used by</dt><dd>' + (cur ? 'Explorer, the APIs and Evaluation' : 'Not in use') + ' · read only</dd></dl>') +
+            '</div></section></div>';
+          body.querySelectorAll('[data-vsec]').forEach(function (d) { d.addEventListener('toggle', function () { VOPEN[d.getAttribute('data-vsec')] = d.open; var all = body.querySelector('[data-vall]'); if (all) all.textContent = VOPEN.kg && VOPEN.chg && VOPEN.det ? 'Collapse all' : 'Expand all'; }); });
           var cs = body.querySelector('#kv-cmp'); if (cs) cs.onchange = function (e) { if (e.target.value) vcompare(sel, vs.filter(function (v) { return v.v === e.target.value; })[0], gi, MAP); e.target.value = ''; };
         } else {
           var q = VF.q.toLowerCase(), list = D.CLOG.filter(function (c) { return k.id === 'credit' && (!q || c.target.toLowerCase().indexOf(q) !== -1) && (!VF.obj || c.obj === VF.obj) && (!VF.by || c.by === VF.by); });
@@ -783,6 +791,7 @@
         if ((b = e.target.closest('[data-vt]'))) { VTAB = b.getAttribute('data-vt'); draw(); return; }
         if (e.target.closest('[data-vlog]')) { VTAB = 'log'; VF.obj = ''; draw(); return; }
         if ((b = e.target.closest('[data-vs]'))) { VSEL = b.getAttribute('data-vs'); draw(); return; }
+        if (e.target.closest('[data-vall]')) { var on = !(VOPEN.kg && VOPEN.chg && VOPEN.det); VOPEN.kg = VOPEN.chg = VOPEN.det = on; draw(); return; }
         if ((b = e.target.closest('[data-vrestore]'))) {
           var v = b.getAttribute('data-vrestore'), next = bump(k.ver);
           U.confirm({ title: 'Restore ' + v + '?', text: 'ECP publishes the content of ' + v + ' as a new version ' + next + '. Current and newer versions stay in the history.', ok: 'Restore as ' + next, fn: function () {

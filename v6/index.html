@@ -360,6 +360,26 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 2px; border-radi
 .tl li > button:hover { background: var(--hover); }
 .tl li.is-sel > button { background: var(--accent-soft); }
 .tl .pt { position: absolute; left: 0; top: 14px; width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--line-2); background: var(--surface); }
+.vtl li > button { gap: 4px; }
+.vtl-n { color: var(--fg-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.vhd { flex-wrap: wrap; gap: 8px; }
+.vbody { display: flex; flex-direction: column; gap: 12px; }
+.vnote { margin: 0; }
+.vstats { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; padding-bottom: 4px; }
+.vstat { font-size: 12.5px; color: var(--fg-3); } .vstat b { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+.vsec { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.vsec > summary { display: flex; align-items: center; gap: 8px; padding: 10px 12px; cursor: pointer; list-style: none; user-select: none; }
+.vsec > summary::-webkit-details-marker { display: none; }
+.vsec > summary:hover { background: var(--hover); }
+.vsec-c { display: inline-flex; color: var(--fg-3); } .vsec-c .i { width: 15px; height: 15px; transition: transform .15s; }
+.vsec[open] .vsec-c .i { transform: rotate(90deg); }
+.vsec-t { font-weight: 500; font-size: 13.5px; }
+.vsec-b { border-top: 1px solid var(--line); max-height: 360px; overflow-y: auto; }
+.vrow { display: flex; align-items: flex-start; gap: 10px; padding: 9px 12px; border-top: 1px solid var(--line); }
+.vrow:first-child { border-top: 0; }
+.vrow .pill { flex: none; min-width: 64px; justify-content: center; }
+.vrow del { color: var(--err); } .vrow ins { color: var(--ok); text-decoration: none; }
+.vlog { display: inline-block; padding: 8px 12px 10px; }
 .tl li.is-cur .pt { border-color: var(--accent); background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 
 /* notifications */
@@ -930,9 +950,9 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 2px; border-radi
 .pbx-bar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; background: var(--info-soft); color: var(--fg); flex: none; }
 .pbx-bar > .i { color: var(--info); flex: none; }
 .pbx-bar .ver.is-to { background: var(--surface); color: var(--accent-ink); font-weight: 600; }
-.pbx-main { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 16px; flex: 1; min-height: 0; }
+.pbx-main { display: grid; grid-template-columns: 370px minmax(0, 1fr); gap: 16px; flex: 1; min-height: 0; }
 .pbx-l, .pbx-r { border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
-.pbx-tabs { padding: 0 12px; flex: none; overflow-x: auto; }
+.pbx-tabs { padding: 0 12px; flex: none; overflow-x: auto; gap: 14px; } .pbx-tabs button { font-size: 13px; gap: 4px; }
 .pbx-list { flex: 1; min-height: 0; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
 .pbx-it { display: flex; gap: 10px; align-items: flex-start; width: 100%; text-align: left; padding: 10px; border: 1px solid transparent; border-radius: 10px; background: none; cursor: pointer; color: var(--fg); font: inherit; }
 .pbx-it:hover { background: var(--hover); }

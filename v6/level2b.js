@@ -302,11 +302,11 @@
       function into(sel, box) { var el = main.querySelector(sel), b = main.querySelector(box); if (el && b) b.scrollTop = el.offsetTop - b.offsetTop - 12; }
       function pick(id, from) { CSEL = id; var d = cur(); segs(d); cards(d); if (from !== 'seg') into('[data-ps="' + id + '"]', '[data-sbox]'); if (from !== 'card') into('[data-ck="' + id + '"]', '[data-cbox]'); }
       /* every edit goes into the document's draft and the KB change log */
-      function change(d, act, obj, target, msg) {
+      function change(d, act, obj, target, msg, diff) {
         if (!d.draft && d.status !== 'Review') { d.draft = true; d.status = 'Draft'; d.ver = 'v' + (parseInt(d.ver.match(/\d+/)[0], 10) + 1) + ' draft'; }
         d.updated = D.NOW.toISOString(); d.by = D.ME;
         CDR[d.id].log.unshift({ act: act, obj: obj, target: target, at: D.NOW.toISOString() });
-        D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: act, obj: obj, target: d.name + ' · ' + target, v: 'Unpublished' });
+        D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: act, obj: obj, target: d.name + ' · ' + target, v: 'Unpublished', diff: diff || null });
         U.toast(msg + (d.status === 'Review' ? ' saved' : ' saved to draft')); APP.refreshChrome(); draw();
       }
       function open(d) { if (!CDR[d.id]) CDR[d.id] = { chunks: chunksOf(d).map(function (c) { return Object.assign({}, c); }), parse: Object.assign({}, parseOf(d)), log: [] }; return CDR[d.id]; }
@@ -321,7 +321,7 @@
             x.h = sc.querySelector('#ck-h').value.trim(); x.t = sc.querySelector('#ck-t').value.trim(); x.p = +sc.querySelector('#ck-p').value || 1; x.tok = toks(x.t);
             if (add) { var at = dr.chunks.map(function (y) { return y.id; }).indexOf(CSEL); dr.chunks.splice(at < 0 ? dr.chunks.length : at + 1, 0, x); CSEL = x.id; }
             if (add) audit(d, 'Added', x.id, 'New chunk', '', x.h + ' · ' + x.t); else if (b0 !== x.h + ' · ' + x.t) audit(d, 'Edited', x.id, 'Title or content', b0, x.h + ' · ' + x.t); else audit(d, 'Edited', x.id, 'Page', '', '');
-            change(d, add ? 'Added' : 'Edited', 'Chunk', x.id, add ? x.id + ' added,' : x.id);
+            change(d, add ? 'Added' : 'Edited', 'Chunk', x.id, add ? x.id + ' added,' : x.id, { kind: 'text', secs: [[x.id + ' · ' + x.h, b0, x.h + ' · ' + x.t]] });
           } }],
           mount: function (sc) { var t = sc.querySelector('#ck-t'); t.addEventListener('input', function () { sc.querySelector('[data-cktok]').textContent = toks(t.value || ' ') + ' tokens'; }); } });
       }
@@ -408,7 +408,7 @@
         if ((b = e.target.closest('[data-cke]'))) return chunkDlg(d, byId(b.getAttribute('data-cke')));
         if ((b = e.target.closest('[data-ckx]'))) {
           var cid = b.getAttribute('data-ckx');
-          U.confirm({ title: 'Delete ' + cid + '?', text: 'The chunk is removed from search when you publish this version. Its text stays in the parse result.', ok: 'Delete', danger: true, fn: function () { var dr = open(d), gone = dr.chunks.filter(function (x) { return x.id === cid; })[0]; audit(d, 'Deleted', cid, 'Chunk removed', gone ? gone.h + ' · ' + gone.t : '', ''); dr.chunks = dr.chunks.filter(function (x) { return x.id !== cid; }); if (CSEL === cid) CSEL = null; change(d, 'Deleted', 'Chunk', cid, cid + ' deleted,'); } });
+          U.confirm({ title: 'Delete ' + cid + '?', text: 'The chunk is removed from search when you publish this version. Its text stays in the parse result.', ok: 'Delete', danger: true, fn: function () { var dr = open(d), gone = dr.chunks.filter(function (x) { return x.id === cid; })[0]; audit(d, 'Deleted', cid, 'Chunk removed', gone ? gone.h + ' · ' + gone.t : '', ''); dr.chunks = dr.chunks.filter(function (x) { return x.id !== cid; }); if (CSEL === cid) CSEL = null; change(d, 'Deleted', 'Chunk', cid, cid + ' deleted,', gone ? { kind: 'text', secs: [[cid + ' · ' + gone.h, gone.t, '']] } : null); } });
           return;
         }
         if ((b = e.target.closest('[data-ps]'))) { pick(b.getAttribute('data-ps'), 'seg'); return; }
