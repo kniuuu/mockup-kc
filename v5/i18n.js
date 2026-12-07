@@ -1655,7 +1655,8 @@
 "Processing cancelled": "Đã hủy xử lý",
 "The result was cancelled. Reprocess the document to start again.": "Kết quả đã bị hủy. Xử lý lại tài liệu để bắt đầu lại.",
 "The chunks from this processing run are dropped and the document is not indexed. Reprocess the document to start again.": "Các chunk của lần xử lý này bị loại bỏ và tài liệu không được lập chỉ mục. Xử lý lại tài liệu để bắt đầu lại.",
-"The result of the job is dropped. The graph stays at": "Kết quả của job bị loại bỏ. Đồ thị vẫn giữ ở"
+"The result of the job is dropped. The graph stays at": "Kết quả của job bị loại bỏ. Đồ thị vẫn giữ ở",
+"Click a node or relationship to edit it": "Bấm vào node hoặc quan hệ để sửa"
 };
   var keys = Object.keys(VI).sort(function (a, b) { return b.length - a.length; });
   /* word boundaries only where a phrase starts or ends with a letter or digit */

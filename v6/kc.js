@@ -191,12 +191,35 @@
     var gn = g.nodes.filter(function (n) { return ids[n.id] || (!q && !KC.doc); }), present = {};
     gn.forEach(function (n) { present[tn(l, n)] = (present[tn(l, n)] || 0) + 1; });
     var STRUCT = { has_section: 1, has_chunk: 1, next_chunk: 1 };
-    var pv = preview(gn.map(function (n) { return { id: n.id, n: n.n, k: tk(l, tn(l, n)) + (missing(l, n).length && l === 'sem' ? ' is-warn' : ''), x: n.x, y: n.y, r: l === 'lex' && n.type === 'Chunk' ? 7 : 10 }; }),
-      es.map(function (e) { return { id: e.id, s: e.s, o: e.o, r: STRUCT[e.r] && !(sel && sel.id === e.id) ? '' : e.r }; }), sel, { onSelect: function (t, id) { KC.sel = { t: t, id: id }; redraw(); } });
+    var pn = gn.map(function (n) { return { id: n.id, n: n.n, k: tk(l, tn(l, n)) + (missing(l, n).length && l === 'sem' ? ' is-warn' : ''), x: n.x, y: n.y, r: l === 'lex' && n.type === 'Chunk' ? 7 : 10 }; }),
+      pe = es.map(function (e) { return { id: e.id, s: e.s, o: e.o, r: STRUCT[e.r] && !(sel && sel.id === e.id) ? '' : e.r }; });
+    var pv = preview(pn, pe, sel, { onSelect: function (t, id) { KC.sel = { t: t, id: id }; redraw(); } });
+    var leg = legend(Object.keys(present).map(function (t) { return [t, tk(l, t), present[t]]; }));
+    /* expanded graph: same selection as the card; on the semantic layer a click opens the matching edit drawer */
+    function bigFill() {
+      if (!KBIG || !KBIG.el.isConnected) { KBIG = null; return; }
+      var bp = preview(pn, pe, sel, { onSelect: function (t, id) {
+        KC.sel = { t: t, id: id }; redraw();
+        if (l !== 'sem' || !ed) return;
+        if (t === 'n') return entityDlg(k, l, id, redraw);
+        var e0 = G(l).edges.filter(function (x) { return x.id === id; })[0]; if (e0 && canE(l, ed, e0)) relDlg(k, l, { id: id }, redraw);
+      } });
+      var m = KBIG.el.querySelector('.modal-b');
+      KBIG.el.querySelector('.modal-h p').textContent = gn.length + ' entities · ' + es.length + ' relationships' + (l === 'sem' && ed ? ' · Click a node or relationship to edit it' : '');
+      m.innerHTML = '<div class="kc-big pgx"><div class="pgx-main"><div>' + bp.html + leg + '</div><div class="pgx-det">' + detail(k, l, ed) + '</div></div></div>'; bp.mount(m);
+      m.onclick = function (e) {
+        var b;
+        if ((b = e.target.closest('[data-kee]'))) return relDlg(k, l, { id: b.getAttribute('data-kee'), xdoc: l === 'lex' }, redraw);
+        if ((b = e.target.closest('[data-kar]'))) return relDlg(k, l, { subject: b.getAttribute('data-kar') }, redraw);
+        if ((b = e.target.closest('[data-ken]'))) return entityDlg(k, l, b.getAttribute('data-ken'), redraw);
+        if ((b = e.target.closest('[data-kgo]'))) { KC.sel = { t: 'n', id: b.getAttribute('data-kgo') }; redraw(); return; }
+        if (e.target.closest('[data-kdx]')) { KC.sel = null; redraw(); }
+      };
+    }
     body.innerHTML = tb + '<div class="kc-split"><section class="panel kc-tp"><div class="cc-ph"><b class="grow">Triples <span class="cnt-chip">' + es.length + '</span></b></div><div class="kc-tbl">' +
       (KC.doc && !es.length && !q ? '<div class="empty"><b>No ' + LAYERS[l].toLowerCase() + ' graph for this document yet</b><span class="sm">' + esc(L.docName(KC.doc)) + ' has not been through this pipeline, or nothing was found.</span><button type="button" class="btn btn-sm" data-kcall>Show all documents</button></div>'
         : '<table class="tbl"><thead><tr><th>Subject</th><th>Relationship</th><th>Object</th><th>Source</th><th><span class="sr">Actions</span></th></tr></thead><tbody>' + (rows || '<tr><td colspan="5"><div class="empty sm">No triples match.</div></td></tr>') + '</tbody></table>') + '</div></section>' +
-      '<aside class="panel kc-gp"><div class="cc-ph"><b class="grow">Graph preview</b><span class="xs faint">' + gn.length + ' entities · ' + es.length + ' relationships</span><button type="button" class="btn btn-g btn-i btn-sm" data-kexp aria-label="Expand graph" title="Expand">' + I('ext') + '</button></div><div class="kc-gb">' + pv.html + legend(Object.keys(present).map(function (t) { return [t, tk(l, t), present[t]]; })) + '</div><div class="kc-det">' + detail(k, l, ed) + '</div></aside></div>';
+      '<aside class="panel kc-gp"><div class="cc-ph"><b class="grow">Graph preview</b><span class="xs faint">' + gn.length + ' entities · ' + es.length + ' relationships</span><button type="button" class="btn btn-g btn-i btn-sm" data-kexp aria-label="Expand graph" title="Expand">' + I('ext') + '</button></div><div class="kc-gb">' + pv.html + leg + '</div><div class="kc-det">' + detail(k, l, ed) + '</div></aside></div>';
     pv.mount(body);
     var qi = body.querySelector('#kc-q'); qi.addEventListener('input', function (e) { KC.q = e.target.value; redraw(); var n = document.getElementById('kc-q'); n.focus(); n.setSelectionRange(KC.q.length, KC.q.length); });
     body.querySelector('#kc-d').onchange = function (e) { KC.doc = e.target.value; KC.sel = null; redraw(); };
@@ -211,11 +234,13 @@
       if ((b = e.target.closest('[data-ked]'))) return delTriple(k, l, b.getAttribute('data-ked'), redraw);
       if ((b = e.target.closest('[data-kgo]'))) { KC.sel = { t: 'n', id: b.getAttribute('data-kgo') }; redraw(); return; }
       if (e.target.closest('[data-kdx]')) { KC.sel = null; redraw(); return; }
-      if (e.target.closest('[data-kexp]')) { var big = body.querySelector('.kc-gb').cloneNode(true); var bg = big.querySelector('[data-graph]'); if (bg) U.gzReset(bg); U.modal({ wide: true, title: 'Graph preview · ' + LAYERS[l] + ' layer', sub: gn.length + ' entities · ' + es.length + ' relationships', body: '<div class="kc-big">' + big.innerHTML + '</div>' }); return; }
+      if (e.target.closest('[data-kexp]')) { KBIG = U.modal({ wide: true, title: 'Graph preview · ' + LAYERS[l] + ' layer', sub: ' ', body: '' }); bigFill(); return; }
       if ((b = e.target.closest('[data-ke]'))) { var id = b.getAttribute('data-ke'); KC.sel = KC.sel && KC.sel.id === id ? null : { t: 'e', id: id }; redraw(); }
     };
+    if (KBIG) bigFill();
     var cur = body.querySelector('tr.is-sel'); if (cur) { var box = body.querySelector('.kc-tbl'); if (cur.offsetTop < box.scrollTop + 40 || cur.offsetTop > box.scrollTop + box.clientHeight - 40) box.scrollTop = cur.offsetTop - 80; }
   }
+  var KBIG = null;
   function detail(k, l, ed) {
     var sel = KC.sel; if (!sel) return '<div class="empty sm" style="padding:18px"><span>Select a triple or a node to see its details.</span></div>';
     if (sel.t === 'n') {
