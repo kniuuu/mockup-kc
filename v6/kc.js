@@ -384,6 +384,7 @@
   /* Ontology: two sections (Entity Types, Triple), a compact table and a Detail Inspector beside it; add/edit in drawers */
   function ont(body, k, ed, redraw) {
     var l = KC.layer, O = G(l).ont, q = norm(KC.oq.trim()), sys = l === 'lex', sec = KC.osec, S = KC.osel;
+    ed = ed && !sys; /* Lexical types and triples are defined by the system and cannot be edited */
     var cnt = function (t) { return G(l).edges.filter(function (e) { var s = byId(l, e.s), o = byId(l, e.o); return s && o && e.r === t[1] && tn(l, s) === t[0] && tn(l, o) === t[2]; }).length; };
     var ninst = function (name) { return G(l).nodes.filter(function (n) { return tn(l, n) === name; }).length; };
     var ents = O.ents.filter(function (t) { return !q || norm(t.n).indexOf(q) !== -1; });
@@ -392,7 +393,7 @@
     if (S && S.t === 'tri' && !O.triples[S.i]) S = KC.osel = null;
     var tb = '<div class="toolbar">' + laySel() + '<div class="seg" role="group" aria-label="Ontology section"><button type="button" data-kos="ent" aria-pressed="' + (sec === 'ent') + '">Entity Types <span class="cnt-chip">' + O.ents.length + '</span></button><button type="button" data-kos="tri" aria-pressed="' + (sec === 'tri') + '">Triple <span class="cnt-chip">' + O.triples.length + '</span></button></div>' +
       '<label class="search"><span class="sr">Search by type name</span>' + I('search') + '<input class="inp" id="ko-q" placeholder="Search ' + (sec === 'ent' ? 'entity types' : 'triples') + ' by type name" value="' + esc(KC.oq) + '"></label><span class="grow"></span>' +
-      (ed ? (sec === 'ent' ? '<button type="button" class="btn btn-p" data-koaddn>' + I('plus') + 'Add Entity Type</button>' : '<button type="button" class="btn btn-p" data-koadde>' + I('plus') + 'Add Triple</button>') : '') + '</div>';
+      (ed ? (sec === 'ent' ? '<button type="button" class="btn btn-p" data-koaddn>' + I('plus') + 'Add Entity Type</button>' : '<button type="button" class="btn btn-p" data-koadde>' + I('plus') + 'Add Triple</button>') : sys ? '<span class="pill">' + I('lock') + 'System-defined · read-only</span>' : '') + '</div>';
     var act = function (edAttr, delAttr, label, canDel) { return '<td class="act">' + (ed ? '<button type="button" class="btn btn-g btn-i btn-sm" ' + edAttr + ' aria-label="Edit ' + esc(label) + '" title="Edit">' + I('edit') + '</button>' + (canDel ? '<button type="button" class="btn btn-g btn-i btn-sm" ' + delAttr + ' aria-label="Delete ' + esc(label) + '" title="Delete">' + I('trash') + '</button>' : '') : '') + '</td>'; };
     var table;
     if (sec === 'ent') {
@@ -416,7 +417,7 @@
       (S ? '<div class="kc-det kc-insp">' + inspector(k, l, ed, S, cnt, ninst) + '</div>' : '') +
       '<div class="kc-gb' + (S ? ' is-sub' : '') + '">' + (S ? '<div class="xs faint" style="margin-bottom:6px">Ontology preview</div>' : '') + pv.html + '<div class="kc-leg"><span><i class="lg-line"></i>Triple</span><span><i class="lg-line dash"></i>Inherits from</span><span><span class="tdot k5" style="opacity:.45"></span>Inactive</span></div></div>' +
       (!S ? '<div class="empty sm" style="padding:0 14px 14px"><span>Select ' + (sec === 'ent' ? 'an entity type' : 'a triple') + ' to see its complete details.</span></div>' : '') +
-      (sys ? '<p class="xs faint" style="padding:0 14px 14px">Lexical types are defined by the system. You can add attributes and properties, but not rename or delete them.</p>' : '') + '</aside></div>';
+      (sys ? '<p class="xs faint" style="padding:0 14px 14px">' + I('lock') + ' Lexical entity types and triples are defined by the system and cannot be edited.</p>' : '') + '</aside></div>';
     pv.mount(body);
     var qi = body.querySelector('#ko-q'); qi.addEventListener('input', function (e) { KC.oq = e.target.value; redraw(); var n = document.getElementById('ko-q'); n.focus(); n.setSelectionRange(KC.oq.length, KC.oq.length); });
     function delEnt(nm) {

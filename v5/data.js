@@ -2,15 +2,15 @@
 (function () {
   var NOW = new Date('2026-12-03T18:30:00+07:00');
   var USERS = {
-    nl: { name: 'Nguyễn Lan', email: 'lan.nguyen@msb.com.vn', dept: 'Khối Tín dụng', c: '' },
-    tm: { name: 'Trần Minh', email: 'minh.tran@msb.com.vn', dept: 'Khối Nhân sự', c: 'c2' },
-    lh: { name: 'Lê Hoa', email: 'hoa.le@msb.com.vn', dept: 'Pháp chế & Tuân thủ', c: 'c3' },
-    pm: { name: 'Phạm Mai', email: 'mai.pham@msb.com.vn', dept: 'Khối Bán lẻ', c: 'c4' },
-    hn: { name: 'Hoài Nam', email: 'nam.hoai@msb.com.vn', dept: 'Ngân hàng số', c: 'c2' },
-    vd: { name: 'Vũ Dũng', email: 'dung.vu@msb.com.vn', dept: 'Vận hành', c: 'c3' },
-    bt: { name: 'Bùi Thảo', email: 'thao.bui@msb.com.vn', dept: 'Khối Tín dụng', c: 'c4' },
-    qa: { name: 'Quách An', email: 'an.quach@fecredit.com.vn', dept: 'FE Credit', c: 'c3', ws: 'fe' },
-    dk: { name: 'Đỗ Khánh', email: 'khanh.do@msbs.com.vn', dept: 'MSB Securities', c: 'c4', ws: 'msbs' },
+    nl: { uid: 'U-024518', name: 'Nguyễn Lan', email: 'lan.nguyen@msb.com.vn', dept: 'Khối Tín dụng', c: '' },
+    tm: { uid: 'U-018233', name: 'Trần Minh', email: 'minh.tran@msb.com.vn', dept: 'Khối Nhân sự', c: 'c2' },
+    lh: { uid: 'U-020417', name: 'Lê Hoa', email: 'hoa.le@msb.com.vn', dept: 'Pháp chế & Tuân thủ', c: 'c3' },
+    pm: { uid: 'U-031102', name: 'Phạm Mai', email: 'mai.pham@msb.com.vn', dept: 'Khối Bán lẻ', c: 'c4' },
+    hn: { uid: 'U-027560', name: 'Hoài Nam', email: 'nam.hoai@msb.com.vn', dept: 'Ngân hàng số', c: 'c2' },
+    vd: { uid: 'U-015884', name: 'Vũ Dũng', email: 'dung.vu@msb.com.vn', dept: 'Vận hành', c: 'c3' },
+    bt: { uid: 'U-029341', name: 'Bùi Thảo', email: 'thao.bui@msb.com.vn', dept: 'Khối Tín dụng', c: 'c4' },
+    qa: { uid: 'U-F00412', name: 'Quách An', email: 'an.quach@fecredit.com.vn', dept: 'FE Credit', c: 'c3', ws: 'fe' },
+    dk: { uid: 'U-S00157', name: 'Đỗ Khánh', email: 'khanh.do@msbs.com.vn', dept: 'MSB Securities', c: 'c4', ws: 'msbs' },
     sys: { name: 'System', email: '', dept: '', c: '' }
   };
   /* every user belongs to one workspace; people can only be granted access inside the KB owner's workspace */
@@ -208,11 +208,12 @@
   /* one grant gives one person (Collaborator, full access) or one agent (retrieve only) access to one or more KBs;
      each item is a KB with docs = null for the whole KB (optionally except some documents), or a list of document ids.
      A KB's general access is 'workspace' (everyone in the owner's workspace) or 'restricted'; a document of a workspace KB can be restricted (doc.restrict).
-     Agent grants carry aid (Agent ID), name, idt ('bound' with uid, or 'anon') */
+     Agent grants carry aid (Agent ID), name, idt ('bound' with uid, or 'anon').
+     A person's item carries perm 'edit' (default) or 'view'; agents can only retrieve content */
   var GRANTS = [
     { id: 1, kind: 'user', who: 'bt', items: [{ kb: 'credit', docs: null, except: ['d6'] }, { kb: 'digital', docs: null }], by: 'nl', at: ago(43000) },
-    { id: 2, kind: 'user', who: 'lh', items: [{ kb: 'credit', docs: null }], by: 'nl', at: ago(30000) },
-    { id: 3, kind: 'user', who: 'pm', items: [{ kb: 'credit', docs: ['d1', 'd7'] }, { kb: 'digital', docs: ['d1'] }], by: 'nl', at: ago(9000) },
+    { id: 2, kind: 'user', who: 'lh', items: [{ kb: 'credit', docs: null, perm: 'view' }], by: 'nl', at: ago(30000) },
+    { id: 3, kind: 'user', who: 'pm', items: [{ kb: 'credit', docs: ['d1', 'd7'], perm: 'view' }, { kb: 'digital', docs: ['d1'], perm: 'view' }], by: 'nl', at: ago(9000) },
     { id: 4, kind: 'user', who: 'hn', items: [{ kb: 'credit', docs: ['d4'] }], by: 'bt', at: ago(4400) },
     { id: 5, kind: 'agent', aid: 'AGT-SVC-101', name: 'Credit Copilot', idt: 'bound', uid: 'U-024518', items: [{ kb: 'credit', docs: null }, { kb: 'digital', docs: null }], by: 'nl', at: ago(20000) },
     { id: 6, kind: 'agent', aid: 'AGT-SVC-102', name: 'Contact Center Chatbot', idt: 'anon', items: [{ kb: 'credit', docs: ['d1', 'd2', 'd6'] }, { kb: 'digital', docs: null }], by: 'nl', at: ago(7000) },

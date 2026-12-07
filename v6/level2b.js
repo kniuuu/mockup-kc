@@ -3,6 +3,7 @@
   var D = window.ECP, U = window.UI, I = U.I, esc = U.esc, L = window.L2U, PAGER = window.PAGER;
   function node(id) { return D.NODES.filter(function (n) { return n.id === id; })[0]; }
   function tlabel(n) { return D.TYPES[n.type].label; }
+  function L2docName(id) { var d = (D.DOCS.credit || []).filter(function (x) { return x.id === id; })[0]; return d ? d.name : id; }
   function log(act, obj, target) { D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, act: act, obj: obj, target: target, v: 'Unpublished' }); }
   function unpubN() { return D.CLOG.filter(function (c) { return c.v === 'Unpublished'; }).length; }
   function norm(s) { return String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd'); }
@@ -474,6 +475,8 @@
 
   /* =================== Explorer (API Playground with the published graph focused on the result) =================== */
   var PGF = { ctx: true, off: {} };
+  /* expanded graph of a result: layer, document, surrounding hops, hidden node types, selected node or relationship */
+  var BG = { layer: 'sem', doc: '', hops: 1, off: {}, sel: null };
   var API = 'generate', PQ = {}, PK = 5, PHOP = 2, PGRAPH = true, PRES = {}, PTAB = 'response';
   var STOP = ['la', 'gi', 'nao', 'bao', 'nhieu', 'cho', 'cua', 'do', 'cap', 'co', 'khong', 'va', 'voi', 'nhu', 'duoc', 'trong', 've', 'mot', 'cac', 'nhung', 'ai', 'tu', 'khi'];
   function keys(q) { return norm(q).split(/[^a-z0-9%]+/).filter(function (w) { return w.length > 1 && STOP.indexOf(w) === -1; }); }
@@ -582,7 +585,7 @@
         all.forEach(function (n) { if (PGF.ctx || f[n.id]) cnt[n.type] = (cnt[n.type] || 0) + 1; });
         var ns0 = all.filter(function (n) { return (PGF.ctx || f[n.id]) && !PGF.off[n.type]; }), ids = ns0.map(function (n) { return n.id; });
         var hd = '<div class="panel-h pg-gh"><div class="grow"><h2 class="sec">Published graph</h2><div class="xs faint">' + k.ver + ' · ' + fids.length + ' node' + (fids.length > 1 ? 's' : '') + ' used by this ' + (res.answer ? 'answer' : 'result') + '</div></div>' +
-          '<div class="seg seg-sm" role="group" aria-label="Nodes shown"><button type="button" data-pgf="0" aria-pressed="' + !PGF.ctx + '">Result only</button><button type="button" data-pgf="1" aria-pressed="' + PGF.ctx + '">With context</button></div></div>';
+          '<div class="seg seg-sm" role="group" aria-label="Nodes shown"><button type="button" data-pgf="0" aria-pressed="' + !PGF.ctx + '">Result only</button><button type="button" data-pgf="1" aria-pressed="' + PGF.ctx + '">With context</button></div><button type="button" class="btn btn-g btn-i btn-sm" data-pgexp aria-label="Expand graph" title="Expand">' + I('ext') + '</button></div>';
         var chips = '<div class="pg-leg"><span class="xs faint">Entity types</span>' + Object.keys(D.TYPES).filter(function (t) { return cnt[t]; }).map(function (t) { return '<button type="button" class="gchip" data-pgt="' + t + '" aria-pressed="' + !PGF.off[t] + '" title="' + (PGF.off[t] ? 'Show ' : 'Hide ') + esc(D.TYPES[t].label) + '"><span class="tdot ' + D.TYPES[t].k + '"></span>' + esc(D.TYPES[t].label) + '<span class="xs faint">' + cnt[t] + '</span></button>'; }).join('') +
           '</div><div class="pg-leg2 xs muted"><span><i class="lg-hit"></i>Used by the result</span>' + (PGF.ctx ? '<span><i class="lg-ctx"></i>Connected context</span>' : '') + '<span><i class="lg-edge"></i>Relationship</span></div>';
         if (!ns0.length) return '<section class="panel pg-graph" data-pgg>' + hd + '<div class="panel-b"><div class="empty sm"><b>All entity types are hidden</b><button type="button" class="btn btn-sm" data-pgall>Show all types</button></div>' + chips + '</div></section>';
@@ -592,12 +595,99 @@
         var ns = ns0.map(function (n) { return { id: n.id, n: n.n, k: D.TYPES[n.type].k + (f[n.id] ? ' is-hit' : ' is-ctx'), x: n.x * S - x0, y: n.y * S - y0, r: f[n.id] ? 11 : 8 }; });
         var es = D.EDGES.filter(function (e) { return ids.indexOf(e.s) !== -1 && ids.indexOf(e.o) !== -1 && (f[e.s] || f[e.o]); }).map(function (e) { return { id: e.id, s: e.s, o: e.o, r: f[e.s] && f[e.o] ? e.r : '' }; });
         var g = U.graph({ nodes: ns, edges: es, w: w, h: hh });
-        return '<section class="panel pg-graph" data-pgg>' + hd + '<div class="panel-b">' + g.html + chips + '</div></section>';
+        return '<section class="panel pg-graph" data-pgg>' + hd + '<div class="panel-b">' + g.html + '<p class="xs faint" style="margin-top:6px">Click a node or relationship, or expand, to see details and more filters.</p>' + chips + '</div></section>';
+      }
+      /* expanded graph: focused on the nodes the result used, with surrounding nodes, filters, colour legend and a detail panel */
+      function pgBig(res, sel0) {
+        BG.sel = sel0 || null; BG.doc = '';
+        var cited = {}; (res.cites || []).forEach(function (c) { if (c.c) cited[c.c.id] = 1; }); (res.rels || []).forEach(function (e) { cited[e.ch] = 1; }); if (res.node) cited[res.node.ch] = 1;
+        function lay() { return BG.layer === 'lex' ? { nodes: D.LNODES, edges: D.LEDGES, types: D.LTYPES } : { nodes: D.NODES, edges: D.EDGES, types: D.TYPES }; }
+        function nOf(L, id) { return L.nodes.filter(function (n) { return n.id === id; })[0]; }
+        function focus(L) {
+          var f = {};
+          if (BG.layer === 'lex') L.nodes.forEach(function (n) { if (n.ch && cited[n.ch] && (n.type === 'Chunk' || n.type === 'Section')) f[n.id] = 1; });
+          else if (res.rels) res.rels.forEach(function (e) { f[e.s] = f[e.o] = 1; });
+          else if (res.node) f[res.node.id] = 1;
+          else (res.cites || []).forEach(function (c) { D.NODES.forEach(function (n) { if (c.c && n.ch === c.c.id) f[n.id] = 1; }); });
+          return f;
+        }
+        function view() {
+          var L = lay(), f = focus(L), lv = {};
+          Object.keys(f).forEach(function (id) { lv[id] = 0; });
+          for (var h = 1; h <= BG.hops; h++) L.edges.forEach(function (e) { if (lv[e.s] === h - 1 && lv[e.o] == null) lv[e.o] = h; if (lv[e.o] === h - 1 && lv[e.s] == null) lv[e.s] = h; });
+          var base = Object.keys(lv).map(function (id) { return nOf(L, id); }).filter(function (n) { return n && (!BG.doc || n.doc === BG.doc); });
+          var cnt = {}; base.forEach(function (n) { cnt[n.type] = (cnt[n.type] || 0) + 1; });
+          var ns = base.filter(function (n) { return !BG.off[n.type]; });
+          return { L: L, f: f, lv: lv, base: base, ns: ns, cnt: cnt };
+        }
+        function graphHtml(v) {
+          if (!v.ns.length) return { html: '<div class="empty sm" style="min-height:320px"><b>No nodes match these filters</b><button type="button" class="btn btn-sm" data-pxreset>Reset filters</button></div>' };
+          var xs = v.ns.map(function (n) { return n.x; }), ys = v.ns.map(function (n) { return n.y; }), x0 = Math.min.apply(null, xs) - 110, y0 = Math.min.apply(null, ys) - 40;
+          var w = Math.max(520, Math.max.apply(null, xs) - x0 + 110), hh = Math.max(340, Math.max.apply(null, ys) - y0 + 60), ids = {};
+          v.ns.forEach(function (n) { ids[n.id] = 1; });
+          var nodes = v.ns.map(function (n) { return { id: n.id, n: n.n, k: v.L.types[n.type].k + (v.lv[n.id] === 0 ? ' is-hit' : ' is-ctx'), x: n.x - x0, y: n.y - y0, r: v.lv[n.id] === 0 ? 12 : 9 }; });
+          var sel = BG.sel, edges = v.L.edges.filter(function (e) { return ids[e.s] && ids[e.o]; }).map(function (e) { return { id: e.id, s: e.s, o: e.o, r: v.lv[e.s] === 0 || v.lv[e.o] === 0 || (sel && (sel.id === e.id || sel.id === e.s || sel.id === e.o)) ? e.r : '' }; });
+          return U.graph({ nodes: nodes, edges: edges, w: w, h: hh, sel: sel, onSelect: function (t, id) { BG.sel = { t: t, id: id }; draw(); } });
+        }
+        function detail(v) {
+          var S = BG.sel, L = v.L;
+          if (!S) return '<div class="empty sm" style="padding:24px 8px"><b>Nothing selected</b><span>Click a node or relationship to see its details.</span></div>';
+          var used = function (id) { return v.lv[id] === 0; }, row = function (dt, dd) { return '<dt>' + dt + '</dt><dd>' + dd + '</dd>'; }, doc = function (id) { return id ? '<a class="link" href="#kb-' + k.id + '-doc-' + id + '">' + esc(L2docName(id)) + '</a>' : '<span class="faint">—</span>'; };
+          if (S.t === 'n') {
+            var n = nOf(L, S.id); if (!n) return '';
+            var es = L.edges.filter(function (e) { return e.s === n.id || e.o === n.id; }), props = BG.layer === 'lex' ? n.a || {} : null, tp = BG.layer === 'sem' ? D.ONT.ents.filter(function (t) { return t.n === L.types[n.type].label; })[0] : null;
+            return '<div class="pgx-dh"><span class="tdot ' + L.types[n.type].k + '"></span><div class="grow" style="min-width:0"><div class="xs faint">' + esc(L.types[n.type].label) + ' · ' + (BG.layer === 'lex' ? 'Lexical' : 'Semantic') + ' layer</div><b>' + esc(n.n) + '</b></div><button type="button" class="btn btn-g btn-i btn-sm" data-pxclr aria-label="Clear selection">' + I('x') + '</button></div>' +
+              '<dl class="kc-attrs">' + row('ID', '<span class="mono">' + n.id + '</span>') + row('Document', doc(n.doc)) + row('Chunk', n.ch ? '<span class="mono">' + esc(n.ch) + '</span>' : '<span class="faint">—</span>') + row('In this answer', used(n.id) ? '<span class="pill acc">Used</span>' : v.lv[n.id] != null ? v.lv[n.id] + ' hop' + (v.lv[n.id] > 1 ? 's' : '') + ' away' : '—') + '</dl>' +
+              (props && Object.keys(props).length ? '<h3 class="kcf-gt">Attributes</h3><dl class="kc-attrs">' + Object.keys(props).map(function (a) { return row(esc(a), props[a] ? esc(props[a]) : '<span class="faint">—</span>'); }).join('') + '</dl>' : '') +
+              (tp && tp.props && tp.props.length ? '<h3 class="kcf-gt">Attributes</h3><p class="sm">' + tp.props.map(function (p) { return esc(p[0]); }).join(', ') + '</p>' : '') +
+              '<h3 class="kcf-gt">Relationships · ' + es.length + '</h3><div class="pgx-rels">' + es.map(function (e) { var o = nOf(L, e.s === n.id ? e.o : e.s); return o ? '<button type="button" class="lnk-row sm" data-pxe="' + e.id + '">' + (e.s === n.id ? '→ <span class="pill acc">' + esc(e.r) + '</span> ' + esc(o.n) : '← ' + esc(o.n) + ' <span class="pill acc">' + esc(e.r) + '</span>') + '</button>' : ''; }).join('') + '</div>';
+          }
+          var e = L.edges.filter(function (x) { return x.id === S.id; })[0]; if (!e) return '';
+          var a = nOf(L, e.s), b = nOf(L, e.o), c = D.CHUNKS.filter(function (x) { return x.id === e.ch; })[0];
+          return '<div class="pgx-dh"><span class="pill acc">' + esc(e.r) + '</span><div class="grow" style="min-width:0"><div class="xs faint">Relationship · ' + (BG.layer === 'lex' ? 'Lexical' : 'Semantic') + ' layer</div><b class="sm">' + esc(a.n) + ' → ' + esc(b.n) + '</b></div><button type="button" class="btn btn-g btn-i btn-sm" data-pxclr aria-label="Clear selection">' + I('x') + '</button></div>' +
+            '<dl class="kc-attrs">' + row('Subject', '<button type="button" class="lnk" data-pxn="' + a.id + '">' + esc(a.n) + '</button>') + row('Relationship', esc(e.r)) + row('Object', '<button type="button" class="lnk" data-pxn="' + b.id + '">' + esc(b.n) + '</button>') + (e.conf != null ? row('Confidence', U.pct(e.conf)) : '') + row('Document', doc(e.doc)) + row('In this answer', used(e.s) && used(e.o) ? '<span class="pill acc">Used</span>' : 'Context') + '</dl>' +
+            (c ? '<h3 class="kcf-gt">Evidence · <span class="mono">' + c.id + '</span></h3><blockquote class="pgx-q sm">' + esc(c.t) + '</blockquote>' : '');
+        }
+        var box;
+        function draw() {
+          var v = view(), L = v.L, docs = {}; (BG.layer === 'lex' ? D.LNODES : D.NODES).forEach(function (n) { if (n.doc) docs[n.doc] = 1; });
+          var g = graphHtml(v), tb = '<div class="pgx-tb"><label class="fld fl-in"><span>Layer</span><select class="sel sel-sm" id="px-l">' + opts([['sem', 'Semantic'], ['lex', 'Lexical']], BG.layer) + '</select></label>' +
+            '<label class="fld fl-in"><span>Document</span><select class="sel sel-sm" id="px-d"><option value="">All documents</option>' + Object.keys(docs).sort().map(function (d) { return '<option value="' + d + '"' + (BG.doc === d ? ' selected' : '') + '>' + esc(L2docName(d)) + '</option>'; }).join('') + '</select></label>' +
+            '<label class="fld fl-in"><span>Around the answer</span><select class="sel sel-sm" id="px-h">' + opts([['0', 'Used nodes only'], ['1', '+ 1 hop'], ['2', '+ 2 hops']], String(BG.hops)) + '</select></label>' +
+            '<label class="fld fl-in"><span>Instance</span><select class="sel sel-sm" id="px-i"><option value="">Find an instance…</option>' + v.ns.slice().sort(function (a, b) { return a.n.localeCompare(b.n); }).map(function (n) { return '<option value="' + n.id + '"' + (BG.sel && BG.sel.t === 'n' && BG.sel.id === n.id ? ' selected' : '') + '>' + esc(n.n) + '</option>'; }).join('') + '</select></label>' +
+            '<span class="grow"></span><span class="xs faint">' + v.ns.length + ' nodes · Used: ' + Object.keys(v.f).length + '</span></div>';
+          var leg = '<div class="pg-leg"><span class="xs faint">Node types</span>' + Object.keys(L.types).filter(function (t) { return v.cnt[t]; }).map(function (t) { return '<button type="button" class="gchip" data-pxt="' + t + '" aria-pressed="' + !BG.off[t] + '" title="' + (BG.off[t] ? 'Show ' : 'Hide ') + esc(L.types[t].label) + '"><span class="tdot ' + L.types[t].k + '"></span>' + esc(L.types[t].label) + '<span class="xs faint">' + v.cnt[t] + '</span></button>'; }).join('') +
+            '</div><div class="pg-leg2 xs muted"><span><i class="lg-hit"></i>Used by the answer</span><span><i class="lg-ctx"></i>Surrounding node</span><span><i class="lg-edge"></i>Relationship</span></div>';
+          box.innerHTML = tb + '<div class="pgx-main"><div class="pgx-g">' + g.html + leg + '</div><aside class="pgx-det">' + detail(v) + '</aside></div>';
+          if (g.mount) g.mount(box);
+        }
+        U.modal({ wide: true, title: 'Published graph · ' + D.APIS[res.api].n, sub: k.ver + ' · focused on the nodes this ' + (res.answer ? 'answer' : 'result') + ' used', body: '<div class="pgx" data-pgx2></div>', mount: function (sc) {
+          box = sc.querySelector('[data-pgx2]'); draw();
+          box.addEventListener('change', function (e) {
+            var t = e.target;
+            if (t.id === 'px-l') { BG.layer = t.value; BG.off = {}; BG.doc = ''; BG.sel = null; }
+            else if (t.id === 'px-d') BG.doc = t.value;
+            else if (t.id === 'px-h') BG.hops = +t.value;
+            else if (t.id === 'px-i') BG.sel = t.value ? { t: 'n', id: t.value } : null;
+            else return;
+            draw();
+          });
+          box.addEventListener('click', function (e) {
+            var b;
+            if ((b = e.target.closest('[data-pxt]'))) { var t = b.getAttribute('data-pxt'); BG.off[t] = !BG.off[t]; draw(); return; }
+            if (e.target.closest('[data-pxreset]')) { BG.off = {}; BG.doc = ''; BG.hops = 1; draw(); return; }
+            if (e.target.closest('[data-pxclr]')) { BG.sel = null; draw(); return; }
+            if ((b = e.target.closest('[data-pxe]'))) { BG.sel = { t: 'e', id: b.getAttribute('data-pxe') }; draw(); return; }
+            if ((b = e.target.closest('[data-pxn]'))) { BG.sel = { t: 'n', id: b.getAttribute('data-pxn') }; draw(); }
+          });
+        } });
       }
       draw();
       function regraph() { var el = root.querySelector('[data-pgg]'); if (el && PRES[API]) el.outerHTML = focusGraph(PRES[API]); }
       root.addEventListener('click', function (e) {
         var b;
+        if (e.target.closest('[data-pgexp]') && PRES[API]) { BG.layer = 'sem'; return pgBig(PRES[API]); }
+        if ((b = e.target.closest('[data-pgg] [data-gn], [data-pgg] [data-ge]')) && PRES[API]) { BG.layer = 'sem'; return pgBig(PRES[API], b.hasAttribute('data-gn') ? { t: 'n', id: b.getAttribute('data-gn') } : { t: 'e', id: b.getAttribute('data-ge') }); }
         if ((b = e.target.closest('[data-pgf]'))) { PGF.ctx = b.getAttribute('data-pgf') === '1'; regraph(); return; }
         if ((b = e.target.closest('[data-pgt]'))) { var t = b.getAttribute('data-pgt'); PGF.off[t] = !PGF.off[t]; regraph(); return; }
         if (e.target.closest('[data-pgall]')) { PGF.off = {}; regraph(); return; }
@@ -612,6 +702,18 @@
     } };
   }
 
+  /* the response the API returned for a test case in an evaluation run (replayed on the published version for the mockup) */
+  function runAnswer(q, rn) {
+    var r = run(q.api, q.q), b;
+    if (r.empty) b = '<p class="sm muted">' + esc(r.empty) + '</p>';
+    else if (r.answer) b = '<p class="answer sm">' + r.answer + '</p>';
+    else if (r.chunks) b = r.chunks.map(function (c) { return '<div class="cite"><span class="n">' + c.n + '</span><div><div class="row"><span class="mono">' + c.c.id + '</span><span class="sm muted grow trunc">' + esc(c.c.h) + '</span><span class="pill">score ' + c.s.toFixed(2) + '</span></div></div></div>'; }).join('');
+    else if (r.rels) b = r.rels.map(function (e, i) { return '<div class="cite"><span class="n">' + (i + 1) + '</span><div class="sm"><b style="font-weight:500">' + esc(node(e.s).n) + '</b> <span class="pill acc">' + esc(e.r) + '</span> <b style="font-weight:500">' + esc(node(e.o).n) + '</b></div></div>'; }).join('');
+    else if (r.hops) b = '<p class="sm"><b style="font-weight:500">' + esc(r.node.n) + '</b> · ' + (Object.keys(r.hops).length - 1) + ' related concepts: ' + Object.keys(r.hops).filter(function (id) { return r.hops[id]; }).slice(0, 6).map(function (id) { return esc(node(id).n); }).join(', ') + '</p>';
+    else b = '<p class="sm"><b style="font-weight:500">' + esc(r.node.n) + '</b> · ' + esc(tlabel(r.node)) + ' · ' + r.edges.length + ' relationship' + (r.edges.length === 1 ? '' : 's') + '</p>';
+    var src = (r.cites || []).filter(function (c) { return c.c; }).map(function (c) { return c.c.id; });
+    return '<section class="kc-is"><h3 class="kcf-gt">Answer in run ' + rn.id + '</h3>' + b + (src.length ? '<p class="xs faint" style="margin-top:8px">Sources returned: <span class="mono">' + src.join(', ') + '</span></p>' : '') + '</section>';
+  }
   /* =================== Evaluation =================== */
   /* datasets belong to one Evaluation API; every test case belongs to one dataset. Golden Set membership is kept on the test case (gid) */
   var DS = [
@@ -905,7 +1007,7 @@
         if ((b = e.target.closest('[data-rf]'))) { RF = b.getAttribute('data-rf'); draw(); return; }
         if ((b = e.target.closest('[data-rq]'))) {
           var q = D.QS.filter(function (x) { return x.id === b.getAttribute('data-rq'); })[0], v = V[q.id], j = J[q.id];
-          U.modal({ drawer: true, title: q.id + ' · ' + (j === 'none' ? 'Not scored' : j), sub: esc(apiN(q.api)) + ' · ' + run.id, body: '<div class="form"><section class="kc-is"><h3 class="kcf-gt">Test case</h3><dl class="kc-attrs ds-dl"><dt>Question</dt><dd>' + esc(q.q) + '</dd><dt>Expected answer</dt><dd>' + esc(q.exp) + '</dd><dt>Expected source</dt><dd class="mono sm">' + esc(q.src) + '</dd></dl></section>' +
+          U.modal({ drawer: true, title: q.id + ' · ' + (j === 'none' ? 'Not scored' : j), sub: esc(apiN(q.api)) + ' · ' + run.id, body: '<div class="form"><section class="kc-is"><h3 class="kcf-gt">Test case</h3><dl class="kc-attrs ds-dl"><dt>Question</dt><dd>' + esc(q.q) + '</dd><dt>Expected answer</dt><dd>' + esc(q.exp) + '</dd><dt>Expected source</dt><dd class="mono sm">' + esc(q.src) + '</dd></dl></section>' + runAnswer(q, run) +
             '<section class="kc-is"><h3 class="kcf-gt">Scores</h3><div class="tbl-wrap" style="border:1px solid var(--line);border-radius:8px"><table class="tbl"><thead><tr><th>Metric</th><th class="n">Score</th><th class="n">Needs</th><th>Result</th></tr></thead><tbody>' + MS(q.api).map(function (m) { var x = v[m.id]; return '<tr' + (x == null ? ' style="opacity:.5"' : '') + '><td>' + esc(m.n) + '<div class="xs faint">' + (m.req ? 'Required' : 'Optional') + '</div></td><td class="n">' + fmtM(m, x) + '</td><td class="n faint">' + rule(m) + '</td><td>' + mst(m, x) + '</td></tr>'; }).join('') + '</tbody></table></div></section></div>',
             buttons: [{ label: 'Close' }, { label: 'Try in Explorer', cls: 'btn-p', fn: function () { tcTry(q, k); } }] });
         }
