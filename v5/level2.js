@@ -11,7 +11,7 @@
 
   /* ---------- publish (header action): every unpublished change with its diff, then the release note ---------- */
   var PBI = { Relationship: 'link', Document: 'file', Chunk: 'layers', Entity: 'graph', Metadata: 'tag', Ontology: 'branch', Chunks: 'layers', Version: 'cal' };
-  var PBCAT = [['all', 'All'], ['mod', 'Edited'], ['up', 'Uploads'], ['add', 'Added'], ['del', 'Deleted']];
+  var PBCAT = [['all', 'All'], ['mod', 'Edited'], ['add', 'Added'], ['del', 'Deleted'], ['up', 'Uploads']];
   function pbCat(c) { return c.act === 'Uploaded' ? 'up' : c.act === 'Added' ? 'add' : c.act === 'Deleted' || c.act === 'Removed' ? 'del' : 'mod'; }
   function pbSt(c) { var t = pbCat(c); return t === 'up' || t === 'add' ? 'Added' : t === 'del' ? 'Deleted' : 'Modified'; }
   /* what changed: c.diff when the change recorded it, otherwise built from what the change log knows */
@@ -37,11 +37,11 @@
     }).join('') + '</div>';
   }
   /* document text by section: changed sections diffed, unchanged ones folded */
-  function pbText(secs, mode) {
+  function pbText(secs, mode, from, to, title) {
     var same = secs.filter(function (s) { return s[1] === s[2]; }).length;
-    return secs.filter(function (s) { return s[1] !== s[2]; }).map(function (s) {
+    return (mode === 'split' && from ? '<div class="pbd-sp pbd-vh"><span>' + from + '</span><span>' + to + '</span></div>' : '') + secs.filter(function (s) { return s[1] !== s[2]; }).map(function (s) {
       var ops = U.wdiff(s[1], s[2]);
-      return '<section class="pbd-sec"><div class="pbd-sh">' + esc(s[0]) + '</div>' + (mode === 'split' ? '<div class="pbd-sp"><div class="pbd-tx is-b">' + pbSide(ops, '-') + '</div><div class="pbd-tx is-a">' + pbSide(ops, '+') + '</div></div>' : '<div class="pbd-tx">' + pbInline(ops) + '</div>') + '</section>';
+      return '<section class="pbd-sec">' + (s[0] === title ? '' : '<div class="pbd-sh">' + esc(s[0]) + '</div>') + (mode === 'split' ? '<div class="pbd-sp"><div class="pbd-tx is-b">' + pbSide(ops, '-') + '</div><div class="pbd-tx is-a">' + pbSide(ops, '+') + '</div></div>' : '<div class="pbd-tx">' + pbInline(ops) + '</div>') + '</section>';
     }).join('') + (same ? '<div class="pbd-fold">' + I('minus') + same + (same > 1 ? ' unchanged sections hidden' : ' unchanged section hidden') + '</div>' : '');
   }
   function pbNew(k, x) {
@@ -61,9 +61,29 @@
     if (st === 'Added') return '<div class="pbd-new">' + I('plus') + '<span><b>Added in ' + to + '</b> · There is no earlier version to compare.</span></div>' + pbFields(x.rows, 'unified');
     var tri = c.obj === 'Relationship' && x.kind === 'fields' && x.rows.length >= 3 ? function (i) { return '<div class="pbd-tri">' + [0, 1, 2].map(function (j) { var v = x.rows[j][i], o = x.rows[j][3 - i]; return '<span class="' + (v !== o ? (i === 1 ? 'is-b' : 'is-a') : '') + '">' + esc(v) + '</span>'; }).join(I('arrowr')) + '</div>'; } : null;
     return (tri ? '<div class="pbd-tris"><div><div class="pbd-vl">' + from + '</div>' + tri(1) + '</div><div><div class="pbd-vl">' + to + '</div>' + tri(2) + '</div></div>' : '') +
-      (x.kind === 'text' ? pbText(x.secs, mode) : pbFields(x.rows, mode)) +
+      (x.kind === 'text' ? pbText(x.secs, mode, from, to, c.title) : pbFields(x.rows, mode)) +
       (x.partial ? '<p class="xs faint" style="margin-top:10px">Only the new value was recorded for this change.</p>' : '');
   }
+  /* ----- document-centric grouping: each change belongs to its source document, or to the standalone group ----- */
+  function pbDocOf(k, c) {
+    var names = docs(k).map(function (d) { return d.name; }), t = c.target || '', first = t.split(' · ')[0];
+    if (c.doc) return c.doc;
+    if (c.obj === 'Document') return t;
+    if (/^(Lexical|Semantic) graph of /.test(t)) return t.replace(/^(Lexical|Semantic) graph of /, '');
+    if (names.indexOf(first) !== -1) return first;
+    if (names.indexOf(t) !== -1) return t;
+    var rows = c.diff && c.diff.rows, sd = rows && rows.filter(function (r) { return r[0] === 'Source document'; })[0];
+    if (sd) return sd[2] || sd[1];
+    return '';
+  }
+  function pbGroups(k, ch) {
+    var by = {}, out = [];
+    ch.forEach(function (c) { var d = pbDocOf(k, c); if (!by[d]) { by[d] = { key: 'g' + out.length, doc: d, items: [] }; out.push(by[d]); } by[d].items.push(c); });
+    return out.filter(function (g) { return g.doc; }).concat(out.filter(function (g) { return !g.doc; }));
+  }
+  /* changes shown under Document content: chunks, document text, metadata and uploads; the rest are Knowledge Graph objects */
+  function pbIsText(c) { return c.obj === 'Document' || c.obj === 'Metadata' || (c.obj === 'Chunk' && !!c.diff && c.diff.kind === 'text'); }
+  function pbShort(c) { var p = (c.target || '').split(' · '); return p.length > 1 ? p.slice(1).join(' · ') : c.target; }
   KBACT.publish = function (k) {
     var ch = unpub(k), next = bump(k.ver), first = k.ver === 'v0';
     function doPublish(note) {
@@ -78,35 +98,84 @@
         buttons: [{ label: 'Cancel' }, { label: 'Publish ' + next, cls: 'btn-p', fn: function (sc) { doPublish(sc.querySelector('#pb-n').value.trim() || 'Published ' + next + '.'); } }] });
       return;
     }
-    var S = { tab: 'all', sel: 0, mode: 'split' }, from = first ? 'Draft' : k.ver, MAX = 500;
-    var note0 = ch.map(function (c) { return c.desc || (c.obj + ' · ' + c.target); }).join(' ').slice(0, MAX);
-    function list() { return ch.map(function (c, i) { return { c: c, i: i }; }).filter(function (x) { return S.tab === 'all' || pbCat(x.c) === S.tab; }); }
-    function tabs() { return '<div class="tabs pbx-tabs" role="tablist">' + PBCAT.map(function (t) { var n = t[0] === 'all' ? ch.length : ch.filter(function (c) { return pbCat(c) === t[0]; }).length; return n || t[0] === 'all' ? '<button type="button" role="tab" data-pbt="' + t[0] + '" aria-selected="' + (S.tab === t[0]) + '">' + t[1] + ' <span class="cnt-chip">' + n + '</span></button>' : ''; }).join('') + '</div>'; }
-    function items() { return list().map(function (x) { var c = x.c, st = pbSt(c); return '<button type="button" class="pbx-it' + (x.i === S.sel ? ' is-on' : '') + '" data-pbi="' + x.i + '" aria-pressed="' + (x.i === S.sel) + '"><span class="ico-sq">' + I(PBI[c.obj] || 'file') + '</span><span class="pbx-itb"><span class="pbx-itt"><b class="trunc">' + esc(c.title || c.target) + '</b><span class="pill ' + (st === 'Added' ? 'ok' : st === 'Deleted' ? 'err' : '') + '">' + st + '</span></span><span class="xs faint">' + c.obj + ' · ' + U.rel(c.at) + ' · ' + esc(U.user(c.by).name) + '</span>' + (c.desc ? '<span class="sm muted pbx-d">' + esc(c.desc) + '</span>' : '') + '</span></button>'; }).join(''); }
-    function detail() {
-      var c = ch[S.sel], st = pbSt(c), x = pbDiff(k, c), canMode = st === 'Modified';
-      return '<div class="pbx-rh"><span class="ico-sq">' + I(PBI[c.obj] || 'file') + '</span><div class="grow" style="min-width:0"><b class="trunc" style="display:block">' + esc(c.title || c.target) + '</b><span class="xs faint">' + c.obj + ' · ' + (st === 'Added' ? 'new in ' + next : st === 'Deleted' ? 'removed in ' + next : from + ' → ' + next) + '</span></div>' +
-        (canMode ? '<div class="seg seg-sm" role="group" aria-label="Diff view"><button type="button" data-pbm="split" aria-pressed="' + (S.mode === 'split') + '">Split</button><button type="button" data-pbm="unified" aria-pressed="' + (S.mode === 'unified') + '">Unified</button></div>' : '') + '</div>' +
-        '<div class="pbx-rb">' + pbBody(k, c, S.mode, from, next) + '</div>';
+    var from = first ? 'Draft' : k.ver, MAX = 500, G = pbGroups(k, ch);
+    var S = { tab: 'all', g: G[0].key, item: null, rt: 'text', mode: 'split', open: {}, kopen: {} };
+    G.forEach(function (g) { S.open[g.key] = true; });
+    var ndoc = G.filter(function (g) { return g.doc; }).length;
+    var note0 = ch.map(function (c) { return '• ' + (c.desc || c.obj + ' · ' + (c.title || c.target)); }).join('\n').slice(0, MAX);
+    function inTab(c) { return S.tab === 'all' || pbCat(c) === S.tab; }
+    function grp() { return G.filter(function (g) { return g.key === S.g; })[0]; }
+    function tabs() {
+      return '<div class="tabs pbx-tabs" role="tablist">' + PBCAT.map(function (t) {
+        var n = t[0] === 'all' ? G.length : ch.filter(function (c) { return pbCat(c) === t[0]; }).length;
+        return n || t[0] === 'all' ? '<button type="button" role="tab" data-pbt="' + t[0] + '" aria-selected="' + (S.tab === t[0]) + '">' + t[1] + ' <span class="cnt-chip">' + n + '</span></button>' : '';
+      }).join('') + '</div>';
     }
-    U.modal({ wide: true, title: 'Publish Knowledge Base · ' + next, sub: 'All changes in this Knowledge Base are published together as one new version. Documents are not published one by one.', body:
-      '<div class="pbx"><div class="pbx-bar">' + I('alert') + '<span class="grow sm"><b>' + ch.length + ' unpublished change' + (ch.length > 1 ? 's' : '') + '</b></span><span class="ver">' + from + '</span>' + I('arrowr') + '<span class="ver is-to">' + next + '</span></div>' +
-      '<div class="pbx-main"><section class="pbx-l" aria-label="Changes">' + tabs() + '<div class="pbx-list" data-pbl>' + items() + '</div></section><section class="pbx-r" data-pbr aria-live="polite">' + detail() + '</section></div>' +
-      '<label class="fld pbx-note"><span class="row"><span class="grow">' + I('msg') + ' Release note</span><span class="xs faint" data-pbc>' + note0.length + '/' + MAX + '</span></span><textarea class="ta" id="pb-n" maxlength="' + MAX + '" rows="2" placeholder="Describe the main changes in this version...">' + esc(note0) + '</textarea></label></div>',
+    function badge(c) { var st = pbSt(c), t = pbCat(c); return '<span class="pbg-b is-' + (t === 'up' || t === 'add' ? 'add' : t === 'del' ? 'del' : 'mod') + '">' + (t === 'up' ? 'Uploaded' : st === 'Added' ? 'Added' : st === 'Deleted' ? 'Deleted' : 'Edited') + '</span>'; }
+    function groups() {
+      var vis = G.filter(function (g) { return g.items.some(inTab); });
+      if (!vis.length) return '<div class="empty sm"><b>No changes of this kind</b></div>';
+      return vis.map(function (g) {
+        var op = S.open[g.key], on = g.key === S.g;
+        return '<div class="pbg' + (on ? ' is-on' : '') + '"><div class="pbg-h" data-pbg="' + g.key + '"><button type="button" class="btn btn-g btn-i btn-sm" data-pbo="' + g.key + '" aria-expanded="' + !!op + '" aria-label="Show changes">' + I(op ? 'chevd' : 'chevr') + '</button><span class="ico-sq">' + I(g.doc ? 'file' : 'graph') + '</span><b class="grow">' + esc(g.doc || 'Standalone changes') + (g.doc ? '' : '<span class="xs faint pbg-sub">Not linked to a document</span>') + '</b><span class="cnt-chip">' + g.items.length + ' change' + (g.items.length > 1 ? 's' : '') + '</span></div>' +
+          (op ? '<div class="pbg-l">' + g.items.filter(inTab).map(function (c) {
+            var i = ch.indexOf(c);
+            return '<button type="button" class="pbg-it' + (S.item === i ? ' is-on' : '') + '" data-pbi="' + i + '"><span class="ico-sq">' + I(PBI[c.obj] || 'file') + '</span><span class="pbx-itb"><span class="pbx-itt"><b>' + esc(c.title || pbShort(c)) + '</b>' + badge(c) + '</span><span class="xs faint">' + c.obj + ' · ' + U.rel(c.at) + ' · ' + esc(U.user(c.by).name) + '</span>' + (c.desc ? '<span class="sm muted">' + esc(c.desc) + '</span>' : '') + '</span></button>';
+          }).join('') + '</div>' : '') + '</div>';
+      }).join('');
+    }
+    /* right column: the selected document, its text diff and the Knowledge Graph objects it touches */
+    function detail() {
+      var g = grp(), txt = g.items.filter(pbIsText), kg = g.items.filter(function (c) { return !pbIsText(c); });
+      if (!g.doc) S.rt = 'kg'; else if (!txt.length && S.rt === 'text' && kg.length && S.item != null && !pbIsText(ch[S.item])) S.rt = 'kg';
+      var hasMode = g.doc && S.rt === 'text' && txt.some(function (c) { return pbSt(c) === 'Modified'; });
+      var h = '<div class="pbx-rh"><span class="ico-sq">' + I(g.doc ? 'file' : 'graph') + '</span><div class="grow" style="min-width:0"><b class="trunc" style="display:block">' + esc(g.doc || 'Standalone changes') + '</b><span class="xs faint">' + (g.doc ? 'Version ' + from + ' → ' + next + ' · ' : 'Edited directly in the Knowledge Graph, not linked to a source document · ') + g.items.length + ' change' + (g.items.length > 1 ? 's' : '') + '</span></div>' +
+        (hasMode ? '<div class="seg seg-sm" role="group" aria-label="Diff view"><button type="button" data-pbm="split" aria-pressed="' + (S.mode === 'split') + '">' + I('compare') + 'Split</button><button type="button" data-pbm="unified" aria-pressed="' + (S.mode === 'unified') + '">' + I('listv') + 'Unified</button></div>' : '') + '</div>' +
+        (g.doc ? '<div class="tabs pbr-tabs" role="tablist"><button type="button" role="tab" data-pbrt="text" aria-selected="' + (S.rt === 'text') + '">Document content</button><button type="button" role="tab" data-pbrt="kg" aria-selected="' + (S.rt === 'kg') + '">Knowledge Graph <span class="cnt-chip">' + kg.length + '</span></button></div>' : '');
+      var body;
+      if (S.rt === 'text') {
+        body = txt.length ? txt.map(function (c) {
+          var i = ch.indexOf(c), st = pbSt(c);
+          return '<section class="pbr-blk' + (S.item === i ? ' is-on' : '') + '" data-pbblk="' + i + '"><div class="pbr-bh"><span class="ico-sq">' + I(PBI[c.obj] || 'file') + '</span><b class="grow">' + esc(c.title || pbShort(c)) + ' <span class="xs faint">· ' + c.obj + '</span></b>' + badge(c) + '</div>' + pbBody(k, c, S.mode, from, next) + '</section>';
+        }).join('') : '<div class="pbd-fold">' + I('minus') + 'The text of this document did not change. Only its Knowledge Graph objects changed.</div>';
+      } else {
+        body = kg.length ? '<div class="pbk">' + kg.map(function (c) {
+          var i = ch.indexOf(c), op = S.kopen[i], t = pbCat(c);
+          return '<div class="pbk-it' + (op ? ' is-open' : '') + (S.item === i ? ' is-on' : '') + '" data-pbblk="' + i + '"><button type="button" class="pbk-h" data-pbk="' + i + '" aria-expanded="' + !!op + '"><span class="ico-sq is-' + (t === 'del' ? 'del' : t === 'mod' ? 'mod' : 'add') + '">' + I(PBI[c.obj] || 'graph') + '</span><span class="grow" style="min-width:0"><b>' + esc(c.title || pbShort(c)) + ' <span class="faint" style="font-weight:400">(' + c.obj + ')</span></b><span class="xs muted" style="display:block">' + esc(c.desc || '') + '</span></span>' + badge(c) + I(op ? 'chevd' : 'chevr') + '</button>' +
+            (op ? '<div class="pbk-b">' + pbBody(k, c, 'split', from, next) + '</div>' : '') + '</div>';
+        }).join('') + '</div>' : '<div class="pbd-fold">' + I('minus') + 'No Knowledge Graph objects changed for this document.</div>';
+      }
+      return h + '<div class="pbx-rb" data-pbrb>' + body + '</div>';
+    }
+    U.modal({ wide: true, title: 'Publish Knowledge Base · ' + next, sub: 'Check the changes before you publish the new version. All changes are published together.', body:
+      '<div class="pbx"><div class="pbx-bar">' + I('alert') + '<span class="grow sm"><b>' + ndoc + ' document' + (ndoc !== 1 ? 's' : '') + ' changed</b> · <b>' + ch.length + ' change' + (ch.length > 1 ? 's' : '') + '</b>' + (G.length > ndoc ? ' · ' + (G.length - ndoc ? G[G.length - 1].items.length : 0) + ' standalone' : '') + '</span><span class="ver">' + from + '</span>' + I('arrowr') + '<span class="ver is-to">' + next + '</span></div>' +
+      '<div class="pbx-main"><section class="pbx-l" aria-label="Documents with changes">' + tabs() + '<div class="pbx-list" data-pbl>' + groups() + '</div></section><section class="pbx-r" data-pbr aria-live="polite">' + detail() + '</section></div>' +
+      '<label class="fld pbx-note"><span class="row"><span class="grow">' + I('msg') + ' Release note</span><span class="xs faint" data-pbc>' + note0.length + '/' + MAX + '</span></span><textarea class="ta" id="pb-n" maxlength="' + MAX + '" rows="3" placeholder="Describe the main changes in this version...">' + esc(note0) + '</textarea></label></div>',
       buttons: [{ label: 'Cancel' }, { label: 'Publish ' + next, cls: 'btn-p', fn: function (sc, close) {
         var note = sc.querySelector('#pb-n').value.trim() || 'Published ' + ch.length + ' changes.';
-        U.confirm({ title: 'Publish ' + next + '?', text: 'Search, Q&amp;A and APIs switch to ' + next + ' right away. You can restore ' + from + ' from Versions.', ok: 'Publish ' + next, fn: function () { close(true); doPublish(note); } });
+        U.confirm({ title: 'Publish ' + next + '?', text: ndoc + ' document' + (ndoc !== 1 ? 's' : '') + ' and ' + ch.length + ' change' + (ch.length > 1 ? 's' : '') + ' are published together. Search, Q&amp;A and APIs switch to ' + next + ' right away. You can restore ' + from + ' from Versions.', ok: 'Publish ' + next, fn: function () { close(true); doPublish(note); } });
         return false;
       } }],
       mount: function (sc) {
         var mb = sc.querySelector('.pbx'), pub = sc.querySelector('.modal-f .btn-p');
         pub.innerHTML = I('send') + esc(pub.textContent);
-        function drawL() { mb.querySelector('.pbx-tabs').outerHTML = tabs(); mb.querySelector('[data-pbl]').innerHTML = items(); }
-        function drawR() { mb.querySelector('[data-pbr]').innerHTML = detail(); }
+        function drawL() { mb.querySelector('.pbx-tabs').outerHTML = tabs(); var l = mb.querySelector('[data-pbl]'), t = l.scrollTop; l.innerHTML = groups(); l.scrollTop = t; }
+        function drawR(scroll) {
+          mb.querySelector('[data-pbr]').innerHTML = detail();
+          var el = scroll && S.item != null && mb.querySelector('[data-pbblk="' + S.item + '"]'), rb = mb.querySelector('[data-pbrb]');
+          if (el && rb) rb.scrollTop = el.offsetTop - rb.offsetTop - 8;
+        }
         mb.addEventListener('click', function (e) {
           var b;
-          if ((b = e.target.closest('[data-pbt]'))) { S.tab = b.getAttribute('data-pbt'); var l = list(); if (l.length && !l.some(function (x) { return x.i === S.sel; })) { S.sel = l[0].i; drawR(); } drawL(); return; }
-          if ((b = e.target.closest('[data-pbi]'))) { S.sel = +b.getAttribute('data-pbi'); drawL(); drawR(); return; }
+          if ((b = e.target.closest('[data-pbt]'))) { S.tab = b.getAttribute('data-pbt'); var g0 = grp(); if (!g0.items.some(inTab)) { var g1 = G.filter(function (g) { return g.items.some(inTab); })[0]; if (g1) { S.g = g1.key; S.item = null; S.rt = 'text'; drawR(); } } drawL(); return; }
+          if ((b = e.target.closest('[data-pbo]'))) { var key = b.getAttribute('data-pbo'); S.open[key] = !S.open[key]; drawL(); return; }
+          if ((b = e.target.closest('[data-pbi]'))) {
+            var i = +b.getAttribute('data-pbi'), c = ch[i]; S.item = i; S.g = G.filter(function (g) { return g.items.indexOf(c) !== -1; })[0].key;
+            S.rt = pbIsText(c) ? 'text' : 'kg'; if (!pbIsText(c)) S.kopen[i] = true; drawL(); drawR(true); return;
+          }
+          if ((b = e.target.closest('[data-pbg]'))) { S.g = b.getAttribute('data-pbg'); S.item = null; S.rt = 'text'; S.open[S.g] = true; drawL(); drawR(); return; }
+          if ((b = e.target.closest('[data-pbrt]'))) { S.rt = b.getAttribute('data-pbrt'); drawR(); return; }
+          if ((b = e.target.closest('[data-pbk]'))) { var j = +b.getAttribute('data-pbk'); S.kopen[j] = !S.kopen[j]; S.item = j; drawL(); drawR(); return; }
           if ((b = e.target.closest('[data-pbm]'))) { S.mode = b.getAttribute('data-pbm'); drawR(); }
         });
         mb.querySelector('#pb-n').addEventListener('input', function (e) { mb.querySelector('[data-pbc]').textContent = e.target.value.length + '/' + MAX; });
@@ -516,26 +585,44 @@
   /* ---------- Construction: processing runs (jobs) and the files in each run ---------- */
   var CTAB = 'running', CF = { q: '', st: '', from: '', to: '' }, CEXP = {};
   var CERR = ['Timed out while creating embeddings', 'OCR failed: blurry scan', 'File is corrupted', 'File is larger than 50 MB'];
-  var CST = { Completed: 'Completed', Failed: 'Failed', Partial: 'Partially failed', Cancelled: 'Cancelled', Running: 'Running' };
+  var CST = { Review: 'Waiting for review', Completed: 'Completed', Failed: 'Failed', Partial: 'Partially failed', Cancelled: 'Cancelled', Running: 'Running' };
   function trigOf(j) { var n = j.name.toLowerCase(); return n.indexOf('sync') !== -1 ? 'Sync' : n.indexOf('upload') !== -1 ? 'Upload' : n.indexOf('reprocess') !== -1 || n.indexOf('re-extract') !== -1 ? 'Reprocess' : j.trig || 'Manual'; }
   function jobFiles(k, j, running) {
     var ds = docs(k), list = j.docs || ds.slice(0, j.n).map(function (d, i) { return [d.name, i < j.ok ? 'Done' : j.st === 'Cancelled' ? 'Cancelled' : 'Failed']; });
     return list.map(function (x, i) {
       var d = ds.filter(function (y) { return y.name === x[0]; })[0], si = STEPS.indexOf(x[1]);
       var st = x[1] === 'Done' ? 'Completed' : x[1] === 'Failed' ? 'Failed' : x[1] === 'Cancelled' ? 'Cancelled' : x[1] === 'Queued' ? 'Queued' : 'Processing';
-      return { name: x[0], step: x[1], type: d ? d.type : 'PDF', chg: i % 3 === 1 ? 'Modified' : 'New', st: st, err: st === 'Failed' ? (j.note && list.length === 1 ? j.note.split(': ').pop() : CERR[i % CERR.length]) : '', prog: st === 'Completed' ? 100 : st === 'Failed' ? 35 + (i * 17) % 40 : si > 0 ? Math.round(si / 4 * 100) : 0 };
+      var f = { name: x[0], step: x[1], type: d ? d.type : 'PDF', chg: i % 3 === 1 ? 'Modified' : 'New', st: st, err: st === 'Failed' ? (j.note && list.length === 1 ? j.note.split(': ').pop() : CERR[i % CERR.length]) : '', prog: st === 'Completed' ? 100 : st === 'Failed' ? 35 + (i * 17) % 40 : si > 0 ? Math.round(si / 4 * 100) : 0, wait: '' };
+      pipePct(j, f, d);
+      return f;
     });
   }
+  /* progress over the whole 5-step pipeline: an ingest covers steps 1–3 (60%), then waits for chunk review; 100% only after step 5 */
+  function pipePct(j, f, d) {
+    var K = KINDS[j.kind] || KINDS.ingest; if (!K.run || f.st === 'Failed') return;
+    var fr = f.prog / 100, p = (K.run[0] + fr * (K.run[1] - K.run[0])) / 5 * 100;
+    if (j.kind === 'ingest' && f.st === 'Completed' && d) {
+      if (d.status === 'Review') { p = 60; f.wait = 'chunks'; }
+      else if (d.status === 'Cancelled') { p = 60; f.ps = 'Cancelled'; }
+      else if (d.status === 'Processing' || d.cstage === 'running') { var nj = D.JOBS.filter(function (y) { return y.id === d.cjob; })[0]; p = 60 + (nj ? nj.prog : 0) * .4; f.ps = 'Processing'; }
+    }
+    f.prog = Math.round(p);
+  }
   function jobRow(k, j, running) {
-    var fs = jobFiles(k, j, running), done = fs.filter(function (f) { return f.st === 'Completed'; }).length, failed = fs.filter(function (f) { return f.st === 'Failed'; }).length;
-    var st = running ? 'Running' : j.st, prog = running ? j.prog : 100;
+    var fs = jobFiles(k, j, running), done = fs.filter(function (f) { return f.st === 'Completed' && !f.ps && !f.wait; }).length, failed = fs.filter(function (f) { return f.st === 'Failed'; }).length;
+    var st = running ? 'Running' : j.st, prog = running ? j.prog : 100, K = KINDS[j.kind] || KINDS.ingest;
+    if (K.run && fs.length) {
+      prog = Math.round(fs.reduce(function (a, f) { return a + (f.st === 'Failed' || f.st === 'Cancelled' || f.ps === 'Cancelled' ? 0 : f.prog); }, 0) / fs.length);
+      if (fs.some(function (f) { return f.wait; })) st = 'Review';
+      else if (!running && j.st === 'Completed' && fs.some(function (f) { return f.ps === 'Processing'; })) st = 'Running';
+    }
     var mins = running ? Math.max(1, Math.round((D.NOW - new Date(j.start)) / 60000)) + ' min' : j.dur;
     return { j: j, fs: fs, done: done, failed: failed, st: st, prog: prog, dur: mins, trig: trigOf(j), running: running };
   }
   function fileRows(k, x, ed) {
     return x.fs.map(function (f) {
       return '<div class="jf"><span class="ftype">' + I('file') + '<b>' + esc(f.type) + '</b></span><span class="jf-n trunc" title="' + esc(f.name) + '">' + esc(f.name) + '</span><span class="xs muted jf-c">' + f.chg + '</span>' +
-        '<div class="bar ' + (f.st === 'Failed' ? 'err' : f.st === 'Completed' ? 'ok' : 'info') + ' jf-b"><i style="width:' + f.prog + '%"></i></div>' +
+        '<div class="bar ' + (f.st === 'Failed' ? 'err' : f.wait ? 'warn' : f.prog === 100 ? 'ok' : 'info') + ' jf-b"><i style="width:' + f.prog + '%"></i></div>' +
         '<div class="jf-s">' + U.st(f.st) + (f.err ? '<div class="xs" style="color:var(--err)">' + esc(f.err) + '</div>' : '') + '</div>' +
         '<div class="jf-a">' + (ed && f.st === 'Failed' ? '<button type="button" class="btn btn-sm" data-jretry="' + esc(f.name) + '">' + I('refresh') + 'Retry</button>' : '') + '</div></div>';
     }).join('');
@@ -565,7 +652,7 @@
           var open = CEXP[x.j.id];
           return '<tr class="jrow click' + (open ? ' is-open' : '') + '" data-jgo="' + x.j.id.replace('JOB-', '') + '"><td style="white-space:nowrap"><button type="button" class="btn btn-g btn-i btn-sm" data-jx="' + x.j.id + '" aria-expanded="' + !!open + '" aria-label="Show files of ' + x.j.id + '">' + I(open ? 'chevd' : 'chevr') + '</button><a class="lnk mono" href="#kb-' + k.id + '-job-' + x.j.id.replace('JOB-', '') + '">#' + x.j.id.replace('JOB-', '') + '</a></td>' +
             '<td><div>' + (KINDS[x.j.kind] || KINDS.ingest).n + ' <span class="xs faint">· ' + x.trig + '</span></div><div class="xs faint trunc" style="max-width:240px">' + esc(x.j.name) + '</div></td>' +
-            '<td><div class="bar ' + (x.running ? 'info' : x.failed ? 'err' : 'ok') + '"><i style="width:' + x.prog + '%"></i></div></td>' +
+            '<td><div class="bar ' + (x.st === 'Review' ? 'warn' : x.running || x.st === 'Running' ? 'info' : x.failed ? 'err' : 'ok') + '"><i style="width:' + x.prog + '%"></i></div></td>' +
             '<td>' + U.st(x.st, CST[x.st]) + (x.failed ? '<div class="xs" style="color:var(--err);margin-top:2px">' + x.failed + ' file' + (x.failed > 1 ? 's' : '') + ' failed</div>' : '') + '</td>' +
             '<td class="tnum">' + x.done + ' / ' + x.fs.length + ' files</td><td class="tnum" style="white-space:nowrap"><div>' + window.UPF(x.j.start) + '</div><div class="xs faint">' + x.dur + '</div></td>' +
             '<td class="act">' + (ed && x.running ? '<button type="button" class="btn btn-sm" data-jcancel="' + x.j.id + '">' + I('x') + 'Cancel</button>' : ed && x.failed ? '<button type="button" class="btn btn-sm" data-jrerun="' + x.j.id + '">' + I('refresh') + 'Rerun</button>' : '') + '</td></tr>' +
@@ -641,11 +728,10 @@
         return D.KG[lay].st === 'review' && (lay !== 'lex' || !D.KG.lex.docs || D.KG.lex.docs.indexOf(y.f.name) !== -1) ? lay : '';
       }
       function head2(x) {
-        var pct = Math.round(x.done / x.fs.length * 100);
         hd.innerHTML = '<div class="page-h"><div><h1 style="font-size:19px">Job #' + x.j.id.replace('JOB-', '') + '</h1><p>' + esc(x.j.name) + '</p></div><div class="acts">' +
           (ed && x.running ? '<button type="button" class="btn" data-jvcancel>' + I('x') + 'Cancel job</button>' : '') + (ed && x.failed && !x.running ? '<button type="button" class="btn btn-p" data-jvrerun>' + I('refresh') + 'Rerun ' + x.failed + ' failed file' + (x.failed > 1 ? 's' : '') + '</button>' : '') + '</div></div>' +
           '<section class="panel jsum"><div><span class="xs faint">Job ID</span><b class="mono">' + x.j.id + '</b></div><div><span class="xs faint">Pipeline</span><b>' + (KINDS[x.j.kind] || KINDS.ingest).n + '</b><span class="xs faint">' + x.trig + '</span></div><div><span class="xs faint">Knowledge Base</span><b class="trunc">' + esc(k.name) + '</b></div><div><span class="xs faint">Start</span><b class="tnum">' + window.UPF(x.j.start) + '</b><span class="xs faint">' + esc(U.user(x.j.by).name) + ' · ' + x.dur + '</span></div>' +
-          '<div class="jsum-p"><span class="xs faint">Progress</span><div class="row" style="gap:10px"><div class="bar ' + (x.running ? 'info' : x.failed ? 'err' : 'ok') + ' grow"><i style="width:' + (x.running ? x.prog : pct) + '%"></i></div><b class="tnum sm">' + x.done + ' / ' + x.fs.length + ' files</b></div></div>' +
+          '<div class="jsum-p"><span class="xs faint">Progress</span><div class="row" style="gap:10px"><div class="bar ' + (x.st === 'Review' ? 'warn' : x.running || x.st === 'Running' ? 'info' : x.failed ? 'err' : 'ok') + ' grow"><i style="width:' + x.prog + '%"></i></div><b class="tnum sm">' + x.done + ' / ' + x.fs.length + ' files</b></div></div>' +
           '<div><span class="xs faint">Status</span>' + U.st(x.st, CST[x.st]) + (x.failed ? '<span class="xs" style="color:var(--err)">' + x.failed + ' file' + (x.failed > 1 ? 's' : '') + ' failed</span>' : '') + '</div></section>' +
           (x.j.note ? '<div class="panel row" style="padding:10px 14px;background:var(--warn-soft);border-color:transparent;color:var(--warn)">' + I('alert') + '<span class="sm grow" style="color:var(--fg)">' + esc(x.j.note) + '</span></div>' : '');
       }
@@ -657,8 +743,8 @@
         tb.innerHTML = '<div class="tbl-wrap"><table class="tbl jvt"><thead><tr><th>Document</th><th style="width:15%">Progress</th><th>Status</th><th class="jv-c">Start</th><th>Processing time</th><th><span class="sr">Actions</span></th></tr></thead><tbody>' + pg.map(function (y) {
           var f = y.f, pr = f.st === 'Failed' ? Math.round(y.pa.fr * 100) : f.prog;
           return '<tr class="click' + (JV.sel === y.i ? ' is-sel' : '') + '" data-jvf="' + y.i + '"><td><div class="row" style="gap:10px;flex-wrap:nowrap"><span class="ftype">' + I('file') + '<b>' + esc(f.type) + '</b></span><div style="min-width:0"><div class="trunc jvt-n" title="' + esc(f.name) + '">' + esc(f.name) + '</div><div class="xs faint mono">' + (y.d ? docCode(y.d) : '—') + '</div></div></div></td>' +
-            '<td><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="bar ' + (f.st === 'Failed' ? 'err' : f.st === 'Completed' ? 'ok' : 'info') + ' grow"><i style="width:' + pr + '%"></i></div><span class="xs tnum muted">' + pr + '%</span></div></td>' +
-            '<td>' + (pending(x, y) ? U.st('Review', 'Waiting for review') : U.st(f.st)) + (f.err ? '<div class="xs trunc" style="color:var(--err);max-width:220px" title="' + esc(f.err) + '">' + esc(f.err) + '</div>' : '') + '</td>' +
+            '<td><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="bar ' + (f.st === 'Failed' ? 'err' : f.wait ? 'warn' : f.prog === 100 ? 'ok' : 'info') + ' grow"><i style="width:' + pr + '%"></i></div><span class="xs tnum muted">' + pr + '%</span></div></td>' +
+            '<td>' + (pending(x, y) || f.wait ? U.st('Review', 'Waiting for review') : U.st(f.ps || f.st)) + (f.err ? '<div class="xs trunc" style="color:var(--err);max-width:220px" title="' + esc(f.err) + '">' + esc(f.err) + '</div>' : '') + '</td>' +
             '<td class="tnum jv-c" style="white-space:nowrap">' + (y.pa.s === 'wait' ? '<span class="faint">—</span>' : window.UPF(y.start)) + '</td><td class="tnum">' + (y.spent ? secs(y.spent) : '<span class="faint">—</span>') + '</td>' +
             '<td class="act">' + (ed && f.st === 'Failed' && !x.running ? '<button type="button" class="btn btn-sm" data-jvretry="' + y.i + '">' + I('refresh') + 'Retry</button>' : '') + '</td></tr>';
         }).join('') + '</tbody></table></div>' + (pages > 1 || list.length > 5 ? U.pager(list.length, JV.p, size, 'jv') : '');
@@ -678,15 +764,21 @@
         var err = function (s) { return s === 'err' ? '<div class="pp-err">' + esc(f.err) + '</div>' : ''; };
         var r0 = K.run ? K.run[0] : 0, r1 = K.run ? K.run[1] : K.steps.length, d0 = y.d || {};
         /* steps after the run: an ingest holds after chunking until the chunks are reviewed */
-        function after() { return pa.s !== 'done' ? 'wait' : d0.status === 'Review' ? 'user' : d0.status === 'Cancelled' ? 'stop' : d0.status === 'Processing' || d0.cstage === 'running' ? 'run' : 'done'; }
+        function after(i) {
+          if (pa.s !== 'done') return 'wait';
+          if (d0.status === 'Review') return i === r1 ? 'user' : 'wait';
+          if (d0.status === 'Cancelled') return 'stop';
+          if (d0.status === 'Processing' || d0.cstage === 'running') { var nj = D.JOBS.filter(function (z) { return z.id === d0.cjob; })[0], pos = Math.floor((nj ? nj.prog : 0) / 100 * (K.steps.length - r1)); return i - r1 < pos ? 'done' : i - r1 === pos ? 'run' : 'wait'; }
+          return 'done';
+        }
         var steps = K.steps.map(function (c, i) {
-          var st = i < r0 ? (x.j.edit ? 'skip' : 'done') : i >= r1 ? after() : stOf(i - r0, r1 - r0);
+          var st = i < r0 ? (x.j.edit ? 'skip' : 'done') : i >= r1 ? after(i) : stOf(i - r0, r1 - r0);
           var note = i === r1 && st === 'user' ? '<div class="xs muted" style="margin-top:2px">On hold until the chunks are reviewed. Use Review chunks below.</div>' : '';
           return stepRow(i, (i + 1) + '. ' + c[1], st, err(st) + note);
         }).join('');
         var pnote = x.j.edit && r0 > 0 ? '<div class="pp-edit xs">' + I('edit') + 'Chunk edit: only steps 4–5 run again</div>' : '';
         /* the review button sits next to Open document, shown while the review is still open */
-        var lay = pending(x, y), rv = !ed || !lay ? '' : lay === 'chunks' ? '<button type="button" class="btn btn-p" data-jvchunks>' + I('check') + 'Review chunks</button>' : '<button type="button" class="btn btn-p" data-jvgraph="' + lay + '">' + I('graph') + 'Review graph</button>';
+        var lay = pending(x, y), rv = !ed || !lay ? '' : (lay === 'chunks' || lay === 'lex' ? '<button type="button" class="btn" data-jvdrop="' + lay + '">Cancel</button>' : '') + (lay === 'chunks' ? '<button type="button" class="btn btn-p" data-jvchunks>' + I('check') + 'Review chunks</button>' : '<button type="button" class="btn btn-p" data-jvgraph="' + lay + '">' + I('graph') + 'Review graph</button>');
         side.innerHTML = '<div class="jv-sh"><span class="ftype">' + I('file') + '<b>' + esc(f.type) + '</b></span><div class="grow" style="min-width:0"><b class="jv-sn">' + esc(f.name) + '</b><div class="xs faint">' + (y.d ? '<span class="mono">' + docCode(y.d) + '</span> · ' + esc(y.d.size) + ' · ' : '') + f.chg + '</div></div><button type="button" class="btn btn-g btn-i btn-sm" data-jvx aria-label="Close panel">' + I('x') + '</button></div>' +
           '<div class="jv-sb"><div class="row" style="gap:8px;margin-bottom:10px"><h3 class="sub grow">Pipeline · ' + K.n + '</h3>' + U.st(f.st) + '</div>' + pnote + '<ol class="pp">' + steps + '</ol></div>' +
           '<div class="jv-sf">' + (ed && f.st === 'Failed' && !x.running ? '<button type="button" class="btn" data-jvretry="' + y.i + '">' + I('refresh') + 'Retry</button>' : '') + '<span class="grow"></span>' + rv + (y.d ? '<a class="btn' + (rv ? '' : ' btn-p') + '" href="#' + kb + '-doc-' + y.d.id + '">Open document</a>' : '') + '</div>';
@@ -716,6 +808,14 @@
         }
         if (e.target.closest('[data-jvx]')) { JV.sel = null; draw(); return; }
         var y = JV.sel != null && files(x).filter(function (z) { return z.i === JV.sel; })[0];
+        if ((b = e.target.closest('[data-jvdrop]')) && y) {
+          var dl = b.getAttribute('data-jvdrop'), dd = y.d;
+          U.confirm({ title: 'Cancel this result?', text: dl === 'chunks' ? 'The chunks from this run are dropped and steps 4–5 do not run. Reprocess the document to start again.' : 'The lexical graph of this document is not approved. Chunk edits stay in the draft so you can change them and re-run.', ok: 'Cancel result', danger: true, fn: function () {
+            if (dl === 'chunks') { dd.status = 'Cancelled'; dd.chunks = 0; dd.cstage = ''; }
+            else { var G = D.KG.lex; G.docs = (G.docs || []).filter(function (n) { return n !== dd.name; }); if (!G.docs.length) { G.st = 'published'; G.docs = null; } if (dd.cstage === 'ready') dd.cstage = ''; }
+            U.toast('Result cancelled'); APP.refreshChrome(); draw(true); } });
+          return;
+        }
         if (e.target.closest('[data-jvchunks]') && y) { window.CCDOC(y.d.id); location.hash = 'kb-' + k.id + '-content'; return; }
         if ((b = e.target.closest('[data-jvgraph]')) && y) { window.KCDOC(y.d.id, b.getAttribute('data-jvgraph')); location.hash = 'kb-' + k.id + '-correction'; return; }
         if ((b = e.target.closest('[data-jvf]'))) { var i = +b.getAttribute('data-jvf'); JV.sel = JV.sel === i ? null : i; draw(); }

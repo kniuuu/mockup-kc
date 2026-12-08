@@ -459,7 +459,7 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 2px; border-radi
 .tbl tr.is-sel td { background: var(--accent-soft); }
 .tnum { font-variant-numeric: tabular-nums; }
 .lnk { color: var(--accent-ink); } .lnk:hover { text-decoration: underline; }
-.bar.err > i { background: var(--err); }
+.bar.err > i { background: var(--err); } .bar.warn > i { background: var(--warn); }
 /* document viewer */
 .dv-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--surface); z-index: 2; }
 .dv-bar .ftype { width: 26px; height: 28px; }
@@ -1101,6 +1101,45 @@ a.link, .link { color: var(--accent-ink); }
 .is-skip > .pp-dot { background: var(--sunken); border-color: var(--line-2); color: var(--fg-3); }
 .is-skip > .pp-b .pp-l { color: var(--fg-3); }
 .toast-a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; margin-left: 4px; }
+
+/* publish: changes grouped by source document */
+.pbg { border-radius: 12px; }
+.pbg + .pbg { margin-top: 6px; }
+.pbg-h { display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 4px; border-radius: 12px; cursor: pointer; border: 1px solid transparent; }
+.pbg-h:hover { background: var(--hover); }
+.pbg.is-on > .pbg-h { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.pbg-h .ico-sq { width: 30px; height: 30px; flex: none; }
+.pbg-h b { font-weight: 600; font-size: 13.5px; min-width: 0; }
+.pbg-sub { display: block; font-weight: 400; }
+.pbg-h .cnt-chip { white-space: nowrap; }
+.pbg-l { margin: 4px 0 6px 22px; padding-left: 12px; border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
+.pbg-it { display: flex; gap: 10px; align-items: flex-start; width: 100%; text-align: left; padding: 9px 10px; border: 1px solid transparent; border-radius: 10px; background: none; cursor: pointer; color: var(--fg); font: inherit; }
+.pbg-it:hover { background: var(--hover); }
+.pbg-it.is-on { border-color: var(--accent); background: var(--surface); box-shadow: var(--shadow-1); }
+.pbg-it .ico-sq { width: 28px; height: 28px; flex: none; }
+.pbg-it .pbx-itt b { font-weight: 500; }
+.pbg-b { flex: none; font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 999px; white-space: nowrap; background: var(--accent-soft); color: var(--accent-ink); }
+.pbg-b.is-add { background: var(--ok-soft); color: var(--ok); } .pbg-b.is-del { background: var(--err-soft); color: var(--err); }
+.pbr-tabs { padding: 0 16px; flex: none; gap: 18px; }
+.pbr-blk { padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+.pbr-blk + .pbr-blk { margin-top: 12px; }
+.pbr-blk.is-on { border-color: var(--accent); }
+.pbr-bh { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.pbr-bh .ico-sq { width: 28px; height: 28px; flex: none; }
+.pbr-bh b { font-weight: 600; font-size: 13.5px; }
+.pbk { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.pbk-it + .pbk-it { border-top: 1px solid var(--line); }
+.pbk-it.is-on { background: color-mix(in srgb, var(--accent-soft) 45%, transparent); }
+.pbk-h { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 14px; background: none; border: 0; cursor: pointer; text-align: left; color: var(--fg); font: inherit; }
+.pbk-h:hover { background: var(--hover); }
+.pbk-h b { font-weight: 600; font-size: 13.5px; }
+.pbk-h > .i { color: var(--fg-3); flex: none; }
+.pbk-h .ico-sq { width: 32px; height: 32px; flex: none; }
+.pbk-h .ico-sq.is-add { background: var(--ok-soft); color: var(--ok); } .pbk-h .ico-sq.is-del { background: var(--err-soft); color: var(--err); } .pbk-h .ico-sq.is-mod { background: var(--accent-soft); color: var(--accent-ink); }
+.pbk-b { padding: 4px 14px 14px 58px; }
+.pbx-note .ta { min-height: 74px; }
+.pbd-vh { margin-bottom: 6px; } .pbd-vh > span { font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 8px; background: color-mix(in srgb, var(--err-soft) 60%, transparent); color: var(--fg-2); } .pbd-vh > span + span { background: color-mix(in srgb, var(--ok-soft) 70%, transparent); color: var(--ok); }
+@media (max-width: 860px) { .pbk-b { padding-left: 14px; } .pbg-l { margin-left: 8px; } }
 </style>
 
 <div class="app" id="app">

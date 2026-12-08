@@ -1793,7 +1793,26 @@
 "Semantic graph approved": "Đã duyệt semantic graph",
 "Publish KB": "Xuất bản KB",
 "Publish Knowledge Base ·": "Xuất bản Knowledge Base ·",
-"All changes in this Knowledge Base are published together as one new version. Documents are not published one by one.": "Mọi thay đổi trong Knowledge Base được xuất bản cùng lúc thành một phiên bản mới. Không xuất bản riêng từng tài liệu."
+"All changes in this Knowledge Base are published together as one new version. Documents are not published one by one.": "Mọi thay đổi trong Knowledge Base được xuất bản cùng lúc thành một phiên bản mới. Không xuất bản riêng từng tài liệu.",
+"Standalone changes": "Thay đổi độc lập",
+"Not linked to a document": "Không gắn với văn bản",
+"standalone": "độc lập",
+"changes": "thay đổi",
+"change": "thay đổi",
+"documents changed": "văn bản có thay đổi",
+"document changed": "văn bản có thay đổi",
+"Edited directly in the Knowledge Graph, not linked to a source document ·": "Sửa trực tiếp trên Knowledge Graph, không gắn với văn bản nguồn ·",
+"Document content": "Nội dung văn bản",
+"Documents with changes": "Văn bản có thay đổi",
+"The text of this document did not change. Only its Knowledge Graph objects changed.": "Nội dung văn bản không đổi. Chỉ các đối tượng Knowledge Graph thay đổi.",
+"No Knowledge Graph objects changed for this document.": "Không có đối tượng Knowledge Graph nào thay đổi từ văn bản này.",
+"Check the changes before you publish the new version. All changes are published together.": "Kiểm tra các thay đổi trước khi xuất bản phiên bản mới. Tất cả thay đổi sẽ được xuất bản cùng lúc.",
+"No changes of this kind": "Không có thay đổi loại này",
+"documents and": "văn bản và",
+"document and": "văn bản và",
+"are published together.": "được xuất bản cùng lúc.",
+"The chunks from this run are dropped and steps 4–5 do not run. Reprocess the document to start again.": "Các chunk của lần chạy này bị loại bỏ và bước 4–5 không chạy. Xử lý lại văn bản để bắt đầu lại.",
+"The lexical graph of this document is not approved. Chunk edits stay in the draft so you can change them and re-run.": "Lexical graph của văn bản này không được duyệt. Chỉnh sửa chunk vẫn nằm trong bản nháp để bạn sửa và chạy lại."
 };
   var keys = Object.keys(VI).sort(function (a, b) { return b.length - a.length; });
   /* word boundaries only where a phrase starts or ends with a letter or digit */
