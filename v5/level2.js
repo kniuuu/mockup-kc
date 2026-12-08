@@ -744,7 +744,7 @@
           var f = y.f, pr = f.st === 'Failed' ? Math.round(y.pa.fr * 100) : f.prog;
           return '<tr class="click' + (JV.sel === y.i ? ' is-sel' : '') + '" data-jvf="' + y.i + '"><td><div class="row" style="gap:10px;flex-wrap:nowrap"><span class="ftype">' + I('file') + '<b>' + esc(f.type) + '</b></span><div style="min-width:0"><div class="trunc jvt-n" title="' + esc(f.name) + '">' + esc(f.name) + '</div><div class="xs faint mono">' + (y.d ? docCode(y.d) : '—') + '</div></div></div></td>' +
             '<td><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="bar ' + (f.st === 'Failed' ? 'err' : f.wait ? 'warn' : f.prog === 100 ? 'ok' : 'info') + ' grow"><i style="width:' + pr + '%"></i></div><span class="xs tnum muted">' + pr + '%</span></div></td>' +
-            '<td>' + (pending(x, y) || f.wait ? U.st('Review', 'Waiting for review') : U.st(f.ps || f.st)) + (f.err ? '<div class="xs trunc" style="color:var(--err);max-width:220px" title="' + esc(f.err) + '">' + esc(f.err) + '</div>' : '') + '</td>' +
+            '<td>' + (f.wait ? U.st('Review', 'Waiting for review') : U.st(f.ps || f.st)) + (f.err ? '<div class="xs trunc" style="color:var(--err);max-width:220px" title="' + esc(f.err) + '">' + esc(f.err) + '</div>' : '') + '</td>' +
             '<td class="tnum jv-c" style="white-space:nowrap">' + (y.pa.s === 'wait' ? '<span class="faint">—</span>' : window.UPF(y.start)) + '</td><td class="tnum">' + (y.spent ? secs(y.spent) : '<span class="faint">—</span>') + '</td>' +
             '<td class="act">' + (ed && f.st === 'Failed' && !x.running ? '<button type="button" class="btn btn-sm" data-jvretry="' + y.i + '">' + I('refresh') + 'Retry</button>' : '') + '</td></tr>';
         }).join('') + '</tbody></table></div>' + (pages > 1 || list.length > 5 ? U.pager(list.length, JV.p, size, 'jv') : '');
@@ -778,7 +778,7 @@
         }).join('');
         var pnote = x.j.edit && r0 > 0 ? '<div class="pp-edit xs">' + I('edit') + 'Chunk edit: only steps 4–5 run again</div>' : '';
         /* the review button sits next to Open document, shown while the review is still open */
-        var lay = pending(x, y), rv = !ed || !lay ? '' : (lay === 'chunks' || lay === 'lex' ? '<button type="button" class="btn" data-jvdrop="' + lay + '">Cancel</button>' : '') + (lay === 'chunks' ? '<button type="button" class="btn btn-p" data-jvchunks>' + I('check') + 'Review chunks</button>' : '<button type="button" class="btn btn-p" data-jvgraph="' + lay + '">' + I('graph') + 'Review graph</button>');
+        var lay = pending(x, y), rv = !ed || !lay ? '' : (lay === 'chunks' ? '<button type="button" class="btn" data-jvdrop="' + lay + '">Cancel</button>' : '') + (lay === 'chunks' ? '<button type="button" class="btn btn-p" data-jvchunks>' + I('check') + 'Review chunks</button>' : '<button type="button" class="btn btn-p" data-jvgraph="' + lay + '">' + I('graph') + 'Review graph</button>');
         side.innerHTML = '<div class="jv-sh"><span class="ftype">' + I('file') + '<b>' + esc(f.type) + '</b></span><div class="grow" style="min-width:0"><b class="jv-sn">' + esc(f.name) + '</b><div class="xs faint">' + (y.d ? '<span class="mono">' + docCode(y.d) + '</span> · ' + esc(y.d.size) + ' · ' : '') + f.chg + '</div></div><button type="button" class="btn btn-g btn-i btn-sm" data-jvx aria-label="Close panel">' + I('x') + '</button></div>' +
           '<div class="jv-sb"><div class="row" style="gap:8px;margin-bottom:10px"><h3 class="sub grow">Pipeline · ' + K.n + '</h3>' + U.st(f.st) + '</div>' + pnote + '<ol class="pp">' + steps + '</ol></div>' +
           '<div class="jv-sf">' + (ed && f.st === 'Failed' && !x.running ? '<button type="button" class="btn" data-jvretry="' + y.i + '">' + I('refresh') + 'Retry</button>' : '') + '<span class="grow"></span>' + rv + (y.d ? '<a class="btn' + (rv ? '' : ' btn-p') + '" href="#' + kb + '-doc-' + y.d.id + '">Open document</a>' : '') + '</div>';
@@ -809,10 +809,9 @@
         if (e.target.closest('[data-jvx]')) { JV.sel = null; draw(); return; }
         var y = JV.sel != null && files(x).filter(function (z) { return z.i === JV.sel; })[0];
         if ((b = e.target.closest('[data-jvdrop]')) && y) {
-          var dl = b.getAttribute('data-jvdrop'), dd = y.d;
-          U.confirm({ title: 'Cancel this result?', text: dl === 'chunks' ? 'The chunks from this run are dropped and steps 4–5 do not run. Reprocess the document to start again.' : 'The lexical graph of this document is not approved. Chunk edits stay in the draft so you can change them and re-run.', ok: 'Cancel result', danger: true, fn: function () {
-            if (dl === 'chunks') { dd.status = 'Cancelled'; dd.chunks = 0; dd.cstage = ''; }
-            else { var G = D.KG.lex; G.docs = (G.docs || []).filter(function (n) { return n !== dd.name; }); if (!G.docs.length) { G.st = 'published'; G.docs = null; } if (dd.cstage === 'ready') dd.cstage = ''; }
+          var dd = y.d;
+          U.confirm({ title: 'Cancel this result?', text: 'The chunks from this run are dropped and steps 4–5 do not run. Reprocess the document to start again.', ok: 'Cancel result', danger: true, fn: function () {
+            dd.status = 'Cancelled'; dd.chunks = 0; dd.cstage = '';
             U.toast('Result cancelled'); APP.refreshChrome(); draw(true); } });
           return;
         }

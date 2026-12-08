@@ -224,7 +224,7 @@
       function frame(d) {
         edit = L.canEdit(k) && d.cstage !== 'running';
         var ch = chunksOf(d);
-        var pubV = d.ver, dr = CDR[d.id], nch = dr ? dr.log.length : d.draft ? 1 : 0;
+        var pubV = d.ver, dr = CDR[d.id], ncl = D.CLOG.filter(function (c) { return c.v === 'Unpublished' && (c.kb || 'credit') === k.id && c.obj === 'Chunk' && (c.target || '').indexOf(d.name + ' · ') === 0; }).length, nch = Math.max(dr ? dr.log.length : d.draft ? 1 : 0, ncl);
         var notes = { parsed: 'The parse result is the text read from the original file after OCR. It is view only. To change what search and the APIs use, edit the chunks.', chunks: 'Chunks are what search and the APIs retrieve. Edit, add, delete or drag to reorder. Changes stay in a draft: save and re-run indexing and the lexical graph, then review the graph. Publish the Knowledge Base to create a new version.', ent: 'Entities and relationships extracted from this document. Correct them in Knowledge Correction.' };
         main.innerHTML = '<section class="panel cc-head"><div class="cc-hr"><span class="ftype lg">' + I('file') + '<b>' + esc(d.type) + '</b></span><div class="grow" style="min-width:0"><div class="row wrap" style="gap:8px"><button type="button" class="cc-sw" data-ccsw aria-haspopup="dialog" title="Switch document"><h2 class="cc-t">' + esc(d.name) + '</h2>' + I('chevd') + '</button><span class="ver">' + esc(d.ver) + '</span></div>' +
           '<div class="xs faint cc-meta"><span class="mono">' + L.docCode(d) + '</span><span>Source: ' + esc(d.src) + '</span><span>Updated by ' + esc(U.user(d.by).name) + ' · ' + window.UPF(d.updated) + '</span></div></div>' +
@@ -370,9 +370,35 @@
         U.modal({ wide: true, title: 'Chunk change history', sub: esc(d.name) + ' · ' + list.length + ' change' + (list.length === 1 ? '' : 's'), body: '<label class="search" style="margin-bottom:12px"><span class="sr">Filter by chunk ID</span>' + I('search') + '<input class="inp" id="ckh-q" placeholder="Filter by chunk ID"></label><div data-ckh>' + histList(list, true) + '</div>',
           mount: function (sc) { sc.querySelector('#ckh-q').addEventListener('input', function (e) { var q = e.target.value.trim().toUpperCase(); sc.querySelector('[data-ckh]').innerHTML = histList(list.filter(function (x) { return !q || x.id.indexOf(q) !== -1; }), true); }); } });
       }
+      /* draft changes of one document, one row per chunk: before | after, the first row open */
       function changesDlg(d) {
-        var lg = CDR[d.id] ? CDR[d.id].log : [];
-        U.modal({ title: 'Changes in draft', sub: esc(d.name), body: lg.length ? '<div class="list" style="border:1px solid var(--line);border-radius:10px">' + lg.map(function (x) { return '<div class="li" style="padding:9px 12px"><span class="pill ' + ({ Added: 'ok', Edited: 'info', Deleted: 'err', Reordered: '' }[x.act] || '') + '">' + x.act + '</span><span class="sm grow">' + x.obj + ' · ' + esc(x.target) + '</span><span class="xs faint">' + window.UPF(x.at) + '</span></div>'; }).join('') + '</div>' : '<p class="muted">This draft only changes document metadata. See the History tab of the document.</p>' });
+        var pre = d.name + ' · ', by = {}, rows = [];
+        D.CLOG.filter(function (c) { return c.v === 'Unpublished' && (c.kb || 'credit') === k.id && (c.obj === 'Chunk' || c.obj === 'Parsed content') && (c.target || '').indexOf(pre) === 0; }).slice().reverse().forEach(function (c) {
+          var id = c.target.slice(pre.length).split(' ')[0], sec = c.diff && c.diff.kind === 'text' ? c.diff.secs[0] : null, r = by[id];
+          if (!r) { r = by[id] = { id: id, title: c.title || (sec ? sec[0] : c.target.slice(pre.length)), act: c.act, before: sec ? sec[1] : '', after: '', at: c.at, who: c.by, note: '' }; rows.push(r); }
+          else if (r.act !== 'Added') r.act = c.act === 'Deleted' ? 'Deleted' : r.act === 'Reordered' ? c.act : r.act;
+          if (c.act === 'Deleted') r.act = 'Deleted';
+          if (sec) { r.after = sec[2]; if (sec[0].indexOf(id) === 0) r.title = sec[0]; }
+          if (c.act === 'Reordered') r.note = c.target.slice(pre.length);
+          r.at = c.at; r.who = c.by;
+        });
+        rows.reverse();
+        var nv = (function (v) { var m = /v(\d+)(?:\.(\d+))?/.exec(v || 'v0'); return 'v' + m[1] + '.' + ((+m[2] || 0) + 1); })(k.ver);
+        var BD = { Added: 'is-add', Deleted: 'is-del' }, LB = { Added: 'Added', Deleted: 'Deleted', Reordered: 'Reordered' };
+        function pane(r, side) {
+          var txt = side === 'b' ? r.before : r.after, ops = r.before && r.after ? U.wdiff(r.before, r.after) : null;
+          var html = ops ? ops.filter(function (o) { return o[0] === '=' || o[0] === (side === 'b' ? '-' : '+'); }).map(function (o) { return o[0] === '=' ? esc(o[1]) : side === 'b' ? '<del>' + esc(o[1]) + '</del>' : '<ins>' + esc(o[1]) + '</ins>'; }).join('') : txt ? (side === 'b' ? '<del>' + esc(txt) + '</del>' : '<ins>' + esc(txt) + '</ins>') : '<span class="faint">' + (r.note ? esc(r.note) : side === 'b' ? 'Not in ' + k.ver : 'Removed in ' + nv) + '</span>';
+          return '<div class="dch-p is-' + side + '"><div class="dch-ph">Version ' + (side === 'b' ? k.ver : nv) + '</div><div class="dch-pt">' + html + '</div></div>';
+        }
+        function row(r, i) {
+          return '<div class="dch-it' + (i === 0 ? ' is-open' : '') + '"><button type="button" class="dch-h" data-dch aria-expanded="' + (i === 0) + '">' + I('chevd') + '<span class="ico-sq">' + I('file') + '</span><b class="grow trunc">' + esc(r.title) + '</b><span class="pbg-b ' + (BD[r.act] || '') + '">' + (LB[r.act] || 'Edited') + '</span><span class="xs faint dch-m">' + I('clock') + window.UPF(r.at) + ' · ' + esc(U.user(r.who).name) + '</span></button>' +
+            '<div class="dch-b">' + pane(r, 'b') + '<span class="dch-ar">' + I('arrowr') + '</span>' + pane(r, 'a') + '</div></div>';
+        }
+        U.modal({ wide: true, title: 'Changes in draft', sub: esc(d.name), body: rows.length ?
+          '<div class="dch"><div class="dch-top"><span class="dch-sum">' + I('file') + '<span>1 document changed · <b>' + rows.length + ' chunk' + (rows.length > 1 ? 's' : '') + ' changed</b></span></span><span class="dch-chip">Chunk · ' + rows.length + '</span></div>' + rows.map(row).join('') + '</div>' :
+          '<p class="muted">This draft only changes document metadata. See the History tab of the document.</p>',
+          buttons: [{ label: 'Close' }],
+          mount: function (sc) { sc.addEventListener('click', function (e) { var b = e.target.closest('[data-dch]'); if (!b) return; var it = b.parentNode, op = !it.classList.contains('is-open'); it.classList.toggle('is-open', op); b.setAttribute('aria-expanded', op); }); } });
       }
       function compareDlg(d) {
         var bs = blocks(d).filter(function (b) { return b.ed; });

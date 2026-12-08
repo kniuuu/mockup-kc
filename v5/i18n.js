@@ -827,7 +827,7 @@
 "Re-run ·": "Chạy lại ·",
 "Re-run started": "Đã bắt đầu chạy lại",
 "Changed chunks are re-embedded and re-indexed. Search and APIs use this version after the next Knowledge Base publish.": "Chunk đã đổi được embedding và index lại. Tìm kiếm và API dùng phiên bản này sau lần xuất bản Knowledge Base tiếp theo.",
-"Reordered": "Sắp xếp lại",
+"Reordered": "Đổi thứ tự",
 "New chunk order": "Thứ tự chunk mới",
 "High": "Cao",
 "Medium": "Trung bình",
@@ -1748,7 +1748,7 @@
 "Build lexical graph": "Dựng đồ thị văn bản (lexical)",
 "Not re-run": "Không chạy lại",
 "Waiting for review": "Chờ duyệt",
-"Review graph": "Duyệt graph",
+"Review graph": "Duyệt đồ thị",
 "On hold until the chunks are reviewed. Use Review chunks below.": "Tạm dừng cho tới khi chunk được duyệt. Dùng nút Duyệt chunk bên dưới.",
 "Chunk edit: only steps 4–5 run again": "Sửa chunk: chỉ chạy lại bước 4–5",
 "Steps 1–3 finished. Review the chunks in Content & Chunks, then confirm to run indexing and the lexical graph.": "Đã xong bước 1–3. Duyệt chunk trong Nội dung & Chunk để chạy tiếp đánh chỉ mục và dựng đồ thị văn bản.",
@@ -1812,7 +1812,12 @@
 "document and": "văn bản và",
 "are published together.": "được xuất bản cùng lúc.",
 "The chunks from this run are dropped and steps 4–5 do not run. Reprocess the document to start again.": "Các chunk của lần chạy này bị loại bỏ và bước 4–5 không chạy. Xử lý lại văn bản để bắt đầu lại.",
-"The lexical graph of this document is not approved. Chunk edits stay in the draft so you can change them and re-run.": "Lexical graph của văn bản này không được duyệt. Chỉnh sửa chunk vẫn nằm trong bản nháp để bạn sửa và chạy lại."
+"The lexical graph of this document is not approved. Chunk edits stay in the draft so you can change them and re-run.": "Lexical graph của văn bản này không được duyệt. Chỉnh sửa chunk vẫn nằm trong bản nháp để bạn sửa và chạy lại.",
+"document changed ·": "tài liệu có thay đổi ·",
+"chunks changed": "chunk thay đổi",
+"chunk changed": "chunk thay đổi",
+"Not in": "Chưa có trong",
+"Removed in": "Bị xóa trong"
 };
   var keys = Object.keys(VI).sort(function (a, b) { return b.length - a.length; });
   /* word boundaries only where a phrase starts or ends with a letter or digit */
