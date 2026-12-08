@@ -368,7 +368,7 @@
       j.docs.forEach(function (d, i) { var p = j.prog / 100 * n - i; d[1] = p >= 1 ? 'Done' : p > .66 ? 'Extracting' : p > .33 ? 'Chunking' : p > 0 ? 'Parsing' : 'Queued'; });
       if (j.prog >= 100) {
         D.JOBS.splice(D.JOBS.indexOf(j), 1);
-        D.HIST.unshift({ id: j.id, kb: j.kb, name: j.name, kind: j.kind, layer: j.layer, edit: j.edit, st: 'Completed', n: n, ok: n, start: j.start, dur: Math.round(n * 0.8) + 'm ' + (10 + n * 7) % 60 + 's', by: j.by, docs: j.docs });
+        D.HIST.unshift({ id: j.id, kb: j.kb, name: j.name, kind: j.kind, layer: j.layer, edit: j.edit, wait: j.kind === 'ingest' ? 'chunks' : j.kind === 'index' ? 'lex' : j.layer || 'sem', st: 'Completed', n: n, ok: n, start: j.start, dur: Math.round(n * 0.8) + 'm ' + (10 + n * 7) % 60 + 's', by: j.by, docs: j.docs });
         finish(j);
         if (APP.refreshChrome) APP.refreshChrome();
       }
@@ -609,6 +609,13 @@
     }
     f.prog = Math.round(p);
   }
+  /* is the review a finished job started still open for this document? */
+  function docWaits(w, name) {
+    var d = null; Object.keys(D.DOCS).forEach(function (id) { (D.DOCS[id] || []).forEach(function (x) { if (x.name === name) d = x; }); });
+    if (w === 'chunks') return !!d && d.status === 'Review';
+    var G = D.KG[w]; return !!G && G.st === 'review' && (w !== 'lex' || !G.docs || G.docs.indexOf(name) !== -1);
+  }
+  function jobWaits(j) { return !!j.wait && (j.docs || []).some(function (x) { return docWaits(j.wait, x[0]); }); }
   function jobRow(k, j, running) {
     var fs = jobFiles(k, j, running), done = fs.filter(function (f) { return f.st === 'Completed' && !f.ps && !f.wait; }).length, failed = fs.filter(function (f) { return f.st === 'Failed'; }).length;
     var st = running ? 'Running' : j.st, prog = running ? j.prog : 100, K = KINDS[j.kind] || KINDS.ingest;
@@ -630,7 +637,8 @@
   }
   function construction(r) {
     var k = r.kb, ed = canEdit(k);
-    function lists() { return { run: D.JOBS.filter(function (j) { return (j.kb || 'credit') === k.id; }), hist: D.HIST.filter(function (j) { return (j.kb || 'credit') === k.id; }) }; }
+    /* a finished job stays under Running while a review it started is open; it moves to History once reviewed */
+    function lists() { var h = D.HIST.filter(function (j) { return (j.kb || 'credit') === k.id; }); return { run: D.JOBS.filter(function (j) { return (j.kb || 'credit') === k.id; }).concat(h.filter(jobWaits)), hist: h.filter(function (j) { return !jobWaits(j); }) }; }
     var L0 = lists();
     var h = head('Construction', 'Each run parses, chunks and extracts knowledge from documents. Follow running jobs and review past runs.') +
       '<section class="panel"><div class="tabs" role="tablist" style="padding:0 18px"><button type="button" role="tab" data-ct="running" aria-selected="' + (CTAB === 'running') + '">Running <span class="cnt-chip" data-crn>' + L0.run.length + '</span></button><button type="button" role="tab" data-ct="history" aria-selected="' + (CTAB === 'history') + '">History <span class="cnt-chip" data-chn>' + L0.hist.length + '</span></button></div>' +
@@ -646,7 +654,7 @@
         root.querySelectorAll('[data-ct]').forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-ct') === CTAB); });
         root.querySelector('[data-crn]').textContent = Ls.run.length; root.querySelector('[data-chn]').textContent = Ls.hist.length;
         root.querySelector('[data-cjclear]').hidden = !(CF.q || CF.st || CF.from || CF.to);
-        var rows = src.map(function (j) { return jobRow(k, j, CTAB === 'running'); }).filter(function (x) { var dd = day(x.j.start); return (!q || x.j.id.toLowerCase().indexOf(q) !== -1) && (!CF.st || x.st === CF.st) && (!CF.from || dd >= CF.from) && (!CF.to || dd <= CF.to); });
+        var rows = src.map(function (j) { return jobRow(k, j, D.JOBS.indexOf(j) !== -1); }).filter(function (x) { var dd = day(x.j.start); return (!q || x.j.id.toLowerCase().indexOf(q) !== -1) && (!CF.st || x.st === CF.st) && (!CF.from || dd >= CF.from) && (!CF.to || dd <= CF.to); });
         if (!src.length) { body.innerHTML = '<div class="empty"><span class="ico-sq ok" style="width:40px;height:40px">' + I('check') + '</span><b>' + (CTAB === 'running' ? 'No jobs running' : 'No runs yet') + '</b><span class="sm">' + (CTAB === 'running' ? 'All documents are processed. New uploads and syncs appear here.' : 'Finished runs appear here.') + '</span></div>'; return; }
         if (!rows.length) { body.innerHTML = '<div class="empty"><b>No runs match</b><button type="button" class="btn btn-sm" data-cjclear style="margin-top:6px">Clear filters</button></div>'; return; }
         body.innerHTML = '<div class="tbl-wrap"><table class="tbl jtbl"><thead><tr><th>Run</th><th>Run info</th><th style="width:16%">Progress</th><th>Status</th><th>Volume</th><th>Time</th><th><span class="sr">Actions</span></th></tr></thead><tbody>' + rows.map(function (x) {
@@ -665,7 +673,7 @@
       root.querySelector('#cj-q').addEventListener('input', function (e) { CF.q = e.target.value; draw(); });
       [['#cj-st', 'st'], ['#cj-from', 'from'], ['#cj-to', 'to']].forEach(function (x) { root.querySelector(x[0]).onchange = function (e) { CF[x[1]] = e.target.value; draw(); }; });
       function rerun(names, label, j0) { startJob(k, 'Rerun · ' + names.length + ' document' + (names.length > 1 ? 's' : ''), names, 'Manual', j0 && j0.kind, j0 && { layer: j0.layer }); CTAB = 'running'; U.toast(label); draw(); }
-      function findRow(id) { var Ls = lists(), j = Ls.run.filter(function (x) { return x.id === id; })[0]; return j ? jobRow(k, j, true) : jobRow(k, Ls.hist.filter(function (x) { return x.id === id; })[0], false); }
+      function findRow(id) { var Ls = lists(), j = Ls.run.filter(function (x) { return x.id === id; })[0]; return j ? jobRow(k, j, D.JOBS.indexOf(j) !== -1) : jobRow(k, Ls.hist.filter(function (x) { return x.id === id; })[0], false); }
       root.addEventListener('click', function (e) {
         var b;
         if ((b = e.target.closest('[data-ct]'))) { CTAB = b.getAttribute('data-ct'); draw(); return; }
@@ -724,10 +732,8 @@
       /* the review this file waits for: 'chunks', a graph layer, or '' */
       function pending(x, y) {
         var K = KINDS[x.j.kind] || KINDS.ingest, lay = K.rev === 'layer' ? x.j.layer || 'sem' : K.rev;
-        if (y.pa.s !== 'done' || !y.d) return '';
-        if (lay === 'chunks') return y.d.status === 'Review' ? 'chunks' : y.f.prog === 100 && !y.f.ps ? 'lex' : '';
-        /* every file that finished step 5 links to its graph for review */
-        return lay;
+        if (y.pa.s !== 'done' || !y.d || !x.j.wait) return '';
+        return docWaits(x.j.wait, y.d.name) ? x.j.wait : '';
       }
       function head2(x) {
         hd.innerHTML = '<div class="page-h"><div><h1 style="font-size:19px">Job #' + x.j.id.replace('JOB-', '') + '</h1><p>' + esc(x.j.name) + '</p></div><div class="acts">' +
