@@ -6,14 +6,19 @@
 /* Layout: compact left sidebar (Level 1 = workspace, Level 2 = one Knowledge Base) + top bar + one content column (max 1280px).
    Warm-neutral greys biased toward the MSB orange-red accent, which is kept for primary actions and the active nav item only. */
 :root {
-  /* MSB palette (DESIGN.md §2.2): brand orange for CTAs and active states, brand red for critical states */
-  --bg: #F8F9FA; --surface: #FFFFFF; --sunken: #F3F4F6; --hover: #F3F4F6; --line: #E5E7EB; --line-2: #D1D5DB;
-  --fg: #111827; --fg-2: #4B5563; --fg-3: #6B7280; --fg-4: #9CA3AF;
-  --accent: #F36F21; --accent-h: #D95B12; --accent-soft: #FEF1E8; --accent-ink: #B4500F;
-  --ok: #15803D; --ok-soft: #E9F5EC; --warn: #B45309; --warn-soft: #FCF3E3; --err: #E31837; --err-soft: #FDECEE; --info: #1E3A8A; --info-soft: #EEF2FA;
-  /* chart and graph series (DESIGN.md §4.1): orange, dark blue, red, neutral gray, then two neutral steps */
-  --c1: #F36F21; --c2: #1E3A8A; --c3: #E31837; --c4: #64748B; --c5: #111827; --c6: #9CA3AF;
-  --shadow: 0 1px 2px rgba(17, 24, 39, .05), 0 8px 24px rgba(17, 24, 39, .08);
+  /* MSB theme "light" (SKILL.md): warm neutral page, near-black text, orange brand, gradient CTA */
+  --bg: #F8F7F5; --surface: #FFFFFF; --sunken: #F3F2EF; --hover: #F3F2EF; --line: rgba(20, 21, 24, .10); --line-2: rgba(20, 21, 24, .20);
+  --fg: #141518; --fg-2: rgba(20, 21, 24, .66); --fg-3: rgba(20, 21, 24, .44); --fg-4: rgba(20, 21, 24, .34);
+  --ink: #141518; --ink-h: #000000; --ink-fg: #FFFFFF;
+  --accent: #FF5A1F; --accent-h: #EC4410; --accent-soft: rgba(255, 90, 31, .10); --accent-ink: #EC4410;
+  --cta: linear-gradient(135deg, #FF9152 0%, #FF5A1F 52%, #F2400C 100%); --shadow-cta: 0 4px 14px -4px rgba(255, 90, 31, .6), inset 0 1px 0 rgba(255, 255, 255, .25);
+  --ok: #15803D; --ok-soft: rgba(34, 197, 94, .12); --warn: #A16207; --warn-soft: rgba(245, 165, 36, .12); --err: #E11D48; --err-soft: rgba(244, 63, 94, .12); --info: #EC4410; --info-soft: rgba(255, 90, 31, .10);
+  --purple: #6B3FC4; --purple-soft: rgba(162, 89, 255, .12); --draft: rgba(20, 21, 24, .66); --draft-soft: #E8E7E3;
+  /* chart and graph series: brand orange, near-black, purple, rose, then warm neutrals */
+  --c1: #FF5A1F; --c2: #141518; --c3: #6B3FC4; --c4: #E11D48; --c5: #8C8A85; --c6: #C9C7C1;
+  --shadow: 0 1px 2px rgba(20, 21, 24, .06), 0 24px 48px -16px rgba(20, 21, 24, .22); --shadow-1: 0 1px 2px rgba(20, 21, 24, .05), 0 8px 20px -12px rgba(20, 21, 24, .18);
+  --grid-line: transparent;
+  --page-glow: radial-gradient(55% 75% at 50% -5%, rgba(255, 90, 31, .14), transparent 70%), radial-gradient(30% 45% at 85% 0%, rgba(255, 145, 82, .09), transparent 70%);
   --f: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --r: 8px; --r-lg: 12px; --side: 236px; --side-c: 64px;
@@ -24,6 +29,9 @@
   --accent: #F58A47; --accent-h: #F7A06A; --accent-soft: #3A2416; --accent-ink: #FBB98E;
   --ok: #4ADE80; --ok-soft: #17291D; --warn: #FBBF24; --warn-soft: #2E2412; --err: #FB7185; --err-soft: #35171D; --info: #93A9E8; --info-soft: #1A2236;
   --c1: #F58A47; --c2: #93A9E8; --c3: #FB7185; --c4: #94A3B8; --c5: #F3F4F6; --c6: #6B7280;
+  --ink: #F3F4F6; --ink-h: #FFFFFF; --ink-fg: #111318; --purple: #B79AF0; --purple-soft: #2A2145; --draft: #C2C7D0; --draft-soft: #252932;
+  --cta: linear-gradient(135deg, #FF9152 0%, #FF5A1F 52%, #F2400C 100%); --shadow-cta: 0 4px 14px -4px rgba(255, 90, 31, .45);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, .3); --grid-line: transparent; --page-glow: radial-gradient(55% 75% at 50% -5%, rgba(255, 90, 31, .10), transparent 70%);
   --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 28px rgba(0,0,0,.4); color-scheme: dark; } }
 :root[data-theme="dark"] {
   --bg: #111318; --surface: #181B21; --sunken: #1E2128; --hover: #252932; --line: #2A2E37; --line-2: #3A3F4A;
@@ -31,6 +39,9 @@
   --accent: #F58A47; --accent-h: #F7A06A; --accent-soft: #3A2416; --accent-ink: #FBB98E;
   --ok: #4ADE80; --ok-soft: #17291D; --warn: #FBBF24; --warn-soft: #2E2412; --err: #FB7185; --err-soft: #35171D; --info: #93A9E8; --info-soft: #1A2236;
   --c1: #F58A47; --c2: #93A9E8; --c3: #FB7185; --c4: #94A3B8; --c5: #F3F4F6; --c6: #6B7280;
+  --ink: #F3F4F6; --ink-h: #FFFFFF; --ink-fg: #111318; --purple: #B79AF0; --purple-soft: #2A2145; --draft: #C2C7D0; --draft-soft: #252932;
+  --cta: linear-gradient(135deg, #FF9152 0%, #FF5A1F 52%, #F2400C 100%); --shadow-cta: 0 4px 14px -4px rgba(255, 90, 31, .45);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, .3); --grid-line: transparent; --page-glow: radial-gradient(55% 75% at 50% -5%, rgba(255, 90, 31, .10), transparent 70%);
   --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 28px rgba(0,0,0,.4); color-scheme: dark; }
 
 * { box-sizing: border-box; }
@@ -1045,6 +1056,51 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 2px; border-radi
   .kbh .acts { width: 100%; }
   .kbh h1 { font-size: 17px; }
 }
+
+/* ---------- MSB theme "light" (SKILL.md): shapes, type, CTA and page glow (colours come from the tokens above) ---------- */
+.content { position: relative; background-color: var(--bg); }
+.content::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 520px; background: var(--page-glow); pointer-events: none; z-index: 0; }
+.content > * { position: relative; z-index: 1; }
+.kbh { background: transparent; }
+.page { max-width: 1320px; }
+.kbh-in { max-width: 1320px; }
+@media (min-width: 761px) { .page { padding: 26px 32px 48px; } .kbh-in { padding-left: 32px; padding-right: 32px; } }
+/* sidebar active item: brand tint + 3px bar */
+.nav-i { border-radius: 10px; position: relative; }
+.nav-i.is-on { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+.nav-i.is-on::before { content: ""; position: absolute; left: -4px; top: 7px; bottom: 7px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
+.nav-i .cnt { background: var(--ink); color: var(--ink-fg); }
+/* buttons, chips, search: pill; primary is the gradient CTA */
+.btn { border-radius: 999px; font-weight: 600; font-size: 12.5px; }
+.btn-p { background: var(--cta); border-color: transparent; color: #FFFFFF; box-shadow: var(--shadow-cta); }
+.btn-p:hover { background: var(--cta); border-color: transparent; filter: brightness(1.08); }
+.btn-dp { box-shadow: none; }
+.seg { background: var(--sunken); border: 1px solid var(--line); padding: 3px; }
+.seg, .seg button { border-radius: 999px; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--ink-fg); box-shadow: none; font-weight: 600; }
+.search .inp, .kbp-q .inp { border-radius: 999px; }
+.inp, .sel, .ta { border-radius: 10px; border-color: var(--line); }
+.inp:focus, .sel:focus, .ta:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255, 90, 31, .18); }
+.fchip, .pill, .tag, .kbh-tag { border-radius: 999px; }
+/* blocks: cards 18px, floating panels 20px, soft shadow */
+.panel, .kbc, .kpi, .kbh-hero, .kbh-rc, .kst { border-radius: 18px; }
+.panel, .kbc, .kpi { box-shadow: var(--shadow-1); }
+.modal, .npop, .kbpop { border-radius: 20px; }
+.drawer { border-radius: 20px 0 0 20px; }
+.menu { border-radius: 14px; }
+.toast { background: var(--ink); color: var(--ink-fg); border-radius: 999px; }
+/* type scale */
+.page-h h1 { font-size: 30px; font-weight: 700; letter-spacing: -.02em; }
+h2.sec, .panel-h h2 { font-size: 18px; font-weight: 600; }
+.tbl th { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-3); }
+.kpi .v, .kbh-stats dd { font-size: 28px; font-weight: 700; }
+.st::before { width: 6px; height: 6px; }
+a.link, .link { color: var(--accent-ink); }
+.pp-edit { display: flex; align-items: center; gap: 6px; margin: -2px 0 12px; padding: 7px 10px; border-radius: 10px; background: var(--sunken); color: var(--fg-2); }
+.pp-edit svg.i { width: 13px; height: 13px; }
+.is-skip > .pp-dot { background: var(--sunken); border-color: var(--line-2); color: var(--fg-3); }
+.is-skip > .pp-b .pp-l { color: var(--fg-3); }
+.toast-a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; margin-left: 4px; }
 </style>
 
 <div class="app" id="app">

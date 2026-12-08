@@ -92,10 +92,11 @@
   function save(k, v) { try { localStorage.setItem('ecp4-' + k, JSON.stringify(v)); } catch (e) {} }
 
   /* ---------- toast ---------- */
-  function toast(t) {
+  /* act = [label, hash]: adds a link and keeps the toast longer */
+  function toast(t, act) {
     var box = document.getElementById('toasts'), el = document.createElement('div');
-    el.className = 'toast'; el.innerHTML = I('check') + '<span>' + esc(t) + '</span>'; box.appendChild(el);
-    setTimeout(function () { el.remove(); }, 2600);
+    el.className = 'toast'; el.innerHTML = I('check') + '<span>' + esc(t) + '</span>' + (act ? '<a class="toast-a" href="#' + act[1] + '">' + esc(act[0]) + '</a>' : ''); box.appendChild(el);
+    setTimeout(function () { el.remove(); }, act ? 6000 : 2600);
   }
 
   /* ---------- menu ---------- */

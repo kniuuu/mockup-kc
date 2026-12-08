@@ -172,6 +172,8 @@
   var CDOC = 'd1', CSEL = null, CT = 'parsed', CHQ = '', CPQ = '', CV = { q: '', i: 0, z: 100, p: 1 }, PEDIT = null;
   var CPUB = {}, PPUB = {}, CDR = {};
   var DPAGE_IDS = ['CH-001', 'CH-002', 'CH-003', 'CH-004', 'CH-005', 'CH-006', 'CH-007', 'CH-008'];
+  /* the lexical graph of a re-run document was approved: its draft chunks become the working version (no version bump) */
+  window.CCDONE = function (d) { if (CDR[d.id]) { CPUB[d.id] = CDR[d.id].chunks; PPUB[d.id] = CDR[d.id].parse; delete CDR[d.id]; } d.draft = false; d.status = 'Published'; d.cstage = ''; d.cjob = null; };
   window.CCDOC = function (id) { CDOC = id; CSEL = null; CT = 'chunks'; CHQ = ''; CPQ = ''; PEDIT = null; };
   function chunksOf(d) { return CDR[d.id] ? CDR[d.id].chunks : CPUB[d.id] || D.CHUNKS; }
   function parseOf(d) { return CDR[d.id] ? CDR[d.id].parse : PPUB[d.id] || {}; }
@@ -222,42 +224,42 @@
       function frame(d) {
         edit = L.canEdit(k) && d.cstage !== 'running';
         var ch = chunksOf(d);
-        var pubV = d.draft ? d.ver.replace(' draft', '').replace(/\d+/, function (x) { return +x - 1; }) : d.ver, dr = CDR[d.id], nch = dr ? dr.log.length : d.draft ? 1 : 0;
-        var notes = { parsed: 'The parse result is the text read from the original file after OCR. It is view only. To change what search and the APIs use, edit the chunks.', chunks: 'Chunks are what search and the APIs retrieve. Edit, add, delete or drag to reorder. Changes stay in a draft: save and re-run the pipeline, then confirm to publish the version.', ent: 'Entities and relationships extracted from this document. Correct them in Knowledge Correction.' };
+        var pubV = d.ver, dr = CDR[d.id], nch = dr ? dr.log.length : d.draft ? 1 : 0;
+        var notes = { parsed: 'The parse result is the text read from the original file after OCR. It is view only. To change what search and the APIs use, edit the chunks.', chunks: 'Chunks are what search and the APIs retrieve. Edit, add, delete or drag to reorder. Changes stay in a draft: save and re-run indexing and the lexical graph, then review the graph. Publish the Knowledge Base to create a new version.', ent: 'Entities and relationships extracted from this document. Correct them in Knowledge Correction.' };
         main.innerHTML = '<section class="panel cc-head"><div class="cc-hr"><span class="ftype lg">' + I('file') + '<b>' + esc(d.type) + '</b></span><div class="grow" style="min-width:0"><div class="row wrap" style="gap:8px"><button type="button" class="cc-sw" data-ccsw aria-haspopup="dialog" title="Switch document"><h2 class="cc-t">' + esc(d.name) + '</h2>' + I('chevd') + '</button><span class="ver">' + esc(d.ver) + '</span></div>' +
           '<div class="xs faint cc-meta"><span class="mono">' + L.docCode(d) + '</span><span>Source: ' + esc(d.src) + '</span><span>Updated by ' + esc(U.user(d.by).name) + ' · ' + window.UPF(d.updated) + '</span></div></div>' +
-          '<div class="cc-st">' + (d.draft ? U.st('Draft', 'Draft ' + d.ver.replace(' draft', '')) : d.status === 'Published' ? U.st('Published', pubV + ' In use') : U.st(d.status, d.status === 'Review' ? 'Review chunks' : d.status)) + '<a class="btn btn-sm" href="#kb-' + k.id + '-doc-' + d.id + '">' + I('ext') + 'Open document</a></div></div>' +
+          '<div class="cc-st">' + (d.draft ? U.st('Draft', 'Draft') : d.status === 'Published' ? U.st('Published', pubV + ' In use') : U.st(d.status, d.status === 'Review' ? 'Review chunks' : d.status)) + '<a class="btn btn-sm" href="#kb-' + k.id + '-doc-' + d.id + '">' + I('ext') + 'Open document</a></div></div>' +
           '<div class="tabs" role="tablist">' + [['parsed', 'Parsed content', ''], ['chunks', 'Chunks', d.chunks ? ch.length : '']].map(function (t) { return '<button type="button" role="tab" data-ctb="' + t[0] + '" aria-selected="' + (CT === t[0]) + '">' + t[1] + (t[2] !== '' ? ' <span class="cnt-chip">' + t[2] + '</span>' : '') + '</button>'; }).join('') + '</div></section>' +
           (d.chunks ? '<div class="cc-note">' + I('alert') + '<span class="sm">' + notes[CT] + '</span></div><div data-ctab></div>' : '<div class="panel empty"><b>' + (d.status === 'Failed' ? 'Processing failed' : d.status === 'Cancelled' ? 'Processing cancelled' : 'Not processed yet') + '</b><span class="sm">' + (d.status === 'Failed' ? 'There is no content to check. Reprocess the document first.' : d.status === 'Cancelled' ? 'The result was cancelled. Reprocess the document to start again.' : 'Parsed content and chunks appear when processing finishes.') + '</span><a class="btn btn-sm" href="#kb-' + k.id + '-construction">Open Construction</a></div>') +
           (d.chunks ? bar(d, pubV, nch) : '');
         if (d.chunks) tab(d);
       }
-      /* the stage bar: review the generated chunks > confirm (index + lexical graph) | edit > save & re-run > confirm & publish */
+      /* the stage bar: first upload › review the chunks › steps 4–5 › review the lexical graph | chunk edit › save & re-run (steps 4–5) › review the lexical graph */
       function bar(d, pubV, nch) {
-        var can = L.canEdit(k), dv = esc(d.ver.replace(' draft', '')), j = d.cjob && D.JOBS.filter(function (x) { return x.id === d.cjob; })[0];
+        var can = L.canEdit(k), j = d.cjob && D.JOBS.filter(function (x) { return x.id === d.cjob; })[0];
         var chg = '<button type="button" class="btn btn-g btn-sm" data-ccchg' + (nch ? '' : ' disabled') + '>View changes</button>';
         var ico, txt, btns = '';
         if (d.cstage === 'running') {
           ico = '<span class="ico-sq info">' + I('refresh') + '</span>';
-          txt = '<b>Running indexing and lexical graph</b> · ' + (j ? j.id + ' · ' + j.prog + '%' : 'finishing') + ' · <span class="muted">Editing is paused until the job finishes.</span>';
+          txt = '<b>Running steps 4–5: indexing and lexical graph</b> · ' + (j ? j.id + ' · ' + j.prog + '%' : 'finishing') + ' · <span class="muted">Editing is paused until the job finishes.</span>';
           btns = j ? '<a class="btn btn-sm" href="#kb-' + k.id + '-job-' + j.id.replace('JOB-', '') + '">' + I('ext') + 'Open job</a>' : '';
         } else if (d.cstage === 'ready') {
           ico = '<span class="ico-sq ok">' + I('check') + '</span>';
-          txt = '<b>Re-run finished</b> · Draft ' + dv + ' is indexed and the lexical graph is updated · <span class="muted">' + pubV + ' is in use until you confirm</span>';
-          if (can) btns = chg + '<button type="button" class="btn btn-sm" data-ccdis>Discard draft</button><button type="button" class="btn btn-p btn-sm" data-ccpub>' + I('send') + 'Confirm &amp; publish ' + dv + '</button>';
+          txt = '<b>Re-run finished</b> · The draft is indexed. The lexical graph is waiting for your review · <span class="muted">' + pubV + ' is in use until you approve</span>';
+          if (can) btns = chg + '<button type="button" class="btn btn-sm" data-ccdis>Discard draft</button><button type="button" class="btn btn-p btn-sm" data-cclex>' + I('graph') + 'Review graph</button>';
         } else if (d.status === 'Review') {
           ico = '<span class="ico-sq warn">' + I('alert') + '</span>';
-          txt = '<b>Review chunks</b> · Validate, processing and chunking finished. Check the chunks, then confirm to run indexing and the lexical graph.' + (nch ? ' · ' + nch + ' edit' + (nch > 1 ? 's' : '') : '');
-          if (can) btns = chg + '<button type="button" class="btn btn-sm" data-cccancel>Cancel</button><button type="button" class="btn btn-p btn-sm" data-ccconf>' + I('check') + 'Confirm chunks</button>';
+          txt = '<b>Review chunks</b> · Steps 1–3 (validate, extraction, chunking) finished. Check the chunks, then approve to run indexing and the lexical graph.' + (nch ? ' · ' + nch + ' edit' + (nch > 1 ? 's' : '') : '');
+          if (can) btns = chg + '<button type="button" class="btn btn-sm" data-cccancel>Cancel</button><button type="button" class="btn btn-p btn-sm" data-ccconf>' + I('check') + 'Approve chunks</button>';
         } else if (d.draft) {
           ico = '<span class="ico-sq warn">' + I('edit') + '</span>';
-          txt = '<b>Draft ' + dv + '</b> · ' + nch + ' change' + (nch > 1 ? 's' : '') + ' not run · <span class="muted">' + pubV + ' is in use</span>';
+          txt = '<b>Draft</b> · ' + nch + ' change' + (nch > 1 ? 's' : '') + ' saved, not run yet · <span class="muted">' + pubV + ' is in use</span>';
           if (can) btns = chg + '<button type="button" class="btn btn-sm" data-ccdis>Discard draft</button><button type="button" class="btn btn-p btn-sm" data-ccrun>' + I('play') + 'Save &amp; re-run</button>';
         } else {
           ico = '<span class="ico-sq ok">' + I('check') + '</span>';
           var lx = D.KG.lex.st === 'review' && (D.KG.lex.docs || []).indexOf(d.name) !== -1;
           txt = '<b>Version ' + esc(d.ver) + '</b> · In use · <span class="muted">' + (lx ? 'Indexed. The lexical graph is waiting for your review.' : 'No draft') + '</span>';
-          if (lx) btns = '<button type="button" class="btn btn-p btn-sm" data-cclex>' + I('graph') + 'Review lexical graph</button>';
+          if (lx) btns = '<button type="button" class="btn btn-p btn-sm" data-cclex>' + I('graph') + 'Review graph</button>';
         }
         return '<div class="cc-bar">' + ico + '<div class="grow sm">' + txt + '</div>' + btns + '</div>';
       }
@@ -303,7 +305,7 @@
       function pick(id, from) { CSEL = id; var d = cur(); segs(d); cards(d); if (from !== 'seg') into('[data-ps="' + id + '"]', '[data-sbox]'); if (from !== 'card') into('[data-ck="' + id + '"]', '[data-cbox]'); }
       /* every edit goes into the document's draft and the KB change log */
       function change(d, act, obj, target, msg, diff) {
-        if (!d.draft && d.status !== 'Review') { d.draft = true; d.status = 'Draft'; d.ver = 'v' + (parseInt(d.ver.match(/\d+/)[0], 10) + 1) + ' draft'; }
+        if (!d.draft && d.status !== 'Review') { d.draft = true; d.status = 'Draft'; }
         d.updated = D.NOW.toISOString(); d.by = D.ME;
         CDR[d.id].log.unshift({ act: act, obj: obj, target: target, at: D.NOW.toISOString() });
         D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: act, obj: obj, target: d.name + ' · ' + target, v: 'Unpublished', diff: diff || null });
@@ -370,7 +372,7 @@
       }
       function changesDlg(d) {
         var lg = CDR[d.id] ? CDR[d.id].log : [];
-        U.modal({ title: 'Changes in draft ' + d.ver.replace(' draft', ''), sub: esc(d.name), body: lg.length ? '<div class="list" style="border:1px solid var(--line);border-radius:10px">' + lg.map(function (x) { return '<div class="li" style="padding:9px 12px"><span class="pill ' + ({ Added: 'ok', Edited: 'info', Deleted: 'err', Reordered: '' }[x.act] || '') + '">' + x.act + '</span><span class="sm grow">' + x.obj + ' · ' + esc(x.target) + '</span><span class="xs faint">' + window.UPF(x.at) + '</span></div>'; }).join('') + '</div>' : '<p class="muted">This draft only changes document metadata. See the History tab of the document.</p>' });
+        U.modal({ title: 'Changes in draft', sub: esc(d.name), body: lg.length ? '<div class="list" style="border:1px solid var(--line);border-radius:10px">' + lg.map(function (x) { return '<div class="li" style="padding:9px 12px"><span class="pill ' + ({ Added: 'ok', Edited: 'info', Deleted: 'err', Reordered: '' }[x.act] || '') + '">' + x.act + '</span><span class="sm grow">' + x.obj + ' · ' + esc(x.target) + '</span><span class="xs faint">' + window.UPF(x.at) + '</span></div>'; }).join('') + '</div>' : '<p class="muted">This draft only changes document metadata. See the History tab of the document.</p>' });
       }
       function compareDlg(d) {
         var bs = blocks(d).filter(function (b) { return b.ed; });
@@ -414,7 +416,7 @@
         if ((b = e.target.closest('[data-ps]'))) { pick(b.getAttribute('data-ps'), 'seg'); return; }
         if ((b = e.target.closest('[data-ck]'))) { pick(b.getAttribute('data-ck'), 'card'); return; }
         if (e.target.closest('[data-ccdis]')) {
-          U.confirm({ title: 'Discard draft?', text: 'All unpublished changes to this document are discarded.', ok: 'Discard draft', danger: true, fn: function () { delete CDR[d.id]; d.draft = false; d.status = 'Published'; d.ver = d.ver.replace(' draft', '').replace(/\d+/, function (x) { return +x - 1; }); CSEL = null; d.cstage = ''; U.toast('Draft discarded'); APP.refreshChrome(); draw(); } });
+          U.confirm({ title: 'Discard draft?', text: 'All unpublished changes to this document are discarded.', ok: 'Discard draft', danger: true, fn: function () { delete CDR[d.id]; d.draft = false; d.status = 'Published'; CSEL = null; d.cstage = ''; U.toast('Draft discarded'); APP.refreshChrome(); draw(); } });
           return;
         }
         if (e.target.closest('[data-cclex]')) { window.KCDOC(d.id, 'lex'); location.hash = 'kb-' + k.id + '-correction'; return; }
@@ -423,27 +425,20 @@
           return;
         }
         if (e.target.closest('[data-ccconf]')) {
-          U.confirm({ title: 'Confirm chunks?', text: 'A job runs indexing (embedding, search index) and the lexical graph (document structure, cross-document links) in parallel. You then review the Lexical layer in Knowledge Correction before it is published.', ok: 'Confirm and run', fn: function () {
+          U.confirm({ title: 'Approve chunks?', text: 'The job continues with step 4 (indexing) and step 5 (lexical graph). You then review the lexical graph in Knowledge Correction.', ok: 'Approve and run', fn: function () {
             if (CDR[d.id]) { CPUB[d.id] = CDR[d.id].chunks; PPUB[d.id] = CDR[d.id].parse; delete CDR[d.id]; }
             d.status = 'Processing'; d.cstage = 'running'; d.chunks = chunksOf(d).length;
             var j = L.startJob(k, 'Index · ' + d.name, [d.name], 'Manual', 'index'); d.cjob = j.id;
-            D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Confirmed', obj: 'Chunks', target: d.name + ' · ' + d.chunks + ' chunks', v: 'Unpublished' });
-            U.toast('Chunks confirmed. Indexing and lexical graph started'); APP.refreshChrome(); draw(); } });
+            D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Approved', obj: 'Chunks', target: d.name + ' · ' + d.chunks + ' chunks', v: 'Unpublished' });
+            U.toast('Chunks approved. Indexing and lexical graph started'); APP.refreshChrome(); draw(); } });
           return;
         }
         if (e.target.closest('[data-ccrun]')) {
           var n0 = CDR[d.id] ? CDR[d.id].log.length : 1;
-          U.confirm({ title: 'Save and re-run?', text: 'Changed chunks are re-embedded and re-indexed, and the lexical graph of this document is rebuilt. You confirm the result before ' + d.ver.replace(' draft', '') + ' is published.', ok: 'Save & re-run', fn: function () {
+          U.confirm({ title: 'Save and re-run?', text: 'Only steps 4–5 run again: changed chunks are re-indexed and the lexical graph of this document is rebuilt. You then review the graph. No new version is created.', ok: 'Save & re-run', fn: function () {
             var j = L.startJob(k, 'Re-run · ' + d.name + ' · ' + n0 + ' change' + (n0 > 1 ? 's' : ''), [d.name], 'Manual', 'index', { edit: true }); d.cstage = 'running'; d.cjob = j.id;
             U.toast('Re-run started'); APP.refreshChrome(); draw(); } });
           return;
-        }
-        if (e.target.closest('[data-ccpub]')) {
-          U.confirm({ title: 'Publish ' + d.ver.replace(' draft', '') + '?', text: 'Changed chunks are re-embedded and re-indexed. Search and APIs use this version after the next Knowledge Base publish.', ok: 'Publish version', fn: function () {
-            if (CDR[d.id]) { CPUB[d.id] = CDR[d.id].chunks; PPUB[d.id] = CDR[d.id].parse; delete CDR[d.id]; }
-            d.draft = false; d.status = 'Published'; d.cstage = ''; d.cjob = null; d.ver = d.ver.replace(' draft', ''); d.chunks = d.chunks || chunksOf(d).length;
-            D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Updated', obj: 'Document', target: d.name + ' ' + d.ver, v: 'Unpublished' });
-            U.toast('Version ' + d.ver + ' published'); APP.refreshChrome(); draw(); } });
         }
       });
       /* drag to reorder chunks */

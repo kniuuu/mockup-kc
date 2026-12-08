@@ -95,10 +95,10 @@
     var K = D.KG[l], n = K.chg.length, job = K.job && D.JOBS.filter(function (j) { return j.id === K.job; })[0];
     if (K.st === 'running' && !job) K.st = 'review';
     if (K.st === 'running') return '<div class="kc-st run"><span class="ico-sq info">' + I('refresh') + '</span><div class="grow sm"><b>Re-running the ' + LAYERS[l].toLowerCase() + ' graph</b> · ' + esc(job.name) + ' · ' + job.prog + '%<div class="xs muted">Editing is paused until the job finishes. You will then confirm the result.</div></div><a class="btn btn-sm" href="#kb-' + k.id + '-job-' + job.id.replace('JOB-', '') + '">Open job</a></div>';
-    if (K.st === 'review') return '<div class="kc-st rev"><span class="ico-sq acc">' + I('check') + '</span><div class="grow sm"><b>' + LAYERS[l] + ' graph is ready for review.</b> Check the triples and graph, then confirm to publish it as ' + bumpV(k.ver) + '.<div class="xs muted">Search, Explorer and the APIs keep using ' + k.ver + ' until you confirm.</div></div><button type="button" class="btn btn-g btn-sm" data-kcchg>View changes</button>' + (ed ? '<button type="button" class="btn btn-sm" data-kccancel>Cancel</button><button type="button" class="btn btn-p btn-sm" data-kcpub>' + I('send') + 'Confirm &amp; publish</button>' : '') + '</div>';
-    if (n) return '<div class="kc-st edit"><span class="ico-sq warn">' + I('edit') + '</span><div class="grow sm"><b>' + n + ' unsaved change' + (n > 1 ? 's' : '') + '</b> to the ' + LAYERS[l].toLowerCase() + ' graph.<div class="xs muted">Save to re-run the graph pipeline (validate against the ontology, resolve entities, update the graph). You confirm the result before it is published.</div></div><button type="button" class="btn btn-g btn-sm" data-kcchg>View changes</button>' + (ed ? '<button type="button" class="btn btn-sm" data-kcdis>Discard</button><button type="button" class="btn btn-p btn-sm" data-kcsave>' + I('play') + 'Save &amp; re-run</button>' : '') + '</div>';
-    var g = G(l);
-    return '<div class="kc-st"><span class="ico-sq ok">' + I('check') + '</span><div class="grow sm"><b>Published graph · ' + k.ver + '</b> · ' + g.nodes.length + ' entities · ' + g.edges.length + ' relationships</div></div>';
+    if (K.st === 'review') return '<div class="kc-st rev"><span class="ico-sq acc">' + I('check') + '</span><div class="grow sm"><b>' + LAYERS[l] + ' graph is ready for review.</b> Check the triples and graph, then approve it.<div class="xs muted">Once approved, the graph is used by Explorer and the other screens. Publish the Knowledge Base to release it as ' + bumpV(k.ver) + '.</div></div><button type="button" class="btn btn-g btn-sm" data-kcchg>View changes</button>' + (ed ? '<button type="button" class="btn btn-sm" data-kccancel>Cancel</button><button type="button" class="btn btn-p btn-sm" data-kcpub>' + I('check') + 'Approve</button>' : '') + '</div>';
+    if (n) return '<div class="kc-st edit"><span class="ico-sq warn">' + I('edit') + '</span><div class="grow sm"><b>' + n + ' change' + (n > 1 ? 's' : '') + ' saved as draft</b><div class="xs muted">Save &amp; re-run runs the graph pipeline (validate against the ontology, resolve entities, update the graph) so you can review the result. No new version is created.</div></div><button type="button" class="btn btn-g btn-sm" data-kcchg>View changes</button>' + (ed ? '<button type="button" class="btn btn-sm" data-kcdis>Discard</button><button type="button" class="btn btn-p btn-sm" data-kcsave>' + I('play') + 'Save &amp; re-run</button>' : '') + '</div>';
+    var g = G(l), up = D.CLOG.filter(function (c) { return c.v === 'Unpublished' && (c.kb || 'credit') === k.id && c.layer === l; }).length;
+    return '<div class="kc-st"><span class="ico-sq ok">' + I('check') + '</span><div class="grow sm"><b>' + (up ? 'Approved graph' : 'Published graph · ' + k.ver) + '</b> · ' + g.nodes.length + ' entities · ' + g.edges.length + ' relationships' + (up ? '<div class="xs muted">' + up + ' approved change' + (up > 1 ? 's' : '') + ' not published yet. Publish the Knowledge Base to create ' + bumpV(k.ver) + '.</div>' : '') + '</div></div>';
   }
   function bumpV(v) { var m = /v(\d+)(?:\.(\d+))?/.exec(v || 'v0'); return 'v' + m[1] + '.' + ((+m[2] || 0) + 1); }
 
@@ -154,12 +154,13 @@
           K.st = 'running'; K.job = j.id; U.toast('Saved. Re-running the ' + LAYERS[l].toLowerCase() + ' graph (' + j.id + ')'); draw(); return;
         }
         if (e.target.closest('[data-kcpub]')) {
-          var next = bumpV(k.ver), chg = K.chg.map(function (c) { return [{ Added: 'Add', Edited: 'Edit', Deleted: 'Delete' }[c.act] || 'Edit', c.target, c.obj]; });
-          (K.docs || []).forEach(function (n) { chg.push(['Add', 'Lexical graph of ' + n, 'Document']); });
-          (K.applied || []).forEach(function (c) { chg.push([{ Added: 'Add', Edited: 'Edit', Deleted: 'Delete' }[c.act] || 'Edit', c.target, 'Ontology']); });
-          U.confirm({ title: 'Publish ' + next + '?', text: 'The reviewed ' + LAYERS[l].toLowerCase() + ' graph becomes the Published graph used by search, Explorer and the APIs.', ok: 'Confirm & publish ' + next, fn: function () {
-            L.release(k, LAYERS[l] + ' graph confirmed' + (chg.length ? ': ' + chg.length + ' changes' : ''), chg, [LAYERS[l] + ' graph'].concat(K.applied && K.applied.length ? ['Ontology'] : []), l);
-            K.st = 'published'; K.chg = []; K.snap = null; K.docs = null; K.applied = null; APP.refreshChrome(); U.toast(next + ' published'); APP.rerender(); } });
+          var nd = (K.docs || []).length;
+          U.confirm({ title: 'Approve the ' + LAYERS[l].toLowerCase() + ' graph?', text: 'Explorer and the other screens use the approved graph. No new version is created: publish the Knowledge Base to release ' + bumpV(k.ver) + '.', ok: 'Approve', fn: function () {
+            (K.docs || []).forEach(function (n) {
+              D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, layer: l, act: 'Approved', obj: 'Graph', target: LAYERS[l] + ' graph of ' + n, v: 'Unpublished' });
+              (D.DOCS[k.id] || []).forEach(function (d) { if (d.name === n && d.cstage === 'ready' && window.CCDONE) window.CCDONE(d); });
+            });
+            K.st = 'published'; K.chg = []; K.snap = null; K.docs = null; K.applied = null; APP.refreshChrome(); U.toast(LAYERS[l] + ' graph approved' + (nd ? ' · ' + nd + ' document' + (nd > 1 ? 's' : '') : '')); APP.rerender(); } });
           return;
         }
         if (e.target.closest('[data-kcapply]')) {

@@ -34,7 +34,7 @@
     credit: [
       { id: 'd1', name: 'Quy định cấp tín dụng đối với KHDN', type: 'PDF', pages: 48, src: 'ECM', status: 'Published', ver: 'v3', updated: ago(5), by: 'nl', chunks: 412, size: '2.4 MB' },
       { id: 'd2', name: 'Hướng dẫn thẩm định hồ sơ vay vốn lưu động', type: 'DOCX', pages: 22, src: 'ECM', status: 'Published', ver: 'v2', updated: ago(1440), by: 'bt', chunks: 186, size: '640 KB' },
-      { id: 'd3', name: 'Quy trình phê duyệt tín dụng cấp Hội đồng', type: 'PDF', pages: 16, src: 'ECM', status: 'Draft', ver: 'v4 draft', updated: ago(130), by: 'nl', chunks: 142, size: '1.1 MB', draft: true },
+      { id: 'd3', name: 'Quy trình phê duyệt tín dụng cấp Hội đồng', type: 'PDF', pages: 16, src: 'ECM', status: 'Draft', ver: 'v3', updated: ago(130), by: 'nl', chunks: 142, size: '1.1 MB', draft: true },
       { id: 'd4', name: 'Đào tạo: Sản phẩm tín dụng SME 2024', type: 'PPTX', pages: 34, src: 'Upload', status: 'Published', ver: 'v1', updated: ago(7200), by: 'bt', chunks: 98, size: '5.8 MB' },
       { id: 'd5', name: 'Biểu mẫu đánh giá xếp hạng tín dụng nội bộ', type: 'XLSX', pages: 6, src: 'ECM', status: 'Processing', ver: 'v1', updated: ago(8), by: 'sys', chunks: 0, size: '310 KB' },
       { id: 'd6', name: 'Mẫu tờ trình đề xuất hạn mức', type: 'DOCX', pages: 8, src: 'ECM', status: 'Published', ver: 'v2', updated: ago(10080), by: 'nl', chunks: 44, size: '220 KB' },

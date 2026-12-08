@@ -17,6 +17,7 @@
   --c1: #4b4bd1; --c2: #0B2A5E; --c3: #B18B55; --c4: #a8423a; --c5: #8A8A8A; --c6: #D4D4D4;
   --shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 4px 16px rgba(0, 0, 0, .06); --shadow-1: 0 1px 2px rgba(0, 0, 0, .04);
   --grid-line: rgba(0, 0, 0, .04); --highlight: rgba(255, 242, 120, .6);
+  --page-glow: radial-gradient(55% 70% at 50% -8%, rgba(75, 75, 209, .13), transparent 70%), radial-gradient(30% 45% at 86% 0%, rgba(11, 42, 94, .08), transparent 70%), radial-gradient(26% 40% at 12% 0%, rgba(75, 75, 209, .06), transparent 70%);
   --f: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --r: 8px; --r-lg: 12px; --side: 236px; --side-c: 64px;
@@ -30,6 +31,7 @@
   --purple: #B79AF0; --purple-soft: #2A2145; --draft: #B9C0CF; --draft-soft: #20293D;
   --c1: #9A9AF0; --c2: #EEF1F8; --c3: #D9B873; --c4: #E08A82; --c5: #8D96A8; --c6: #4A5570;
   --grid-line: rgba(255, 255, 255, .03); --highlight: rgba(255, 242, 120, .08);
+  --page-glow: radial-gradient(55% 70% at 50% -8%, rgba(154, 154, 240, .12), transparent 70%);
   --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 28px rgba(0,0,0,.4); color-scheme: dark; } }
 :root[data-theme="dark"] {
   --bg: #0E1320; --surface: #141B2B; --sunken: #1A2234; --hover: #20293D; --line: #263048; --line-2: #34405C;
@@ -40,6 +42,7 @@
   --purple: #B79AF0; --purple-soft: #2A2145; --draft: #B9C0CF; --draft-soft: #20293D;
   --c1: #9A9AF0; --c2: #EEF1F8; --c3: #D9B873; --c4: #E08A82; --c5: #8D96A8; --c6: #4A5570;
   --grid-line: rgba(255, 255, 255, .03); --highlight: rgba(255, 242, 120, .08);
+  --page-glow: radial-gradient(55% 70% at 50% -8%, rgba(154, 154, 240, .12), transparent 70%);
   --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 28px rgba(0,0,0,.4); color-scheme: dark; }
 
 * { box-sizing: border-box; }
@@ -1057,7 +1060,7 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 2px; border-radi
 
 /* ---------- MSB theme "Gốc": shapes, type and page background (colours come from the tokens above) ---------- */
 .content { position: relative; background-color: var(--bg); background-image: linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px); background-size: 20px 20px; }
-.content::before { content: ""; position: absolute; left: 50%; top: -30px; transform: translateX(-50%); width: 600px; max-width: 100%; height: 120px; background: radial-gradient(ellipse, var(--highlight), transparent 70%); filter: blur(18px); pointer-events: none; z-index: 0; }
+.content::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 520px; background: var(--page-glow); pointer-events: none; z-index: 0; }
 .content > * { position: relative; z-index: 1; }
 .kbh { background: transparent; }
 .side { background: #FAFAFA; }
@@ -1083,7 +1086,8 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 2px; border-radi
 .btn-p:hover { background: var(--ink-h); border-color: var(--ink-h); }
 .btn-dp { box-shadow: none; }
 .seg, .seg button { border-radius: 999px; }
-.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); box-shadow: none; font-weight: 600; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--ink-fg); box-shadow: none; font-weight: 600; }
+.seg { background: var(--sunken); border: 1px solid var(--line); padding: 3px; }
 .search .inp, .kbp-q .inp { border-radius: 999px; }
 .inp, .sel, .ta { border-radius: 10px; border-color: var(--line); }
 .inp:focus, .sel:focus, .ta:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
@@ -1105,6 +1109,11 @@ h2.sec, .panel-h h2 { font-size: 18px; font-weight: 600; }
 .st::before { width: 6px; height: 6px; }
 a.link, .link { color: var(--accent); }
 .switch[aria-checked="true"] { background: var(--ok); border-color: var(--ok); }
+.pp-edit { display: flex; align-items: center; gap: 6px; margin: -2px 0 12px; padding: 7px 10px; border-radius: 10px; background: var(--sunken); color: var(--fg-2); }
+.pp-edit svg.i { width: 13px; height: 13px; }
+.is-skip > .pp-dot { background: var(--sunken); border-color: var(--line-2); color: var(--fg-3); }
+.is-skip > .pp-b .pp-l { color: var(--fg-3); }
+.toast-a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; margin-left: 4px; }
 </style>
 
 <div class="app" id="app">

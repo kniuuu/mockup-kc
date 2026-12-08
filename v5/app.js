@@ -123,7 +123,7 @@
   /* header actions on every KB page: Publish only when the KB has unpublished changes, Upload always (same style everywhere) */
   function hdrActs(k) {
     var ed = k.role === 'Owner' || k.role === 'Collaborator', n = ed ? window.L2U.unpub(k).length : 0;
-    return (n ? '<button type="button" class="btn" data-kbpublish title="' + n + ' unpublished change' + (n > 1 ? 's' : '') + '">' + I('send') + '<span class="lbl">Publish</span><span class="cnt-chip">' + n + '</span></button>' : '') +
+    return (n ? '<button type="button" class="btn" data-kbpublish title="' + n + ' unpublished change' + (n > 1 ? 's' : '') + '">' + I('send') + '<span class="lbl">Publish KB</span><span class="cnt-chip">' + n + '</span></button>' : '') +
       (ed ? '<button type="button" class="btn btn-p" data-kbupload>' + I('upload') + '<span class="lbl">Upload</span></button>' : '') + '<button type="button" class="btn btn-i" data-kbmore aria-label="More actions">' + I('more') + '</button>';
   }
   /* Document Detail: the header shows the open document instead of the KB (breadcrumb still names the KB) */
@@ -132,7 +132,7 @@
     var ed = k.role === 'Owner' || k.role === 'Collaborator';
     return '<div class="kbh"><div class="kbh-in"><span class="kb-ico lg ft" title="' + esc(d.type) + ' file">' + I('file') + '<b>' + esc(d.type) + '</b></span><div class="grow"><div class="row wrap" style="gap:8px"><h1 class="trunc">' + esc(d.name) + '</h1>' + U.st(d.draft ? 'Draft' : d.status) + '<span class="ver">' + esc(d.ver) + '</span></div>' +
       '<div class="meta"><span>' + I('file') + esc(d.type) + '</span><span>' + esc(d.size) + '</span><span>' + I('user') + 'Uploaded by ' + esc(U.user(d.by).name) + '</span><span>' + I('clock') + 'Updated ' + UPF.format(new Date(d.updated)).replace(',', '') + '</span></div></div>' +
-      '<div class="acts row">' + (d.draft && ed ? '<button type="button" class="btn btn-g btn-d" data-dcancel>Cancel draft</button><button type="button" class="btn" data-dpub>' + I('send') + '<span class="lbl">Publish version</span></button>' : '') + hdrActs(k) + '</div></div></div>';
+      '<div class="acts row">' + (d.draft && ed ? '<button type="button" class="btn btn-g btn-d" data-dcancel>Cancel draft</button><button type="button" class="btn" data-dpub>' + I('check') + '<span class="lbl">Confirm changes</span></button>' : '') + hdrActs(k) + '</div></div></div>';
   }
   window.UPF = function (iso) { return UPF.format(new Date(iso)).replace(',', ''); };
 

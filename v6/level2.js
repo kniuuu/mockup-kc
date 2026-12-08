@@ -74,7 +74,7 @@
       U.toast(next + ' published'); location.hash = 'kb-' + k.id + '-versions'; APP.rerender();
     }
     if (!ch.length) {
-      U.modal({ title: 'Publish ' + next, sub: 'Search, Q&A and APIs will use this version once it is published.', body: '<p class="muted" style="margin-bottom:14px">' + (first ? 'This will be the first published version of this Knowledge Base.' : 'No unpublished changes. Publishing creates a new version identical to ' + k.ver + '.') + '</p><label class="fld">Release note<textarea class="ta" id="pb-n" placeholder="What changed in this version?"></textarea></label>',
+      U.modal({ title: 'Publish Knowledge Base · ' + next, sub: 'Search, Q&A and APIs will use this version once it is published.', body: '<p class="muted" style="margin-bottom:14px">' + (first ? 'This will be the first published version of this Knowledge Base.' : 'No unpublished changes. Publishing creates a new version identical to ' + k.ver + '.') + '</p><label class="fld">Release note<textarea class="ta" id="pb-n" placeholder="What changed in this version?"></textarea></label>',
         buttons: [{ label: 'Cancel' }, { label: 'Publish ' + next, cls: 'btn-p', fn: function (sc) { doPublish(sc.querySelector('#pb-n').value.trim() || 'Published ' + next + '.'); } }] });
       return;
     }
@@ -89,7 +89,7 @@
         (canMode ? '<div class="seg seg-sm" role="group" aria-label="Diff view"><button type="button" data-pbm="split" aria-pressed="' + (S.mode === 'split') + '">Split</button><button type="button" data-pbm="unified" aria-pressed="' + (S.mode === 'unified') + '">Unified</button></div>' : '') + '</div>' +
         '<div class="pbx-rb">' + pbBody(k, c, S.mode, from, next) + '</div>';
     }
-    U.modal({ wide: true, title: 'Publish ' + next, sub: 'Review the changes before you publish the new version.', body:
+    U.modal({ wide: true, title: 'Publish Knowledge Base · ' + next, sub: 'All changes in this Knowledge Base are published together as one new version. Documents are not published one by one.', body:
       '<div class="pbx"><div class="pbx-bar">' + I('alert') + '<span class="grow sm"><b>' + ch.length + ' unpublished change' + (ch.length > 1 ? 's' : '') + '</b></span><span class="ver">' + from + '</span>' + I('arrowr') + '<span class="ver is-to">' + next + '</span></div>' +
       '<div class="pbx-main"><section class="pbx-l" aria-label="Changes">' + tabs() + '<div class="pbx-list" data-pbl>' + items() + '</div></section><section class="pbx-r" data-pbr aria-live="polite">' + detail() + '</section></div>' +
       '<label class="fld pbx-note"><span class="row"><span class="grow">' + I('msg') + ' Release note</span><span class="xs faint" data-pbc>' + note0.length + '/' + MAX + '</span></span><textarea class="ta" id="pb-n" maxlength="' + MAX + '" rows="2" placeholder="Describe the main changes in this version...">' + esc(note0) + '</textarea></label></div>',
@@ -279,17 +279,18 @@
     var noti = { id: Date.now(), at: D.NOW.toISOString(), type: 'processing', ic: 'ok', unread: true, kb: kid };
     if (j.kind === 'ingest') {
       each(function (d) { if (d.status === 'Processing' || d.status === 'Queued' || d.status === 'Published') { d.status = 'Review'; d.chunks = d.chunks || 20 + d.pages * 6; } });
-      noti.t = 'Chunks ready for review: ' + j.name; noti.d = 'Review the chunks in Content & Chunks, then confirm to start indexing and the lexical graph.'; noti.go = 'content';
+      noti.t = 'Chunks ready for review: ' + j.name; noti.d = 'Steps 1–3 finished. Review the chunks in Content & Chunks, then confirm to run indexing and the lexical graph.'; noti.go = 'content';
     } else if (j.kind === 'index') {
       each(function (d) { if (d.cstage === 'running') d.cstage = j.edit ? 'ready' : ''; if (d.status === 'Processing') d.status = 'Published'; if (!j.edit && window.KCLEX) window.KCLEX(d); });
-      if (j.edit) { noti.t = 'Re-run finished: ' + j.name; noti.d = 'Confirm the changes in Content & Chunks to publish the new document version.'; noti.go = 'content'; }
-      else { G.lex.st = 'review'; G.lex.docs = names; noti.t = 'Lexical graph ready for review'; noti.d = n + ' document' + (n > 1 ? 's' : '') + ' indexed. Review the Lexical layer in Knowledge Correction and confirm to publish it.'; noti.go = 'correction'; }
+      G.lex.docs = (G.lex.st === 'review' && G.lex.docs ? G.lex.docs : []).concat(names.filter(function (x) { return !G.lex.docs || G.lex.docs.indexOf(x) === -1; })); G.lex.st = 'review';
+      noti.t = 'Lexical graph ready for review'; noti.d = n + ' document' + (n > 1 ? 's' : '') + (j.edit ? ' re-indexed after a chunk edit' : ' indexed') + '. Review the Lexical layer in Knowledge Correction and approve it.'; noti.go = 'correction';
     } else {
       var L = G[j.layer || 'sem']; L.st = 'review'; L.job = null;
       if (j.kind === 'semantic' && window.KCFILL) window.KCFILL();
-      noti.t = (j.layer === 'lex' ? 'Lexical' : 'Semantic') + ' graph ready for review'; noti.d = 'Review the instances in Knowledge Correction and confirm to publish a new graph version.'; noti.go = 'correction';
+      noti.t = (j.layer === 'lex' ? 'Lexical' : 'Semantic') + ' graph ready for review'; noti.d = 'Review the instances in Knowledge Correction and approve them.'; noti.go = 'correction';
     }
     D.NOTI.unshift(noti);
+    U.toast(noti.t, [noti.go === 'content' ? 'Review chunks' : 'Review graph', 'kb-' + kid + '-' + noti.go]);
   }
   setInterval(function () {
     D.JOBS.slice().forEach(function (j) {
@@ -329,8 +330,8 @@
     [['Hạn mức tín dụng SME', 'Entity', 'Add', '—', 'tỷ lệ: 15% vốn tự có', 'CH-003'], ['Hội đồng tín dụng — phê duyệt → Khoản vay > 50 tỷ', 'Relationship', 'Add', '—', '—', 'CH-007']]
   ];
   function docVers(d) {
-    var n = parseInt((d.ver.match(/\d+/) || [1])[0], 10), cur = d.draft ? n - 1 : n, out = [];
-    if (d.draft) out.push({ v: 'v' + n, st: 'Draft', at: d.updated, by: d.by, note: 'Bản nháp: chỉnh sửa metadata và nội dung chưa publish', comp: ['Metadata'], proc: 'Waiting for Publish version', kg: [] });
+    var n = parseInt((d.ver.match(/\d+/) || [1])[0], 10), cur = n, out = [];
+    if (d.draft) out.push({ v: 'Draft', st: 'Draft', at: d.updated, by: d.by, note: 'Bản nháp: chỉnh sửa metadata và nội dung chưa xác nhận', comp: ['Metadata'], proc: 'Waiting for confirmation', kg: [] });
     for (var i = cur; i >= 1; i--) { var t = i === 1 ? 2 : i % 2; out.push({ v: 'v' + i, st: i === cur ? 'Current' : 'Archived', at: D.ago(4000 * (cur - i + 1) + 300), by: i % 2 ? d.by : 'lh', g: 'g' + (i + 2), note: DV_NOTE[t], comp: DV_COMP[t], proc: DV_PROC[t], kg: DV_KG[t] }); }
     return out;
   }
@@ -402,7 +403,7 @@
     if (r.doc !== docDetail.last) { docDetail.last = r.doc; PV = { q: '', i: 0, z: 100, p: 1 }; MEDIT = null; DVSEL = null; }
     var tabs = [['preview', 'Preview'], ['metadata', 'Metadata'], ['history', 'History']];
     if (!tabs.some(function (t) { return t[0] === DOCTAB; })) DOCTAB = 'preview';
-    var h = (d.draft ? '<div class="panel row" style="padding:10px 14px;background:var(--warn-soft);border-color:transparent;color:var(--warn)">' + I('edit') + '<span class="sm grow" style="color:var(--fg)">You are viewing a draft. Search and APIs still use the published version until you publish.</span></div>' : '') +
+    var h = (d.draft ? '<div class="panel row" style="padding:10px 14px;background:var(--warn-soft);border-color:transparent;color:var(--warn)">' + I('edit') + '<span class="sm grow" style="color:var(--fg)">You are viewing a draft. Search and APIs keep using the version in use until you confirm the changes and the Knowledge Base is published.</span></div>' : '') +
       (d.err ? '<div class="panel row" style="padding:10px 14px;background:var(--err-soft);border-color:transparent;color:var(--err)">' + I('alert') + '<span class="sm grow" style="color:var(--fg)">' + esc(d.err) + '</span>' + (ed ? '<button type="button" class="btn btn-sm" data-dre>Reprocess with OCR</button>' : '') + '</div>' : '') +
       '<div class="tabs" role="tablist">' + tabs.map(function (t) { return '<button type="button" role="tab" data-dt="' + t[0] + '" aria-selected="' + (DOCTAB === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div><div data-dbody></div>';
     return { crumb: d.name, doc: d, html: h, mount: function (root) {
@@ -476,20 +477,21 @@
         if (e.target.closest('[data-gologs]')) { VTAB = 'log'; return; }
         if ((b = e.target.closest('[data-dvs]'))) { DVSEL = b.getAttribute('data-dvs'); history(); return; }
         if (e.target.closest('[data-dre]')) { d.status = 'Processing'; d.err = ''; startJob(k, 'Reprocess with OCR · 1 document', [d.name], 'Manual'); U.toast('Reprocessing started'); APP.rerender(); return; }
-        if (e.target.closest('[data-dcancel]')) { U.confirm({ title: 'Cancel draft?', text: 'Your unpublished changes to this document will be discarded.', ok: 'Discard draft', danger: true, fn: function () { d.draft = false; d.status = 'Published'; d.ver = d.ver.replace(' draft', '').replace(/\d+/, function (x) { return +x - 1; }); U.toast('Draft discarded'); APP.rerender(); } }); return; }
-        if (e.target.closest('[data-dpub]')) { U.confirm({ title: 'Publish ' + d.ver.replace(' draft', '') + '?', text: 'This version of "' + esc(d.name) + '" will be used by search and APIs after the next KB publish.', ok: 'Publish version', fn: function () { d.draft = false; d.status = 'Published'; d.ver = d.ver.replace(' draft', ''); D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Updated', obj: 'Document', target: d.name + ' ' + d.ver, v: 'Unpublished' }); U.toast('Document version published'); APP.rerender(); } }); return; }
+        if (e.target.closest('[data-dcancel]')) { U.confirm({ title: 'Cancel draft?', text: 'Your unpublished changes to this document will be discarded.', ok: 'Discard draft', danger: true, fn: function () { d.draft = false; d.status = 'Published'; U.toast('Draft discarded'); APP.rerender(); } }); return; }
+        if (e.target.closest('[data-dpub]')) { U.confirm({ title: 'Confirm changes?', text: 'The draft of "' + esc(d.name) + '" becomes the working copy. It goes live in search and the APIs with the next Knowledge Base publish, which creates the new version.', ok: 'Confirm changes', fn: function () { d.draft = false; d.status = 'Published'; D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Updated', obj: 'Document', target: d.name, v: 'Unpublished' }); U.toast('Changes confirmed. They go live with the next Knowledge Base publish'); APP.rerender(); } }); return; }
       });
     } };
   }
   function markDraft(k, d, what) {
-    if (!d.draft) { d.draft = true; d.status = 'Draft'; d.ver = 'v' + (parseInt(d.ver.match(/\d+/)[0], 10) + 1) + ' draft'; }
+    if (!d.draft) { d.draft = true; d.status = 'Draft'; }
     d.updated = D.NOW.toISOString(); d.by = D.ME;
     D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Edited', obj: 'Metadata', target: d.name, v: 'Unpublished' });
     U.toast(what + ' saved to draft'); APP.rerender();
   }
   function compare(d) {
     var n = parseInt(d.ver.match(/\d+/)[0], 10), opts = [];
-    for (var i = n; i >= 1; i--) opts.push('v' + i + (d.draft && i === n ? ' (draft)' : ''));
+    if (d.draft) opts.push('Draft');
+    for (var i = n; i >= 1; i--) opts.push('v' + i);
     function diff() {
       return '<div class="grid-2" style="font-size:13.5px;line-height:1.65"><div class="panel panel-b"><div class="xs faint" style="margin-bottom:6px">Older</div><p><b>Điều 8. Hạn mức tín dụng</b></p><p>Hạn mức tín dụng tối đa cho một khách hàng SME không vượt quá <mark style="background:var(--err-soft);text-decoration:line-through">15%</mark> vốn tự có của ngân hàng.</p><p><b>Điều 11.</b> Khoản cấp tín dụng đến 50 tỷ đồng do <mark style="background:var(--err-soft);text-decoration:line-through">Giám đốc Chi nhánh</mark> phê duyệt.</p></div>' +
         '<div class="panel panel-b"><div class="xs faint" style="margin-bottom:6px">Newer</div><p><b>Điều 8. Hạn mức tín dụng</b></p><p>Hạn mức tín dụng tối đa cho một khách hàng SME không vượt quá <mark style="background:var(--ok-soft)">12%</mark> vốn tự có của ngân hàng.</p><p><b>Điều 11.</b> Khoản cấp tín dụng đến 50 tỷ đồng do <mark style="background:var(--ok-soft)">Giám đốc Vùng</mark> phê duyệt.</p></div></div><p class="sm muted" style="margin-top:12px">2 changes in text · 1 relationship changed in the Knowledge Graph</p>';
@@ -594,11 +596,13 @@
   }
 
   /* ---------- Construction › Job detail: the documents of one run and each document's processing pipeline ---------- */
+  /* the standard document pipeline: a first upload runs 1–3 and waits for chunk review, then 4–5 and waits for graph review; a chunk edit re-runs 4–5 only */
+  var PIPE = [['val', 'Validate'], ['ext', 'Extract'], ['chunk', 'Chunk / segment'], ['idx', 'Indexing'], ['lex', 'Build lexical graph']];
   var KINDS = {
-    ingest: { n: 'Ingest', steps: [['val', 'Validate'], ['proc', 'Processing'], ['chunk', 'Chunking']], next: ['Review chunks', 'Confirm the chunks in Content & Chunks to start indexing and the lexical graph.', 'chunks'] },
-    index: { n: 'Indexing & lexical graph', par: true, steps: [['idx', 'Indexing', [['embed', 'Embedding'], ['sidx', 'Search index']]], ['lex', 'Lexical graph', [['struct', 'Document structure'], ['xdoc', 'Cross-document links']]]], next: ['Review lexical graph', 'Check the Lexical layer in Knowledge Correction and confirm to publish it.', 'lex'] },
-    semantic: { n: 'Semantic graph', steps: [['ent', 'Entity extraction'], ['rel', 'Relationship extraction'], ['attr', 'Attribute filling']], next: ['Review semantic graph', 'Check the Semantic layer in Knowledge Correction and confirm to publish it.', 'sem'] },
-    graph: { n: 'Graph update', steps: [['val', 'Validate against ontology'], ['res', 'Entity resolution'], ['upd', 'Update graph']], next: ['Review and confirm', 'Confirm the changes in Knowledge Correction to publish a new graph version.', 'layer'] }
+    ingest: { n: 'Ingest', steps: PIPE, run: [0, 3], rev: 'chunks' },
+    index: { n: 'Indexing & lexical graph', steps: PIPE, run: [3, 5], rev: 'lex' },
+    semantic: { n: 'Semantic graph', steps: [['ent', 'Entity extraction'], ['rel', 'Relationship extraction'], ['attr', 'Attribute filling']], rev: 'sem' },
+    graph: { n: 'Graph update', steps: [['val', 'Validate against ontology'], ['res', 'Entity resolution'], ['upd', 'Update graph']], rev: 'layer' }
   };
   var FRAC = { Queued: 0, Parsing: .25, Chunking: .5, Extracting: .75, Done: 1 };
   var JV = { job: null, sel: null, q: '', st: '', p: 1 };
@@ -629,6 +633,13 @@
           return { f: f, d: d, i: i, pa: pa, start: new Date(t0 + i * 41000).toISOString(), spent: spent };
         });
       }
+      /* the review this file waits for: 'chunks', a graph layer, or '' */
+      function pending(x, y) {
+        var K = KINDS[x.j.kind] || KINDS.ingest, lay = K.rev === 'layer' ? x.j.layer || 'sem' : K.rev;
+        if (y.pa.s !== 'done' || !y.d) return '';
+        if (lay === 'chunks') return y.d.status === 'Review' ? 'chunks' : '';
+        return D.KG[lay].st === 'review' && (lay !== 'lex' || !D.KG.lex.docs || D.KG.lex.docs.indexOf(y.f.name) !== -1) ? lay : '';
+      }
       function head2(x) {
         var pct = Math.round(x.done / x.fs.length * 100);
         hd.innerHTML = '<div class="page-h"><div><h1 style="font-size:19px">Job #' + x.j.id.replace('JOB-', '') + '</h1><p>' + esc(x.j.name) + '</p></div><div class="acts">' +
@@ -647,7 +658,7 @@
           var f = y.f, pr = f.st === 'Failed' ? Math.round(y.pa.fr * 100) : f.prog;
           return '<tr class="click' + (JV.sel === y.i ? ' is-sel' : '') + '" data-jvf="' + y.i + '"><td><div class="row" style="gap:10px;flex-wrap:nowrap"><span class="ftype">' + I('file') + '<b>' + esc(f.type) + '</b></span><div style="min-width:0"><div class="trunc jvt-n" title="' + esc(f.name) + '">' + esc(f.name) + '</div><div class="xs faint mono">' + (y.d ? docCode(y.d) : '—') + '</div></div></div></td>' +
             '<td><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="bar ' + (f.st === 'Failed' ? 'err' : f.st === 'Completed' ? 'ok' : 'info') + ' grow"><i style="width:' + pr + '%"></i></div><span class="xs tnum muted">' + pr + '%</span></div></td>' +
-            '<td>' + U.st(f.st) + (f.err ? '<div class="xs trunc" style="color:var(--err);max-width:220px" title="' + esc(f.err) + '">' + esc(f.err) + '</div>' : '') + '</td>' +
+            '<td>' + (pending(x, y) ? U.st('Review', 'Waiting for review') : U.st(f.st)) + (f.err ? '<div class="xs trunc" style="color:var(--err);max-width:220px" title="' + esc(f.err) + '">' + esc(f.err) + '</div>' : '') + '</td>' +
             '<td class="tnum jv-c" style="white-space:nowrap">' + (y.pa.s === 'wait' ? '<span class="faint">—</span>' : window.UPF(y.start)) + '</td><td class="tnum">' + (y.spent ? secs(y.spent) : '<span class="faint">—</span>') + '</td>' +
             '<td class="act">' + (ed && f.st === 'Failed' && !x.running ? '<button type="button" class="btn btn-sm" data-jvretry="' + y.i + '">' + I('refresh') + 'Retry</button>' : '') + '</td></tr>';
         }).join('') + '</tbody></table></div>' + (pages > 1 || list.length > 5 ? U.pager(list.length, JV.p, size, 'jv') : '');
@@ -659,25 +670,26 @@
         var f = y.f, pa = y.pa, kb = 'kb-' + k.id, K = KINDS[x.j.kind] || KINDS.ingest;
         function stOf(i, n) { var pos = Math.floor(pa.fr * n + 1e-9); return pa.s === 'done' || i < pos ? 'done' : i === pos ? pa.s : 'wait'; }
         function dur(i) { return (3 + (i * 7 + y.i * 5) % 14); }
-        var IC = { done: I('check'), err: I('x'), run: '<i class="pp-spin"></i>', wait: '', stop: I('minus'), user: I('user') };
-        var LB = { done: '', err: 'Failed', run: 'Running…', wait: 'Pending', stop: 'Cancelled', user: 'Waiting for you' };
-        function stepRow(i, label, s, extra, sub) {
-          return '<li class="pp-step is-' + s + (sub ? ' is-sub' : '') + '"><span class="pp-dot">' + IC[s] + '</span><div class="pp-b"><div class="row" style="gap:8px;flex-wrap:nowrap"><span class="pp-l grow">' + label + '</span><span class="xs ' + (s === 'err' ? '' : 'faint') + ' tnum pp-m">' + (s === 'done' && i >= 0 ? secs(dur(i)) : LB[s]) + '</span></div>' + (extra || '') + '</div></li>';
+        var IC = { done: I('check'), err: I('x'), run: '<i class="pp-spin"></i>', wait: '', stop: I('minus'), user: I('user'), skip: I('minus') };
+        var LB = { done: '', err: 'Failed', run: 'Running…', wait: 'Pending', stop: 'Cancelled', user: 'Waiting for review', skip: 'Not re-run' };
+        function stepRow(i, label, s, extra) {
+          return '<li class="pp-step is-' + s + '"><span class="pp-dot">' + IC[s] + '</span><div class="pp-b"><div class="row" style="gap:8px;flex-wrap:nowrap"><span class="pp-l grow">' + label + '</span><span class="xs ' + (s === 'err' ? '' : 'faint') + ' tnum pp-m">' + (s === 'done' ? secs(dur(i)) : LB[s]) + '</span></div>' + (extra || '') + '</div></li>';
         }
-        var err = function (s) { return s === 'err' ? '<div class="pp-err">' + esc(f.err) + '</div>' : ''; }, steps;
-        if (K.par) {
-          steps = '<li class="pp-note xs faint">' + K.steps.map(function (g) { return g[1]; }).join(' and ') + ' run in parallel</li>' + K.steps.map(function (g, gi) {
-            var ks = g[2].map(function (c, i) { return stOf(i, g[2].length); }), gs = ks.every(function (s) { return s === 'done'; }) ? 'done' : ks.indexOf('err') >= 0 ? 'err' : ks.indexOf('stop') >= 0 ? 'stop' : ks.indexOf('run') >= 0 || ks.indexOf('done') >= 0 ? 'run' : 'wait';
-            if (gi === 1 && pa.s === 'err') { ks = ks.map(function (s) { return s === 'err' ? 'stop' : s; }); gs = gs === 'err' ? 'stop' : gs; }
-            return '<li class="pp-grp is-' + gs + '"><span class="pp-dot">' + IC[gs] + '</span><div class="pp-b"><div class="row" style="gap:8px;flex-wrap:nowrap"><span class="pp-l grow">' + g[1] + '</span></div><ol class="pp-subs">' + g[2].map(function (c, i) { return stepRow(gi * 5 + i, c[1], ks[i], err(ks[i]), true); }).join('') + '</ol></div></li>';
-          }).join('');
-        } else steps = K.steps.map(function (c, i) { var st = stOf(i, K.steps.length); return stepRow(i, c[1], st, err(st)); }).join('');
-        var nx = K.next, lay = nx[2] === 'layer' ? x.j.layer || 'sem' : nx[2], ns = pa.s === 'done' ? 'user' : 'wait';
-        var go = ns === 'user' && y.d ? (lay === 'chunks' ? '<button type="button" class="btn btn-sm pp-go" data-jvchunks>' + I('file') + 'Review chunks</button>' : '<button type="button" class="btn btn-sm pp-go" data-jvgraph="' + lay + '">' + I('graph') + 'View ' + (lay === 'lex' ? 'lexical' : 'semantic') + ' graph</button>') : '';
-        steps += stepRow(-1, nx[0], ns, (ns === 'user' ? '<div class="xs muted" style="margin-top:2px">' + nx[1] + '</div>' : '') + go);
+        var err = function (s) { return s === 'err' ? '<div class="pp-err">' + esc(f.err) + '</div>' : ''; };
+        var r0 = K.run ? K.run[0] : 0, r1 = K.run ? K.run[1] : K.steps.length, d0 = y.d || {};
+        /* steps after the run: an ingest holds after chunking until the chunks are reviewed */
+        function after() { return pa.s !== 'done' ? 'wait' : d0.status === 'Review' ? 'user' : d0.status === 'Cancelled' ? 'stop' : d0.status === 'Processing' || d0.cstage === 'running' ? 'run' : 'done'; }
+        var steps = K.steps.map(function (c, i) {
+          var st = i < r0 ? (x.j.edit ? 'skip' : 'done') : i >= r1 ? after() : stOf(i - r0, r1 - r0);
+          var note = i === r1 && st === 'user' ? '<div class="xs muted" style="margin-top:2px">On hold until the chunks are reviewed. Use Review chunks below.</div>' : '';
+          return stepRow(i, (i + 1) + '. ' + c[1], st, err(st) + note);
+        }).join('');
+        var pnote = x.j.edit && r0 > 0 ? '<div class="pp-edit xs">' + I('edit') + 'Chunk edit: only steps 4–5 run again</div>' : '';
+        /* the review button sits next to Open document, shown while the review is still open */
+        var lay = pending(x, y), rv = !ed || !lay ? '' : lay === 'chunks' ? '<button type="button" class="btn btn-p" data-jvchunks>' + I('check') + 'Review chunks</button>' : '<button type="button" class="btn btn-p" data-jvgraph="' + lay + '">' + I('graph') + 'Review graph</button>';
         side.innerHTML = '<div class="jv-sh"><span class="ftype">' + I('file') + '<b>' + esc(f.type) + '</b></span><div class="grow" style="min-width:0"><b class="jv-sn">' + esc(f.name) + '</b><div class="xs faint">' + (y.d ? '<span class="mono">' + docCode(y.d) + '</span> · ' + esc(y.d.size) + ' · ' : '') + f.chg + '</div></div><button type="button" class="btn btn-g btn-i btn-sm" data-jvx aria-label="Close panel">' + I('x') + '</button></div>' +
-          '<div class="jv-sb"><div class="row" style="gap:8px;margin-bottom:10px"><h3 class="sub grow">Pipeline · ' + K.n + '</h3>' + U.st(f.st) + '</div><ol class="pp">' + steps + '</ol></div>' +
-          '<div class="jv-sf">' + (ed && f.st === 'Failed' && !x.running ? '<button type="button" class="btn" data-jvretry="' + y.i + '">' + I('refresh') + 'Retry</button>' : '') + '<span class="grow"></span>' + (y.d ? '<a class="btn btn-p" href="#' + kb + '-doc-' + y.d.id + '">Open document</a>' : '') + '</div>';
+          '<div class="jv-sb"><div class="row" style="gap:8px;margin-bottom:10px"><h3 class="sub grow">Pipeline · ' + K.n + '</h3>' + U.st(f.st) + '</div>' + pnote + '<ol class="pp">' + steps + '</ol></div>' +
+          '<div class="jv-sf">' + (ed && f.st === 'Failed' && !x.running ? '<button type="button" class="btn" data-jvretry="' + y.i + '">' + I('refresh') + 'Retry</button>' : '') + '<span class="grow"></span>' + rv + (y.d ? '<a class="btn' + (rv ? '' : ' btn-p') + '" href="#' + kb + '-doc-' + y.d.id + '">Open document</a>' : '') + '</div>';
       }
       var last = '';
       function draw(force) {
