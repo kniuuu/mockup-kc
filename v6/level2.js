@@ -605,6 +605,7 @@
       if (d.status === 'Review') { p = 60; f.wait = 'chunks'; }
       else if (d.status === 'Cancelled') { p = 60; f.ps = 'Cancelled'; }
       else if (d.status === 'Processing' || d.cstage === 'running') { var nj = D.JOBS.filter(function (y) { return y.id === d.cjob; })[0]; p = 60 + (nj ? nj.prog : 0) * .4; f.ps = 'Processing'; }
+      else p = 100;
     }
     f.prog = Math.round(p);
   }
@@ -724,8 +725,9 @@
       function pending(x, y) {
         var K = KINDS[x.j.kind] || KINDS.ingest, lay = K.rev === 'layer' ? x.j.layer || 'sem' : K.rev;
         if (y.pa.s !== 'done' || !y.d) return '';
-        if (lay === 'chunks') return y.d.status === 'Review' ? 'chunks' : '';
-        return D.KG[lay].st === 'review' && (lay !== 'lex' || !D.KG.lex.docs || D.KG.lex.docs.indexOf(y.f.name) !== -1) ? lay : '';
+        if (lay === 'chunks') return y.d.status === 'Review' ? 'chunks' : y.f.prog === 100 && !y.f.ps ? 'lex' : '';
+        /* every file that finished step 5 links to its graph for review */
+        return lay;
       }
       function head2(x) {
         hd.innerHTML = '<div class="page-h"><div><h1 style="font-size:19px">Job #' + x.j.id.replace('JOB-', '') + '</h1><p>' + esc(x.j.name) + '</p></div><div class="acts">' +
