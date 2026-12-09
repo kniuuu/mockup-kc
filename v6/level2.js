@@ -89,7 +89,7 @@
     function doPublish(note) {
       if (k.id === 'credit') { D.VERS.forEach(function (v) { if (v.st === 'Current') v.st = 'Archived'; }); D.VERS.unshift({ v: next, at: D.NOW.toISOString(), by: D.ME, st: 'Current', note: note, ch: { docs: '~' + ch.filter(function (c) { return c.obj === 'Document'; }).length, ents: '~1', rels: '~' + ch.filter(function (c) { return c.obj === 'Relationship'; }).length } }); D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, act: 'Published', obj: 'Version', target: next, v: next }); }
       ch.forEach(function (c) { c.v = next; });
-      k.ver = next; k.updated = D.NOW.toISOString(); if (k.status === 'Draft') k.status = 'Active';
+      k.ver = next; k.updated = D.NOW.toISOString(); if (k.status === 'Draft') k.status = 'Active'; settleEnds(k, true);
       D.ACT.unshift({ at: D.NOW.toISOString(), kb: k.id, by: D.ME, type: 'Publish', t: 'Published version ' + next });
       U.toast(next + ' published'); location.hash = 'kb-' + k.id + '-versions'; APP.rerender();
     }
@@ -268,7 +268,7 @@
         var all = page.length && page.every(function (d) { return sel[d.id]; });
         box.innerHTML = list.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th class="cb"><input type="checkbox" data-sall aria-label="Select all on this page"' + (all ? ' checked' : '') + '></th><th>Document name</th><th>Status</th><th>Uploaded by</th><th>Updated</th><th>Actions</th></tr></thead><tbody>' + page.map(function (d) {
           return '<tr class="click' + (sel[d.id] ? ' is-sel' : '') + '" data-doc="' + d.id + '"><td class="cb"><input type="checkbox" data-sel="' + d.id + '" aria-label="Select ' + esc(d.name) + '"' + (sel[d.id] ? ' checked' : '') + '></td>' +
-            '<td style="min-width:300px"><div class="row" style="gap:10px"><span class="ftype">' + I('file') + '<b>' + esc(d.type) + '</b></span><div class="grow" style="min-width:0"><a class="ttl trunc dlink" href="#kb-' + k.id + '-doc-' + d.id + '">' + esc(d.name) + '</a><div class="xs faint">' + d.type + ' · ' + d.pages + ' pages · ' + d.size + (d.status === 'Failed' ? ' · <span style="color:var(--err)">Processing failed</span>' : d.status === 'Processing' || d.status === 'Queued' ? ' · Processing' : '') + (function () { var e = (d.inl || []).filter(function (l) { return REL_END[l.t]; })[0], o = e && docById(k, e.from); return o ? ' · ' + REL_IN[e.t] + ' ' + esc(o.name) : ''; })() + '</div></div></div></td>' +
+            '<td style="min-width:300px"><div class="row" style="gap:10px"><span class="ftype">' + I('file') + '<b>' + esc(d.type) + '</b></span><div class="grow" style="min-width:0"><a class="ttl trunc dlink" href="#kb-' + k.id + '-doc-' + d.id + '">' + esc(d.name) + '</a><div class="xs faint">' + d.type + ' · ' + d.pages + ' pages · ' + d.size + (d.status === 'Failed' ? ' · <span style="color:var(--err)">Processing failed</span>' : d.status === 'Processing' || d.status === 'Queued' ? ' · Processing' : '') + (function () { var e = (d.inl || []).filter(function (l) { return REL_END[l.t]; })[0], o = e && docById(k, e.from); return o ? ' · ' + REL_IN[e.t] + ' ' + esc(o.name) + (d.endAt ? ' · ' + endLabel(d) : '') : ''; })() + '</div></div></div></td>' +
             '<td data-vb="' + d.id + '">' + vb(d) + '</td><td style="white-space:nowrap">' + U.who(d.by) + '</td><td style="white-space:nowrap" class="tnum">' + window.UPF(d.updated) + '</td>' +
             '<td><button type="button" class="switch" role="switch" data-act="' + d.id + '" aria-checked="' + d.active + '" aria-label="' + (d.active ? 'Hiệu lực' : 'Hết hiệu lực') + ': ' + esc(d.name) + '"' + (ed ? '' : ' disabled') + '></button></td></tr>';
         }).join('') + '</tbody></table></div>' + U.pager(list.length, pg, size, 'src') : '<div class="empty"><b>No documents match</b><button type="button" class="btn btn-sm" data-srclear style="margin-top:6px">Clear filters</button></div>';
@@ -314,7 +314,7 @@
   var REL = { replaces: 'Replace', amends: 'Amend', supplements: 'Supplement', guides: 'Guide', based_on: 'Reference', repeals: 'Abolish', annex_of: 'Annex of' };
   var REL_IN = { replaces: 'Replaced by', amends: 'Amended by', supplements: 'Supplemented by', guides: 'Guided by', based_on: 'Referenced by', repeals: 'Abolished by', annex_of: 'Has annex' };
   var REL_END = { replaces: 1, repeals: 1 };
-  var REL_NOTE = { replaces: 'The existing document will be marked as Expired after the replacement is successfully uploaded.', repeals: 'The selected document will be marked as Expired after the abolishment is successfully processed.' };
+  var REL_NOTE = { replaces: 'The existing document will be marked as Expired on the effective date of this document, or when the Knowledge Base is published if it has none.', repeals: 'The selected document will be marked as Expired on the effective date of this document, or when the Knowledge Base is published if it has none.' };
   function docById(k, id) { return docs(k).filter(function (d) { return d.id === id; })[0]; }
   function relLink(k, d) { return d ? '<a class="lnk" href="#kb-' + k.id + '-doc-' + d.id + '">' + esc(d.name) + '</a>' : ''; }
   /* mock AI: matches the file name against the documents of the KB; returns a relationship type and related documents */
@@ -327,15 +327,25 @@
     ds.forEach(function (d) { var n = words(d.name).filter(function (w) { return ws.indexOf(w) !== -1; }).length; if (n > top) { top = n; best = d; } });
     if (!best) return { t: '', to: [] };
     var t = /sửa đổi/i.test(base) ? 'amends' : /bãi bỏ|thu hồi/i.test(base) ? 'repeals' : /bổ sung/i.test(base) ? 'supplements' : /^hướng dẫn/i.test(base) ? 'guides' : /phụ lục/i.test(base) ? 'annex_of' : low.indexOf(best.name.toLowerCase()) === 0 ? 'replaces' : '';
-    return { t: t, to: t ? [best.id] : [], art: (/điều\s*\d+/i.exec(base) || [''])[0] };
+    var yr = (/\b(20\d\d)\b/.exec(base) || [])[1], eff = yr && yr > D.NOW.toISOString().slice(0, 4) ? yr + '-01-01' : '';
+    return { t: t, to: t ? [best.id] : [], art: (/điều\s*\d+/i.exec(base) || [''])[0], eff: eff };
   }
   function applyRel(k, d, l) {
     var o = docById(k, l.to); if (!o) return 0;
     (d.links = d.links || []).push({ t: l.t, to: o.id, art: l.art });
     (o.inl = o.inl || []).push({ t: l.t, from: d.id, art: l.art });
     D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Added', obj: 'Relationship', target: d.name + ' — ' + l.t + ' → ' + o.name, v: 'Unpublished' });
-    if (REL_END[l.t] && o.active) { o.active = false; D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Updated', obj: 'Document', target: o.name + ': Hết hiệu lực', v: 'Unpublished' }); return 1; }
+    if (REL_END[l.t] && o.active) { o.endAt = { t: l.t, by: d.id, date: d.eff || '' }; return 1; }
     return 0;
+  }
+  /* Replace / Abolish: B stays Hiệu lực until A takes effect — on A's effective date, or at the next KB publish when A has none */
+  function endLabel(o) { return o.endAt.date ? 'Expires on ' + U.date(o.endAt.date) : 'Expires when the Knowledge Base is published'; }
+  function settleEnds(k, published) {
+    docs(k).forEach(function (o) {
+      var e = o.endAt; if (!e || (e.date ? e.date > D.NOW.toISOString().slice(0, 10) : !published)) return;
+      o.active = false; delete o.endAt;
+      D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Updated', obj: 'Document', target: o.name + ': Hết hiệu lực', v: 'Unpublished' });
+    });
   }
   var SAMPLES = { credit: [['Quyết định sửa đổi Điều 8 Quy định cấp tín dụng đối với KHDN.pdf', 420000], ['Mẫu tờ trình đề xuất hạn mức 2027.docx', 180000], ['Quy định cấp tín dụng đối với KHDN.pdf', 2400000], ['Biên bản họp Hội đồng tín dụng tháng 11.pdf', 310000]] };
   function upload(k) {
@@ -356,14 +366,14 @@
             D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Uploaded', obj: 'Document', target: d.name + ' · ' + d.ver, v: 'Unpublished' });
             return;
           }
-          var nd = { id: 'u' + Date.now() % 100000 + i, name: base, type: ext(x.f), pages: 1 + Math.round(x.f.size / 40000), src: 'Upload', status: 'Processing', ver: 'v1', updated: D.NOW.toISOString(), by: D.ME, chunks: 0, size: kb(x.f.size), active: true };
+          var nd = { id: 'u' + Date.now() % 100000 + i, name: base, type: ext(x.f), pages: 1 + Math.round(x.f.size / 40000), src: 'Upload', status: 'Processing', ver: 'v1', updated: D.NOW.toISOString(), by: D.ME, chunks: 0, size: kb(x.f.size), active: true, eff: x.eff || '' };
           ds.unshift(nd); names.push(base);
           if (x.t) x.to.forEach(function (id) { ended += applyRel(k, nd, { t: x.t, to: id, art: x.t === 'amends' ? x.art : '' }); });
         });
         k.docs = ds.length; k.fresh = false;
         D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Uploaded', obj: 'Document', target: files.length + ' files', v: 'Unpublished' });
         startJob(k, 'Upload · ' + files.length + ' document' + (files.length > 1 ? 's' : ''), names, 'Manual');
-        U.toast(files.length + ' document' + (files.length > 1 ? 's' : '') + ' uploaded. Processing started.' + (ended ? ' ' + ended + ' old document' + (ended > 1 ? 's' : '') + ' set to Hết hiệu lực.' : '')); APP.rerender();
+        U.toast(files.length + ' document' + (files.length > 1 ? 's' : '') + ' uploaded. Processing started.' + (ended ? ' ' + ended + ' old document' + (ended > 1 ? 's' : '') + ' will expire when the new one takes effect.' : '')); APP.rerender();
       } }],
 
       mount: function (sc) {
@@ -386,7 +396,7 @@
           var nx = x.dup ? 'v' + ((parseInt(x.dup.ver.replace(/\D/g, ''), 10) || 0) + 1) : '';
           var dup = x.dup ? '<div class="upf-c"><label class="upd"><select class="sel sel-sm" data-umode="' + x.id + '" aria-label="Upload as"><option value="ver"' + (x.mode === 'ver' ? ' selected' : '') + '>New version (' + nx + ')</option><option value="new"' + (x.mode === 'new' ? ' selected' : '') + '>Upload as new document</option></select></label><span class="xs faint upf-n">' + I('alert') + '<span>Matches ' + esc(x.dup.name) + ' ' + esc(x.dup.ver) + '</span></span></div>' : '';
           if (x.dup && x.mode === 'ver') return dup;
-          var note = x.t && REL_NOTE[x.t] && x.to.length ? '<div class="xs faint upf-n">' + I('alert') + '<span>' + REL_NOTE[x.t] + '</span></div>' : '';
+          var note = x.t && REL_NOTE[x.t] && x.to.length ? '<div class="xs faint upf-n">' + I('alert') + '<span>' + (x.eff ? 'The related document will be marked as Expired on ' + U.date(x.eff) + ', the effective date of this document.' : REL_NOTE[x.t]) + '</span></div>' : '';
           return dup + '<div class="upf-c">' + typeDd(x) + docDd(x) + '</div>' + note;
         }
         function list() {
@@ -399,7 +409,7 @@
         function add(fs) {
           fs.forEach(function (f) {
             var x = { id: ++sid, f: f, scan: true, t: '', to: [], mode: 'ver' }; files.push(x);
-            setTimeout(function () { var s = suggestRel(k, f.name.replace(/\.[^.]+$/, '')); x.scan = false; x.dup = s.dup; x.t = s.t; x.to = s.to; x.art = s.art; x.aiT = !!s.t; x.aiD = !!s.to.length; if (sc.isConnected) list(); }, 700);
+            setTimeout(function () { var s = suggestRel(k, f.name.replace(/\.[^.]+$/, '')); x.scan = false; x.dup = s.dup; x.t = s.t; x.to = s.to; x.art = s.art; x.eff = s.eff; x.aiT = !!s.t; x.aiD = !!s.to.length; if (sc.isConnected) list(); }, 700);
           });
           list();
         }
@@ -508,7 +518,7 @@
     D.CLOG.forEach(function (c) { if (c.v === 'Unpublished' && layer && c.layer === layer) c.v = next; });
     if (k.id === 'credit') { D.VERS.forEach(function (v) { if (v.st === 'Current') v.st = 'Archived'; }); D.VERS.unshift({ v: next, at: D.NOW.toISOString(), by: D.ME, st: 'Current', note: note, chg: chg, comp: comp, ch: { docs: '~0', ents: '~' + chg.filter(function (c) { return c[2] === 'Entity'; }).length, rels: '~' + chg.filter(function (c) { return c[2] === 'Relationship'; }).length } }); }
     D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Published', obj: 'Version', target: next, v: next });
-    k.ver = next; k.updated = D.NOW.toISOString();
+    k.ver = next; k.updated = D.NOW.toISOString(); settleEnds(k, true);
     D.ACT.unshift({ at: D.NOW.toISOString(), kb: k.id, by: D.ME, type: 'Publish', t: 'Published version ' + next });
     return next;
   }
@@ -601,7 +611,9 @@
     var tabs = [['preview', 'Preview'], ['metadata', 'Metadata'], ['history', 'History']];
     if (!tabs.some(function (t) { return t[0] === DOCTAB; })) DOCTAB = 'preview';
     var endBy = (d.inl || []).filter(function (l) { return REL_END[l.t]; })[0], amBy = (d.inl || []).filter(function (l) { return l.t === 'amends'; });
-    var h = (endBy ? '<div class="panel row" style="padding:10px 14px;background:var(--sunken);border-color:transparent;color:var(--fg-2)">' + I('alert') + '<span class="sm grow" style="color:var(--fg)">' + REL_IN[endBy.t] + ' ' + relLink(k, docById(k, endBy.from)) + '. This document is Hết hiệu lực and is no longer used in search, Q&amp;A and APIs.</span></div>' : '') +
+    var pend = d.endAt && docById(k, d.endAt.by);
+    var h = (pend ? '<div class="panel row" style="padding:10px 14px;background:var(--info-soft);border-color:transparent;color:var(--info)">' + I('clock') + '<span class="sm grow" style="color:var(--fg)">' + REL_IN[d.endAt.t] + ' ' + relLink(k, pend) + '. ' + endLabel(d) + '. Until then it stays Hiệu lực and is used in search, Q&amp;A and APIs.</span></div>' : '') +
+      (endBy && !pend && !d.active ? '<div class="panel row" style="padding:10px 14px;background:var(--sunken);border-color:transparent;color:var(--fg-2)">' + I('alert') + '<span class="sm grow" style="color:var(--fg)">' + REL_IN[endBy.t] + ' ' + relLink(k, docById(k, endBy.from)) + '. This document is Hết hiệu lực and is no longer used in search, Q&amp;A and APIs.</span></div>' : '') +
       (amBy.length ? '<div class="panel row" style="padding:10px 14px;background:var(--info-soft);border-color:transparent;color:var(--info)">' + I('link') + '<span class="sm grow" style="color:var(--fg)">' + 'Amended by ' + amBy.map(function (l) { return relLink(k, docById(k, l.from)) + (l.art ? ' (' + esc(l.art) + ')' : ''); }).join(', ') + '. Parts of this document may no longer apply.</span></div>' : '') +
       (d.draft ? '<div class="panel row" style="padding:10px 14px;background:var(--warn-soft);border-color:transparent;color:var(--warn)">' + I('edit') + '<span class="sm grow" style="color:var(--fg)">You are viewing a draft. Search and APIs keep using the version in use until you confirm the changes and the Knowledge Base is published.</span></div>' : '') +
       (d.err ? '<div class="panel row" style="padding:10px 14px;background:var(--err-soft);border-color:transparent;color:var(--err)">' + I('alert') + '<span class="sm grow" style="color:var(--fg)">' + esc(d.err) + '</span>' + (ed ? '<button type="button" class="btn btn-sm" data-dre>Reprocess with OCR</button>' : '') + '</div>' : '') +

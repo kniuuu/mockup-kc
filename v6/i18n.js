@@ -1881,7 +1881,17 @@
 "The selected document will be marked as Expired after the abolishment is successfully processed.": "Văn bản được chọn sẽ chuyển sang Hết hiệu lực sau khi việc bãi bỏ được xử lý thành công.",
 "PDF, DOCX, PPTX, XLSX, TXT · Up to 50 MB per file": "PDF, DOCX, PPTX, XLSX, TXT · Tối đa 50 MB/tệp",
 "+ Add relationship type…": "+ Thêm loại quan hệ…",
-"New relationship type": "Loại quan hệ mới"
+"New relationship type": "Loại quan hệ mới",
+"Expires on": "Hết hiệu lực từ",
+"Expires when the Knowledge Base is published": "Hết hiệu lực khi xuất bản Knowledge Base",
+"Until then it stays Hiệu lực and is used in search, Q&A and APIs.": "Trước thời điểm đó văn bản vẫn Hiệu lực và vẫn được dùng cho tìm kiếm, Hỏi đáp và API.",
+"The existing document will be marked as Expired on the effective date of this document, or when the Knowledge Base is published if it has none.": "Văn bản hiện có sẽ chuyển sang Hết hiệu lực vào ngày hiệu lực của văn bản này, hoặc khi xuất bản Knowledge Base nếu văn bản chưa có ngày hiệu lực.",
+"The selected document will be marked as Expired on the effective date of this document, or when the Knowledge Base is published if it has none.": "Văn bản được chọn sẽ chuyển sang Hết hiệu lực vào ngày hiệu lực của văn bản này, hoặc khi xuất bản Knowledge Base nếu văn bản chưa có ngày hiệu lực.",
+"The related document will be marked as Expired on": "Văn bản liên quan sẽ chuyển sang Hết hiệu lực vào ngày",
+", the effective date of this document.": ", là ngày hiệu lực của văn bản này.",
+"will expire when the new one takes effect.": "sẽ hết hiệu lực khi văn bản mới có hiệu lực.",
+"old document will expire when the new one takes effect.": "văn bản cũ sẽ hết hiệu lực khi văn bản mới có hiệu lực.",
+"old documents will expire when the new one takes effect.": "văn bản cũ sẽ hết hiệu lực khi văn bản mới có hiệu lực."
 };
   var keys = Object.keys(VI).sort(function (a, b) { return b.length - a.length; });
   /* word boundaries only where a phrase starts or ends with a letter or digit */
