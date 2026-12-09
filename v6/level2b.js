@@ -197,9 +197,53 @@
     if (!ds.length) return { html: L.head('Content & Chunks', '') + '<div class="panel empty"><b>No processed documents yet</b><span class="sm">Content and chunks appear after documents are processed.</span></div>' };
     if (!ds.some(function (d) { return d.id === CDOC; })) CDOC = ds[0].id;
     var h = L.head('Content & Chunks', 'Check what was parsed from each document and how it was split into chunks.') +
-      '<div class="cc-main" data-cmain></div>';
+      '<div data-cbulk></div><div class="cc-main" data-cmain></div>';
     return { html: h, mount: function (root) {
-      var main = root.querySelector('[data-cmain]');
+      var main = root.querySelector('[data-cmain]'), bulk = root.querySelector('[data-cbulk]');
+      /* bulk chunk review: documents that finished steps 1–3 and wait for the user; shown when 2 or more wait */
+      function waiting() { return dlist().filter(function (d) { return d.status === 'Review' && d.cstage !== 'running'; }); }
+      function held(d) { return CDR[d.id] && CDR[d.id].log && CDR[d.id].log.length; }
+      function strip() {
+        var w = waiting();
+        bulk.innerHTML = L.canEdit(k) && w.length > 1 ? '<div class="cc-note cc-bulk">' + I('layers') + '<span class="sm grow"><b>' + w.length + ' documents</b> are waiting for chunk review.</span><button type="button" class="btn btn-sm btn-p" data-ccbulk>' + I('check') + 'Approve several</button></div>' : '';
+      }
+      function bulkDlg() {
+        var w = waiting(), on = {};
+        w.forEach(function (d) { if (!held(d)) on[d.id] = 1; });
+        function n() { return Object.keys(on).length; }
+        function rows() {
+          var ok = w.filter(function (d) { return !held(d); }), all = ok.length && ok.every(function (d) { return on[d.id]; });
+          return '<label class="row cc-brow cc-bhead"><input type="checkbox" data-cball' + (all ? ' checked' : '') + (ok.length ? '' : ' disabled') + '><b class="sm grow">Select all</b><span class="xs faint">' + n() + ' / ' + w.length + ' selected</span></label>' +
+            w.map(function (d) {
+              var h = held(d);
+              return '<label class="row cc-brow' + (h ? ' is-off' : '') + '"><input type="checkbox" data-cbd="' + d.id + '"' + (on[d.id] ? ' checked' : '') + (h ? ' disabled' : '') + '><span class="ftype">' + I('file') + '<b>' + esc(d.type) + '</b></span><span class="grow" style="min-width:0"><span class="trunc sm" style="display:block">' + esc(d.name) + '</span><span class="xs faint">' + (h ? 'Has chunk edits. Open it to review.' : chunksOf(d).length + ' chunks · ' + d.pages + ' pages') + '</span></span><button type="button" class="btn btn-g btn-sm" data-cbopen="' + d.id + '">Open</button></label>';
+            }).join('');
+        }
+        U.modal({ title: 'Approve chunks', sub: 'The selected documents continue with step 4 (indexing) and step 5 (lexical graph). You then review the lexical graph in Knowledge Correction.', body: '<div class="cc-blist" data-cbl>' + rows() + '</div>',
+          buttons: [{ label: 'Cancel' }, { label: 'Approve and run', cls: 'btn-p', fn: function () {
+            var ds = w.filter(function (d) { return on[d.id]; });
+            if (!ds.length) { U.toast('Select at least one document'); return false; }
+            var j = L.startJob(k, 'Index · ' + ds.length + ' document' + (ds.length > 1 ? 's' : ''), ds.map(function (d) { return d.name; }), 'Manual', 'index');
+            ds.forEach(function (d) {
+              if (CDR[d.id]) { CPUB[d.id] = CDR[d.id].chunks; PPUB[d.id] = CDR[d.id].parse; delete CDR[d.id]; }
+              d.status = 'Processing'; d.cstage = 'running'; d.chunks = chunksOf(d).length; d.cjob = j.id;
+              D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Approved', obj: 'Chunks', target: d.name + ' · ' + d.chunks + ' chunks', v: 'Unpublished' });
+            });
+            U.toast(ds.length + ' document' + (ds.length > 1 ? 's' : '') + ' approved. Indexing and lexical graph started'); APP.refreshChrome(); draw();
+          } }],
+          mount: function (sc, close) {
+            var go = sc.querySelector('.modal-f .btn-p');
+            function re() { sc.querySelector('[data-cbl]').innerHTML = rows(); go.textContent = n() ? 'Approve ' + n() + ' document' + (n() > 1 ? 's' : '') : 'Approve and run'; go.disabled = !n(); }
+            re();
+            sc.addEventListener('change', function (e) {
+              var t = e.target;
+              if (t.matches('[data-cball]')) { w.forEach(function (d) { if (!held(d)) { if (t.checked) on[d.id] = 1; else delete on[d.id]; } }); re(); }
+              else if (t.matches('[data-cbd]')) { var id = t.getAttribute('data-cbd'); if (t.checked) on[id] = 1; else delete on[id]; re(); }
+            });
+            sc.addEventListener('click', function (e) { var b = e.target.closest('[data-cbopen]'); if (!b) return; e.preventDefault(); CDOC = b.getAttribute('data-cbopen'); CSEL = null; PEDIT = null; close(); draw(); });
+          } });
+      }
+      bulk.addEventListener('click', function (e) { if (e.target.closest('[data-ccbulk]')) bulkDlg(); });
       function cur() { return dlist().filter(function (x) { return x.id === CDOC; })[0]; }
       /* document switcher on the title, same pattern as the Knowledge Base switcher */
       function docPop(anchor) {
@@ -230,7 +274,7 @@
           '<div class="xs faint cc-meta"><span class="mono">' + L.docCode(d) + '</span><span>Source: ' + esc(d.src) + '</span><span>Updated by ' + esc(U.user(d.by).name) + ' · ' + window.UPF(d.updated) + '</span></div></div>' +
           '<div class="cc-st">' + (d.draft ? U.st('Draft', 'Draft') : d.status === 'Published' ? U.st('Published', pubV + ' In use') : U.st(d.status, d.status === 'Review' ? 'Review chunks' : d.status)) + '<a class="btn btn-sm" href="#kb-' + k.id + '-doc-' + d.id + '">' + I('ext') + 'Open document</a></div></div>' +
           '<div class="tabs" role="tablist">' + [['parsed', 'Parsed content', ''], ['chunks', 'Chunks', d.chunks ? ch.length : '']].map(function (t) { return '<button type="button" role="tab" data-ctb="' + t[0] + '" aria-selected="' + (CT === t[0]) + '">' + t[1] + (t[2] !== '' ? ' <span class="cnt-chip">' + t[2] + '</span>' : '') + '</button>'; }).join('') + '</div></section>' +
-          (d.chunks ? '<div class="cc-note">' + I('alert') + '<span class="sm">' + notes[CT] + '</span></div><div data-ctab></div>' : '<div class="panel empty"><b>' + (d.status === 'Failed' ? 'Processing failed' : d.status === 'Cancelled' ? 'Processing cancelled' : 'Not processed yet') + '</b><span class="sm">' + (d.status === 'Failed' ? 'There is no content to check. Reprocess the document first.' : d.status === 'Cancelled' ? 'The result was cancelled. Reprocess the document to start again.' : 'Parsed content and chunks appear when processing finishes.') + '</span><a class="btn btn-sm" href="#kb-' + k.id + '-construction">Open Construction</a></div>') +
+          (d.chunks ? (CT === 'parsed' ? '' : '<div class="cc-note">' + I('alert') + '<span class="sm">' + notes[CT] + '</span></div>') + '<div data-ctab></div>' : '<div class="panel empty"><b>' + (d.status === 'Failed' ? 'Processing failed' : d.status === 'Cancelled' ? 'Processing cancelled' : 'Not processed yet') + '</b><span class="sm">' + (d.status === 'Failed' ? 'There is no content to check. Reprocess the document first.' : d.status === 'Cancelled' ? 'The result was cancelled. Reprocess the document to start again.' : 'Parsed content and chunks appear when processing finishes.') + '</span><a class="btn btn-sm" href="#kb-' + k.id + '-construction">Open Construction</a></div>') +
           (d.chunks ? bar(d, pubV, nch) : '');
         if (d.chunks) tab(d);
       }
@@ -267,8 +311,11 @@
         var host = main.querySelector('[data-ctab]');
         if (CT === 'parsed') {
           var bs = blocks(d), ne = bs.filter(function (b) { return b.ed; }).length;
-          host.innerHTML = '<div class="cc-2"><div data-ccv></div><section class="panel cc-pane"><div class="cc-ph"><b class="grow">Parse result' + (ne ? ' <span class="pill warn">Edited</span>' : '') + '</b><label class="search"><span class="sr">Search parse result</span>' + I('search') + '<input class="inp inp-sm" id="cc-pq" placeholder="Search" value="' + esc(CPQ) + '"></label></div><div class="cc-box" data-pbox>' + pblocks(d, bs) + '</div></section></div>';
+          host.innerHTML = '<div class="cc-2"><div data-ccv></div><section class="panel cc-pane"><div class="cc-ph cc-ph2"><b class="grow">OCR document' + (ne ? ' <span class="pill warn">Edited</span>' : '') + '</b><label class="search"><span class="sr">Search parse result</span>' + I('search') + '<input class="inp inp-sm" id="cc-pq" placeholder="Search" value="' + esc(CPQ) + '"></label></div><div class="cc-box ocr" data-pbox>' + pblocks(d, bs) + '</div></section></div>';
           L.viewer(d, CV, host.querySelector('[data-ccv]'), { box: true });
+          /* keep the header lines of Original document and OCR document level: the viewer bar wraps to two rows */
+          var ccv = host.querySelector('[data-ccv]'), ph = host.querySelector('.cc-ph');
+          new ResizeObserver(function () { var bar = ccv.querySelector('.dv-bar'); if (bar) ph.style.minHeight = bar.offsetHeight + 'px'; }).observe(ccv);
         } else if (CT === 'chunks') {
           host.innerHTML = '<div class="cc-2"><section class="panel cc-pane"><div class="cc-ph"><b class="grow">Parsed content</b><label class="search"><span class="sr">Search parsed content</span>' + I('search') + '<input class="inp inp-sm" id="cc-pq" placeholder="Search" value="' + esc(CPQ) + '"></label></div><div class="cc-box" data-sbox></div></section>' +
             '<section class="panel cc-pane"><div class="cc-ph"><b class="grow">Chunks <span class="cnt-chip" data-ckn></span></b><label class="search"><span class="sr">Search chunks</span>' + I('search') + '<input class="inp inp-sm" id="cc-cq" placeholder="Chunk ID or content" value="' + esc(CHQ) + '"></label>' + '<button type="button" class="btn btn-g btn-i btn-sm" data-ckhist aria-label="Chunk change history" title="Change history">' + I('clock') + '</button>' + (edit ? '<button type="button" class="btn btn-sm" data-ckadd>' + I('plus') + 'Add chunk</button>' : '') + '</div><div class="cc-box cc-cards" data-cbox></div></section></div>';
@@ -282,9 +329,12 @@
         }
       }
       function pblocks(d, bs) {
-        return bs.map(function (b) {
+        return bs.map(function (b, i) {
           if (PEDIT === b.id) return '<div class="pblk is-edit"><div class="pblk-h"><b>' + esc(b.h) + '</b><span class="xs faint">Page ' + b.p + '</span></div><textarea class="ta" id="pb-t" rows="5">' + esc(b.t) + '</textarea><div class="row" style="justify-content:flex-end;gap:8px;margin-top:8px"><button type="button" class="btn btn-g btn-sm" data-pbcancel>Cancel</button><button type="button" class="btn btn-p btn-sm" data-pbsave="' + b.id + '">Save</button></div></div>';
-          return '<div class="pblk' + (b.ed ? ' is-ed' : '') + '"><div class="pblk-h"><b>' + hlq(b.h, CPQ.trim()) + '</b><span class="xs faint">Page ' + b.p + '</span>' + (b.ed ? '<span class="pill warn">Edited</span>' : '') + '<span class="grow"></span>' + '' + '</div><p>' + hlq(b.t, CPQ.trim()) + '</p></div>';
+          /* OCR text as one continuous document, split only by page breaks (not by chunk) */
+          var pg = function (x) { return [1, 1, 2, 2, 2, 3, 3, 3][DPAGE_IDS.indexOf(x.id)]; };
+          var brk = !i || pg(bs[i - 1]) !== pg(b) ? '<div class="ocr-pg"><span>Page ' + pg(b) + '</span></div>' + (!i ? '<div class="ocr-b ocr-t"><b>' + hlq(d.name.toUpperCase(), CPQ.trim()) + '</b><p>' + hlq('Số: 2045/2026/QĐ-TGĐ · Hà Nội, ngày 15 tháng 06 năm 2026', CPQ.trim()) + '</p></div>' : '') : '';
+          return brk + '<div class="ocr-b' + (b.ed ? ' is-ed' : '') + '"' + (b.ed ? ' title="Edited"' : '') + '><b>' + hlq(b.h, CPQ.trim()) + '</b><p>' + hlq(b.t, CPQ.trim()) + '</p></div>';
         }).join('');
       }
       function segs(d) {
@@ -300,7 +350,7 @@
             '<div class="chk-t">' + esc(c.h) + '</div><p class="chk-p">' + esc(c.t) + '</p><div class="chk-a"><button type="button" class="btn btn-g btn-sm" data-ckd="' + c.id + '">' + I('eye') + 'Detail</button>' + (edit ? '<button type="button" class="btn btn-g btn-sm" data-cke="' + c.id + '">' + I('edit') + 'Edit</button><button type="button" class="btn btn-g btn-sm btn-d" data-ckx="' + c.id + '">' + I('trash') + 'Delete</button>' : '') + '</div></div>';
         }).join('') || '<div class="empty sm">No chunks match.</div>';
       }
-      function draw() { frame(cur()); }
+      function draw() { strip(); frame(cur()); }
       function into(sel, box) { var el = main.querySelector(sel), b = main.querySelector(box); if (el && b) b.scrollTop = el.offsetTop - b.offsetTop - 12; }
       function pick(id, from) { CSEL = id; var d = cur(); segs(d); cards(d); if (from !== 'seg') into('[data-ps="' + id + '"]', '[data-sbox]'); if (from !== 'card') into('[data-ck="' + id + '"]', '[data-cbox]'); }
       /* every edit goes into the document's draft and the KB change log */

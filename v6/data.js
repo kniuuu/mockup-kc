@@ -63,6 +63,8 @@
   /* validity (Hiệu lực / Hết hiệu lực): whether the document is still used in the KB; separate from publish and processing status */
   Object.keys(DOCS).forEach(function (kb) { DOCS[kb].forEach(function (d) { d.active = true; }); });
   [['credit', 'd4'], ['credit', 'd12'], ['kyc', 'd3'], ['digital', 'd2']].forEach(function (x) { var d = DOCS[x[0]].filter(function (y) { return y.id === x[1]; })[0]; if (d) d.active = false; });
+  /* links between documents (same as the cross-document links of the lexical graph): links = outgoing, inl = incoming */
+  [['d8', 'amends', 'd1', 'Điều 8'], ['d1', 'based_on', 'd7', '']].forEach(function (x) { var c = DOCS.credit, f = c.filter(function (d) { return d.id === x[0]; })[0], o = c.filter(function (d) { return d.id === x[2]; })[0]; (f.links = f.links || []).push({ t: x[1], to: o.id, art: x[3] }); (o.inl = o.inl || []).push({ t: x[1], from: f.id, art: x[3] }); });
 
   /* ---------- sample document content (d1) as chunks ---------- */
   var CHUNKS = [
@@ -449,7 +451,7 @@
   JOBS[0].kind = 'ingest'; JOBS[1].kind = 'semantic'; JOBS[1].layer = 'sem';
   HIST.forEach(function (j) { j.kind = /extract/i.test(j.name) ? 'semantic' : /rebuild/i.test(j.name) ? 'index' : 'ingest'; if (j.kind === 'semantic') j.layer = 'sem'; });
   HIST.splice(1, 0, { id: 'JOB-1285', name: 'Indexing & lexical graph · 6 documents', kind: 'index', layer: 'lex', st: 'Completed', n: 6, ok: 6, start: ago(1400), dur: '3m 12s', by: 'nl' });
-  DOCS.credit.forEach(function (d) { if (d.id === 'd24') d.status = 'Review'; });
+  DOCS.credit.forEach(function (d) { if (['d21', 'd22', 'd23', 'd24'].indexOf(d.id) !== -1) d.status = 'Review'; });
 
   /* ---------- evaluation metrics per API: a run passes when every required metric meets its threshold ---------- */
   var METRICS = {

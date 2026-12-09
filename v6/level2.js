@@ -89,7 +89,7 @@
     function doPublish(note) {
       if (k.id === 'credit') { D.VERS.forEach(function (v) { if (v.st === 'Current') v.st = 'Archived'; }); D.VERS.unshift({ v: next, at: D.NOW.toISOString(), by: D.ME, st: 'Current', note: note, ch: { docs: '~' + ch.filter(function (c) { return c.obj === 'Document'; }).length, ents: '~1', rels: '~' + ch.filter(function (c) { return c.obj === 'Relationship'; }).length } }); D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, act: 'Published', obj: 'Version', target: next, v: next }); }
       ch.forEach(function (c) { c.v = next; });
-      k.ver = next; k.updated = D.NOW.toISOString(); if (k.status === 'Draft') k.status = 'Active';
+      k.ver = next; k.updated = D.NOW.toISOString(); if (k.status === 'Draft') k.status = 'Active'; settleEnds(k, true);
       D.ACT.unshift({ at: D.NOW.toISOString(), kb: k.id, by: D.ME, type: 'Publish', t: 'Published version ' + next });
       U.toast(next + ' published'); location.hash = 'kb-' + k.id + '-versions'; APP.rerender();
     }
@@ -268,7 +268,7 @@
         var all = page.length && page.every(function (d) { return sel[d.id]; });
         box.innerHTML = list.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th class="cb"><input type="checkbox" data-sall aria-label="Select all on this page"' + (all ? ' checked' : '') + '></th><th>Document name</th><th>Status</th><th>Uploaded by</th><th>Updated</th><th>Actions</th></tr></thead><tbody>' + page.map(function (d) {
           return '<tr class="click' + (sel[d.id] ? ' is-sel' : '') + '" data-doc="' + d.id + '"><td class="cb"><input type="checkbox" data-sel="' + d.id + '" aria-label="Select ' + esc(d.name) + '"' + (sel[d.id] ? ' checked' : '') + '></td>' +
-            '<td style="min-width:300px"><div class="row" style="gap:10px"><span class="ftype">' + I('file') + '<b>' + esc(d.type) + '</b></span><div class="grow" style="min-width:0"><a class="ttl trunc dlink" href="#kb-' + k.id + '-doc-' + d.id + '">' + esc(d.name) + '</a><div class="xs faint">' + d.type + ' · ' + d.pages + ' pages · ' + d.size + (d.status === 'Failed' ? ' · <span style="color:var(--err)">Processing failed</span>' : d.status === 'Processing' || d.status === 'Queued' ? ' · Processing' : '') + '</div></div></div></td>' +
+            '<td style="min-width:300px"><div class="row" style="gap:10px"><span class="ftype">' + I('file') + '<b>' + esc(d.type) + '</b></span><div class="grow" style="min-width:0"><a class="ttl trunc dlink" href="#kb-' + k.id + '-doc-' + d.id + '">' + esc(d.name) + '</a><div class="xs faint">' + d.type + ' · ' + d.pages + ' pages · ' + d.size + (d.status === 'Failed' ? ' · <span style="color:var(--err)">Processing failed</span>' : d.status === 'Processing' || d.status === 'Queued' ? ' · Processing' : '') + (function () { var e = (d.inl || []).filter(function (l) { return REL_END[l.t]; })[0], o = e && docById(k, e.from); return o ? ' · ' + REL_IN[e.t] + ' ' + esc(o.name) + (d.endAt ? ' · ' + endLabel(d) : '') : ''; })() + '</div></div></div></td>' +
             '<td data-vb="' + d.id + '">' + vb(d) + '</td><td style="white-space:nowrap">' + U.who(d.by) + '</td><td style="white-space:nowrap" class="tnum">' + window.UPF(d.updated) + '</td>' +
             '<td><button type="button" class="switch" role="switch" data-act="' + d.id + '" aria-checked="' + d.active + '" aria-label="' + (d.active ? 'Hiệu lực' : 'Hết hiệu lực') + ': ' + esc(d.name) + '"' + (ed ? '' : ' disabled') + '></button></td></tr>';
         }).join('') + '</tbody></table></div>' + U.pager(list.length, pg, size, 'src') : '<div class="empty"><b>No documents match</b><button type="button" class="btn btn-sm" data-srclear style="margin-top:6px">Clear filters</button></div>';
@@ -308,28 +308,167 @@
       });
     } };
   }
+  /* ---------- links between documents (cross-document relationships) ----------
+     Set at upload with two dropdowns per file: relationship type and related document(s). The AI preselects both (✦), the user can change or clear them.
+     Replace and Abolish set the related documents to Hết hiệu lực. A file that matches a document asks: new version (default) or new document. */
+  var REL = { replaces: 'Replace', amends: 'Amend', supplements: 'Supplement', guides: 'Guide', based_on: 'Reference', repeals: 'Abolish', annex_of: 'Annex of' };
+  var REL_IN = { replaces: 'Replaced by', amends: 'Amended by', supplements: 'Supplemented by', guides: 'Guided by', based_on: 'Referenced by', repeals: 'Abolished by', annex_of: 'Has annex' };
+  var REL_END = { replaces: 1, repeals: 1 };
+  var REL_NOTE = { replaces: 'The existing document will be marked as Expired on the effective date of this document, or when the Knowledge Base is published if it has none.', repeals: 'The selected document will be marked as Expired on the effective date of this document, or when the Knowledge Base is published if it has none.' };
+  function docById(k, id) { return docs(k).filter(function (d) { return d.id === id; })[0]; }
+  function relLink(k, d) { return d ? '<a class="lnk" href="#kb-' + k.id + '-doc-' + d.id + '">' + esc(d.name) + '</a>' : ''; }
+  /* mock AI: matches the file name against the documents of the KB; returns a relationship type and related documents */
+  function suggestRel(k, base) {
+    var ds = docs(k), low = base.toLowerCase();
+    var dup = ds.filter(function (d) { return d.name.toLowerCase() === low; })[0];
+    if (dup) return { dup: dup, t: '', to: [] };
+    function words(s) { return s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(function (w) { return w.length > 2; }); }
+    var ws = words(base), best = null, top = 2;
+    ds.forEach(function (d) { var n = words(d.name).filter(function (w) { return ws.indexOf(w) !== -1; }).length; if (n > top) { top = n; best = d; } });
+    if (!best) return { t: '', to: [] };
+    var t = /sửa đổi/i.test(base) ? 'amends' : /bãi bỏ|thu hồi/i.test(base) ? 'repeals' : /bổ sung/i.test(base) ? 'supplements' : /^hướng dẫn/i.test(base) ? 'guides' : /phụ lục/i.test(base) ? 'annex_of' : low.indexOf(best.name.toLowerCase()) === 0 ? 'replaces' : '';
+    var yr = (/\b(20\d\d)\b/.exec(base) || [])[1], eff = yr && yr > D.NOW.toISOString().slice(0, 4) ? yr + '-01-01' : '';
+    return { t: t, to: t ? [best.id] : [], art: (/điều\s*\d+/i.exec(base) || [''])[0], eff: eff };
+  }
+  function applyRel(k, d, l) {
+    var o = docById(k, l.to); if (!o) return 0;
+    (d.links = d.links || []).push({ t: l.t, to: o.id, art: l.art });
+    (o.inl = o.inl || []).push({ t: l.t, from: d.id, art: l.art });
+    D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Added', obj: 'Relationship', target: d.name + ' — ' + l.t + ' → ' + o.name, v: 'Unpublished' });
+    if (REL_END[l.t] && o.active) { o.endAt = { t: l.t, by: d.id, date: d.eff || '' }; return 1; }
+    return 0;
+  }
+  /* Replace / Abolish: B stays Hiệu lực until A takes effect — on A's effective date, or at the next KB publish when A has none */
+  function endLabel(o) { return o.endAt.date ? 'Expires on ' + U.date(o.endAt.date) : 'Expires when the Knowledge Base is published'; }
+  function settleEnds(k, published) {
+    docs(k).forEach(function (o) {
+      var e = o.endAt; if (!e || (e.date ? e.date > D.NOW.toISOString().slice(0, 10) : !published)) return;
+      o.active = false; delete o.endAt;
+      D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Updated', obj: 'Document', target: o.name + ': Hết hiệu lực', v: 'Unpublished' });
+    });
+  }
+  var SAMPLES = { credit: [['Quyết định sửa đổi Điều 8 Quy định cấp tín dụng đối với KHDN.pdf', 420000], ['Mẫu tờ trình đề xuất hạn mức 2027.docx', 180000], ['Quy định cấp tín dụng đối với KHDN.pdf', 2400000], ['Biên bản họp Hội đồng tín dụng tháng 11.pdf', 310000]] };
   function upload(k) {
-    var files = [];
-    U.modal({ title: 'Upload documents', sub: 'PDF, DOCX, PPTX, XLSX or TXT up to 50 MB each. Processing starts right after upload.', body:
-      '<label class="panel" for="up-f" data-drop style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:28px;border-style:dashed;cursor:pointer;text-align:center"><span class="ico-sq acc" style="width:40px;height:40px">' + I('upload') + '</span><b>Drop files here or browse</b><span class="sm muted">You can select several files</span></label><input type="file" id="up-f" multiple class="sr" accept=".pdf,.docx,.pptx,.xlsx,.txt"><div data-up-list style="margin-top:12px"></div>' +
-      '<label class="fld" style="margin-top:12px">Metadata template<select class="sel" id="up-m"><option>Use KB metadata definition</option><option>Fill in later</option></select></label>',
-      buttons: [{ label: 'Cancel' }, { label: 'Upload', cls: 'btn-p', fn: function (sc) {
+    var files = [], sid = 0, pop = null;
+    function kb(n) { return n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
+    function ext(f) { return (f.name.split('.').pop() || 'pdf').toUpperCase(); }
+    function byId(id) { return files.filter(function (x) { return x.id === +id; })[0]; }
+    U.modal({ wide: true, title: 'Upload documents', sub: 'PDF, DOCX, PPTX, XLSX, TXT · Up to 50 MB per file', body:
+      '<label class="upz" for="up-f" data-drop><span class="upz-i">' + I('upload') + '</span><span class="upz-t"><b class="sm">Drag and drop files here</b></span><span class="btn btn-sm">Choose files</span></label><input type="file" id="up-f" multiple class="sr" accept=".pdf,.docx,.pptx,.xlsx,.txt">' +
+      '<div data-up-list></div>',
+      buttons: [{ label: 'Cancel' }, { label: 'Upload', cls: 'btn-p', fn: function () {
         if (!files.length) { U.toast('Choose at least one file'); return false; }
-        var ds = docs(k);
-        files.forEach(function (f, i) { ds.unshift({ id: 'u' + Date.now() % 100000 + i, name: f.name.replace(/\.[^.]+$/, ''), type: (f.name.split('.').pop() || 'PDF').toUpperCase(), pages: 1 + Math.round(f.size / 40000), src: 'Upload', status: 'Processing', ver: 'v1', updated: D.NOW.toISOString(), by: D.ME, chunks: 0, size: Math.max(1, Math.round(f.size / 1024)) + ' KB' }); });
+        var ds = docs(k), names = [], ended = 0;
+        files.forEach(function (x, i) {
+          var base = x.f.name.replace(/\.[^.]+$/, '');
+          if (x.dup && x.mode === 'ver') {
+            var d = x.dup; d.ver = 'v' + ((parseInt(d.ver.replace(/\D/g, ''), 10) || 0) + 1); d.status = 'Processing'; d.updated = D.NOW.toISOString(); d.by = D.ME; names.push(d.name);
+            D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Uploaded', obj: 'Document', target: d.name + ' · ' + d.ver, v: 'Unpublished' });
+            return;
+          }
+          var nd = { id: 'u' + Date.now() % 100000 + i, name: base, type: ext(x.f), pages: 1 + Math.round(x.f.size / 40000), src: 'Upload', status: 'Processing', ver: 'v1', updated: D.NOW.toISOString(), by: D.ME, chunks: 0, size: kb(x.f.size), active: true, eff: x.eff || '' };
+          ds.unshift(nd); names.push(base);
+          if (x.t) x.to.forEach(function (id) { ended += applyRel(k, nd, { t: x.t, to: id, art: x.t === 'amends' ? x.art : '' }); });
+        });
         k.docs = ds.length; k.fresh = false;
         D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Uploaded', obj: 'Document', target: files.length + ' files', v: 'Unpublished' });
-        startJob(k, 'Upload · ' + files.length + ' document' + (files.length > 1 ? 's' : ''), files.map(function (f) { return f.name.replace(/\.[^.]+$/, ''); }), 'Manual');
-        U.toast(files.length + ' document' + (files.length > 1 ? 's' : '') + ' uploaded. Processing started.'); APP.rerender();
+        startJob(k, 'Upload · ' + files.length + ' document' + (files.length > 1 ? 's' : ''), names, 'Manual');
+        U.toast(files.length + ' document' + (files.length > 1 ? 's' : '') + ' uploaded. Processing started.' + (ended ? ' ' + ended + ' old document' + (ended > 1 ? 's' : '') + ' will expire when the new one takes effect.' : '')); APP.rerender();
       } }],
+
       mount: function (sc) {
-        var inp = sc.querySelector('#up-f'), drop = sc.querySelector('[data-drop]');
-        function list() { sc.querySelector('[data-up-list]').innerHTML = files.map(function (f, i) { return '<div class="row" style="padding:6px 0;border-top:1px solid var(--line)"><span class="faint">' + I('file') + '</span><span class="grow trunc">' + esc(f.name) + '</span><span class="xs faint">' + Math.max(1, Math.round(f.size / 1024)) + ' KB</span><button type="button" class="btn btn-g btn-i btn-sm" data-uprm="' + i + '" aria-label="Remove">' + I('x') + '</button></div>'; }).join(''); }
-        inp.onchange = function () { files = files.concat([].slice.call(inp.files)); list(); };
-        drop.addEventListener('dragover', function (e) { e.preventDefault(); drop.style.borderColor = 'var(--accent)'; });
-        drop.addEventListener('dragleave', function () { drop.style.borderColor = ''; });
-        drop.addEventListener('drop', function (e) { e.preventDefault(); drop.style.borderColor = ''; files = files.concat([].slice.call(e.dataTransfer.files)); list(); });
-        sc.addEventListener('click', function (e) { var b = e.target.closest('[data-uprm]'); if (b) { files.splice(+b.getAttribute('data-uprm'), 1); list(); } });
+        var inp = sc.querySelector('#up-f'), drop = sc.querySelector('[data-drop]'), box = sc.querySelector('[data-up-list]'), go = sc.querySelector('.modal-f .btn-p');
+        if (SAMPLES[k.id]) drop.insertAdjacentHTML('afterend', '<div class="xs faint upz-s">Mock: <button type="button" class="lnk upf-lb" data-upsample>add sample files</button></div>');
+        var ai = '<span class="upd-ai" title="Suggested by AI. Check before you upload.">' + I('spark') + '</span>';
+        /* dropdown 1: relationship type (or, for a matching file, how to upload it) — native select, same style as dropdown 2 */
+        function typeDd(x) {
+          if (x.newT) return '<label class="upd"><input class="inp inp-sm" data-rnew="' + x.id + '" placeholder="New relationship type" aria-label="New relationship type" maxlength="40"></label>';
+          return '<label class="upd' + (x.aiT ? ' is-ai' : '') + '">' + (x.aiT ? ai : '') + '<select class="sel sel-sm" data-rtype="' + x.id + '" aria-label="Relationship type"><option value="">New file</option>' + Object.keys(REL).map(function (t) { return '<option value="' + t + '"' + (t === x.t ? ' selected' : '') + '>' + esc(REL[t]) + '</option>'; }).join('') + '<option value="__new">+ Add relationship type…</option></select></label>';
+        }
+        /* dropdown 2: related documents — searchable, multi-select, selections as chips */
+        function docDd(x) {
+          var ds = x.to.map(function (id) { return docById(k, id); }).filter(Boolean);
+          var val = ds.length ? '<span class="upd-chip"><span class="trunc">' + esc(ds[0].name) + '</span><span role="button" tabindex="0" data-rdx="' + x.id + ':' + ds[0].id + '" aria-label="Remove ' + esc(ds[0].name) + '">' + I('x') + '</span></span>' + (ds.length > 1 ? '<span class="upd-more">+' + (ds.length - 1) + '</span>' : '') : '<span class="faint trunc">Search and select related documents</span>';
+          return '<div class="upd upd-docs' + (x.aiD && ds.length ? ' is-ai' : '') + '">' + (x.aiD && ds.length ? ai : '') + '<button type="button" class="sel sel-sm upd-btn" data-rdocs="' + x.id + '" aria-haspopup="listbox" aria-expanded="false">' + val + '</button></div>';
+        }
+        function cfg(x) {
+          if (x.scan) return '<div class="upf-c"><span class="xs faint upf-scan">' + I('spark') + 'Reading the document…</span></div>';
+          var nx = x.dup ? 'v' + ((parseInt(x.dup.ver.replace(/\D/g, ''), 10) || 0) + 1) : '';
+          var dup = x.dup ? '<div class="upf-c"><label class="upd"><select class="sel sel-sm" data-umode="' + x.id + '" aria-label="Upload as"><option value="ver"' + (x.mode === 'ver' ? ' selected' : '') + '>New version (' + nx + ')</option><option value="new"' + (x.mode === 'new' ? ' selected' : '') + '>Upload as new document</option></select></label><span class="xs faint upf-n">' + I('alert') + '<span>Matches ' + esc(x.dup.name) + ' ' + esc(x.dup.ver) + '</span></span></div>' : '';
+          if (x.dup && x.mode === 'ver') return dup;
+          var note = x.t && REL_NOTE[x.t] && x.to.length ? '<div class="xs faint upf-n">' + I('alert') + '<span>' + (x.eff ? 'The related document will be marked as Expired on ' + U.date(x.eff) + ', the effective date of this document.' : REL_NOTE[x.t]) + '</span></div>' : '';
+          /* "New file" (no relationship type) needs no related document */
+          return dup + '<div class="upf-c">' + typeDd(x) + (x.t ? docDd(x) : '') + '</div>' + note;
+        }
+        function list() {
+          closePop();
+          box.innerHTML = files.length ? '<div class="upl-h"><b class="sm">Selected documents (' + files.length + ')</b><button type="button" class="lnk upf-lb sm" data-upclr>Clear all</button></div><div class="upl">' + files.map(function (x, i) {
+            return '<div class="upf"><div class="upf-r"><span class="ftype">' + I('file') + '<b>' + esc(ext(x.f)) + '</b></span><span class="grow" style="min-width:0"><span class="trunc sm upf-nm">' + esc(x.f.name) + '</span><span class="xs faint">' + kb(x.f.size) + ' · ' + esc(ext(x.f)) + '</span></span><button type="button" class="btn btn-g btn-i btn-sm" data-uprm="' + i + '" aria-label="Remove ' + esc(x.f.name) + '">' + I('x') + '</button></div>' + cfg(x) + '</div>';
+          }).join('') + '</div>' : '';
+          go.textContent = files.length ? 'Upload (' + files.length + ')' : 'Upload';
+        }
+        function add(fs) {
+          fs.forEach(function (f) {
+            var x = { id: ++sid, f: f, scan: true, t: '', to: [], mode: 'ver' }; files.push(x);
+            setTimeout(function () { var s = suggestRel(k, f.name.replace(/\.[^.]+$/, '')); x.scan = false; x.dup = s.dup; x.t = s.t; x.to = s.to; x.art = s.art; x.eff = s.eff; x.aiT = !!s.t; x.aiD = !!s.to.length; if (sc.isConnected) list(); }, 700);
+          });
+          list();
+        }
+        /* related-documents popover: fixed to the dropdown so the scrolling list does not clip it */
+        function closePop() { if (pop) { pop.el.remove(); var b = sc.querySelector('[data-rdocs="' + pop.x.id + '"]'); if (b) b.setAttribute('aria-expanded', 'false'); pop = null; } }
+        function openPop(btn, x) {
+          closePop();
+          var el = document.createElement('div'); el.className = 'npop upd-pop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Related documents');
+          el.innerHTML = '<label class="search"><span class="sr">Search documents</span>' + I('search') + '<input class="inp inp-sm" data-rq placeholder="Search documents" autocomplete="off"></label><div class="upd-l" role="listbox" aria-multiselectable="true"></div>';
+          function fill(q) {
+            q = (q || '').toLowerCase();
+            el.querySelector('.upd-l').innerHTML = docs(k).filter(function (d) { return (!q || d.name.toLowerCase().indexOf(q) !== -1) && d.status !== 'Processing'; }).map(function (d) {
+              var on = x.to.indexOf(d.id) !== -1;
+              return '<label class="upd-o" role="option" aria-selected="' + on + '"><input type="checkbox" data-ro="' + d.id + '"' + (on ? ' checked' : '') + '><span class="grow trunc sm">' + esc(d.name) + '</span>' + (d.active ? '' : '<span class="xs faint">Hết hiệu lực</span>') + '</label>';
+            }).join('') || '<div class="ac-empty">No documents match</div>';
+          }
+          fill(''); sc.appendChild(el);
+          var r = btn.getBoundingClientRect(), h = el.offsetHeight; el.style.top = (r.bottom + 4 + h > innerHeight - 8 ? Math.max(8, r.top - 4 - h) : r.bottom + 4) + 'px'; el.style.left = r.left + 'px'; el.style.width = Math.max(320, r.width) + 'px';
+          el.querySelector('[data-rq]').addEventListener('input', function (e) { fill(e.target.value); });
+          el.addEventListener('change', function (e) {
+            var id = e.target.getAttribute('data-ro'); if (!id) return;
+            if (e.target.checked) { if (x.to.indexOf(id) === -1) x.to.push(id); } else x.to = x.to.filter(function (y) { return y !== id; });
+            x.aiD = false; var q = el.querySelector('[data-rq]').value; var keep = pop; pop = null; list(); pop = keep; sc.appendChild(el); fill(q);
+            var nb = sc.querySelector('[data-rdocs="' + x.id + '"]'); if (nb) nb.setAttribute('aria-expanded', 'true');
+          });
+          pop = { el: el, x: x }; btn.setAttribute('aria-expanded', 'true'); el.querySelector('[data-rq]').focus();
+        }
+        inp.onchange = function () { add([].slice.call(inp.files)); inp.value = ''; };
+        drop.addEventListener('dragover', function (e) { e.preventDefault(); drop.classList.add('is-over'); });
+        drop.addEventListener('dragleave', function () { drop.classList.remove('is-over'); });
+        drop.addEventListener('drop', function (e) { e.preventDefault(); drop.classList.remove('is-over'); add([].slice.call(e.dataTransfer.files)); });
+        sc.querySelector('.modal-b').addEventListener('scroll', closePop);
+        sc.addEventListener('change', function (e) {
+          var t = e.target, x;
+          if (t.matches('[data-rtype]') && t.value === '__new') { x = byId(t.getAttribute('data-rtype')); x.newT = true; list(); var ni = sc.querySelector('[data-rnew="' + x.id + '"]'); if (ni) ni.focus(); return; }
+          if (t.matches('[data-rtype]')) { x = byId(t.getAttribute('data-rtype')); x.t = t.value; x.aiT = false; if (!x.t) { x.to = []; x.aiD = false; } list(); }
+          else if (t.matches('[data-umode]')) { x = byId(t.getAttribute('data-umode')); x.mode = t.value; list(); }
+        });
+        sc.addEventListener('mousedown', function (e) { if (pop && !pop.el.contains(e.target) && !e.target.closest('[data-rdocs]')) closePop(); });
+        sc.addEventListener('click', function (e) {
+          var b, p;
+          if (pop && pop.el.contains(e.target)) return;
+          if (e.target.closest('[data-upsample]')) { add(SAMPLES[k.id].map(function (s) { return { name: s[0], size: s[1] }; })); return; }
+          if (e.target.closest('[data-upclr]')) { files = []; list(); return; }
+          if ((b = e.target.closest('[data-uprm]'))) { files.splice(+b.getAttribute('data-uprm'), 1); list(); return; }
+          if ((b = e.target.closest('[data-rdx]'))) { e.preventDefault(); p = b.getAttribute('data-rdx').split(':'); var x = byId(p[0]); x.to = x.to.filter(function (y) { return y !== p[1]; }); x.aiD = false; list(); return; }
+          if ((b = e.target.closest('[data-rdocs]'))) { if (pop && pop.x.id === +b.getAttribute('data-rdocs')) closePop(); else openPop(b, byId(b.getAttribute('data-rdocs'))); return; }
+        });
+        sc.addEventListener('keydown', function (e) { if (e.key === 'Escape' && pop) { e.stopPropagation(); closePop(); } }, true);
+        /* a typed relationship type is added to the list for every file (and later uploads) and selected for this file; Escape or an empty value cancels */
+        function saveNew(el, keep) {
+          var x = byId(el.getAttribute('data-rnew')); if (!x || !x.newT) return;
+          var v = keep ? el.value.trim() : '', key = Object.keys(REL).filter(function (t) { return REL[t].toLowerCase() === v.toLowerCase(); })[0];
+          if (v && !key) { key = 'c_' + Date.now().toString(36); REL[key] = v; REL_IN[key] = v; U.toast('Relationship type "' + v + '" added'); }
+          x.newT = false; if (key) { x.t = key; x.aiT = false; } list();
+        }
+        sc.addEventListener('keydown', function (e) { var el = e.target; if (!el.matches || !el.matches('[data-rnew]')) return; if (e.key === 'Enter') { e.preventDefault(); saveNew(el, true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); saveNew(el, false); } }, true);
+        sc.addEventListener('focusout', function (e) { if (e.target.matches && e.target.matches('[data-rnew]')) saveNew(e.target, true); });
       } });
   }
   /* ---------- jobs ---------- */
@@ -380,7 +519,7 @@
     D.CLOG.forEach(function (c) { if (c.v === 'Unpublished' && layer && c.layer === layer) c.v = next; });
     if (k.id === 'credit') { D.VERS.forEach(function (v) { if (v.st === 'Current') v.st = 'Archived'; }); D.VERS.unshift({ v: next, at: D.NOW.toISOString(), by: D.ME, st: 'Current', note: note, chg: chg, comp: comp, ch: { docs: '~0', ents: '~' + chg.filter(function (c) { return c[2] === 'Entity'; }).length, rels: '~' + chg.filter(function (c) { return c[2] === 'Relationship'; }).length } }); }
     D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Published', obj: 'Version', target: next, v: next });
-    k.ver = next; k.updated = D.NOW.toISOString();
+    k.ver = next; k.updated = D.NOW.toISOString(); settleEnds(k, true);
     D.ACT.unshift({ at: D.NOW.toISOString(), kb: k.id, by: D.ME, type: 'Publish', t: 'Published version ' + next });
     return next;
   }
@@ -472,7 +611,12 @@
     if (r.doc !== docDetail.last) { docDetail.last = r.doc; PV = { q: '', i: 0, z: 100, p: 1 }; MEDIT = null; DVSEL = null; }
     var tabs = [['preview', 'Preview'], ['metadata', 'Metadata'], ['history', 'History']];
     if (!tabs.some(function (t) { return t[0] === DOCTAB; })) DOCTAB = 'preview';
-    var h = (d.draft ? '<div class="panel row" style="padding:10px 14px;background:var(--warn-soft);border-color:transparent;color:var(--warn)">' + I('edit') + '<span class="sm grow" style="color:var(--fg)">You are viewing a draft. Search and APIs keep using the version in use until you confirm the changes and the Knowledge Base is published.</span></div>' : '') +
+    var endBy = (d.inl || []).filter(function (l) { return REL_END[l.t]; })[0], amBy = (d.inl || []).filter(function (l) { return l.t === 'amends'; });
+    var pend = d.endAt && docById(k, d.endAt.by);
+    var h = (pend ? '<div class="panel row" style="padding:10px 14px;background:var(--info-soft);border-color:transparent;color:var(--info)">' + I('clock') + '<span class="sm grow" style="color:var(--fg)">' + REL_IN[d.endAt.t] + ' ' + relLink(k, pend) + '. ' + endLabel(d) + '. Until then it stays Hiệu lực and is used in search, Q&amp;A and APIs.</span></div>' : '') +
+      (endBy && !pend && !d.active ? '<div class="panel row" style="padding:10px 14px;background:var(--sunken);border-color:transparent;color:var(--fg-2)">' + I('alert') + '<span class="sm grow" style="color:var(--fg)">' + REL_IN[endBy.t] + ' ' + relLink(k, docById(k, endBy.from)) + '. This document is Hết hiệu lực and is no longer used in search, Q&amp;A and APIs.</span></div>' : '') +
+      (amBy.length ? '<div class="panel row" style="padding:10px 14px;background:var(--info-soft);border-color:transparent;color:var(--info)">' + I('link') + '<span class="sm grow" style="color:var(--fg)">' + 'Amended by ' + amBy.map(function (l) { return relLink(k, docById(k, l.from)) + (l.art ? ' (' + esc(l.art) + ')' : ''); }).join(', ') + '. Parts of this document may no longer apply.</span></div>' : '') +
+      (d.draft ? '<div class="panel row" style="padding:10px 14px;background:var(--warn-soft);border-color:transparent;color:var(--warn)">' + I('edit') + '<span class="sm grow" style="color:var(--fg)">You are viewing a draft. Search and APIs keep using the version in use until you confirm the changes and the Knowledge Base is published.</span></div>' : '') +
       (d.err ? '<div class="panel row" style="padding:10px 14px;background:var(--err-soft);border-color:transparent;color:var(--err)">' + I('alert') + '<span class="sm grow" style="color:var(--fg)">' + esc(d.err) + '</span>' + (ed ? '<button type="button" class="btn btn-sm" data-dre>Reprocess with OCR</button>' : '') + '</div>' : '') +
       '<div class="tabs" role="tablist">' + tabs.map(function (t) { return '<button type="button" role="tab" data-dt="' + t[0] + '" aria-selected="' + (DOCTAB === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div><div data-dbody></div>';
     return { crumb: d.name, doc: d, html: h, mount: function (root) {
@@ -488,6 +632,8 @@
       function metadata() {
         var shown = D.META.filter(function (m) { return m.req || D.DOCMETA[m.k] || MEDIT === m.k; }), free = D.META.filter(function (m) { return !m.req && !D.DOCMETA[m.k] && MEDIT !== m.k; });
         var sys = [['Document ID', '<span class="mono">DOC-' + String(1020 + parseInt(d.id.replace(/\D/g, ''), 10)).padStart(5, '0') + '</span>'], ['Version', '<span class="ver">' + esc(d.ver) + '</span>'], ['Knowledge Base', esc(k.name)], ['Source', esc(d.src)], ['Pages', d.pages], ['File size', esc(d.size)], ['Updated', window.UPF(d.updated)], ['Updated by', esc(U.user(d.by).name)]];
+        var lk = (d.links || []).map(function (l) { return [REL[l.t], l.to, l.art]; }).concat((d.inl || []).map(function (l) { return [REL_IN[l.t], l.from, l.art]; })).filter(function (l) { return docById(k, l[1]); });
+        if (lk.length) sys.push(['Linked documents', lk.map(function (l) { return '<div>' + l[0] + ' · ' + relLink(k, docById(k, l[1])) + (l[2] ? ' (' + esc(l[2]) + ')' : '') + '</div>'; }).join('')]);
         body.innerHTML = '<section class="panel"><div class="panel-h"><div class="grow"><h2 class="sec">Document metadata</h2><div class="xs faint">' + shown.length + ' fields · formats from <a class="lnk" href="#kb-' + k.id + '-metadata">Metadata Definition</a></div></div>' + (ed ? '<button type="button" class="btn btn-sm" data-madd2' + (free.length ? '' : ' disabled') + '>' + I('plus') + 'Add metadata</button>' : '') + '</div>' +
           '<div class="panel-b"><div class="mgrid">' + shown.map(function (m) {
             var v = D.DOCMETA[m.k] || '';
