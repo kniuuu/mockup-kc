@@ -311,7 +311,7 @@
         var host = main.querySelector('[data-ctab]');
         if (CT === 'parsed') {
           var bs = blocks(d), ne = bs.filter(function (b) { return b.ed; }).length;
-          host.innerHTML = '<div class="cc-2"><div data-ccv></div><section class="panel cc-pane"><div class="cc-ph cc-ph2"><b class="grow">OCR document' + (ne ? ' <span class="pill warn">Edited</span>' : '') + '</b><label class="search"><span class="sr">Search parse result</span>' + I('search') + '<input class="inp inp-sm" id="cc-pq" placeholder="Search" value="' + esc(CPQ) + '"></label></div><div class="cc-box" data-pbox>' + pblocks(d, bs) + '</div></section></div>';
+          host.innerHTML = '<div class="cc-2"><div data-ccv></div><section class="panel cc-pane"><div class="cc-ph cc-ph2"><b class="grow">OCR document' + (ne ? ' <span class="pill warn">Edited</span>' : '') + '</b><label class="search"><span class="sr">Search parse result</span>' + I('search') + '<input class="inp inp-sm" id="cc-pq" placeholder="Search" value="' + esc(CPQ) + '"></label></div><div class="cc-box ocr" data-pbox>' + pblocks(d, bs) + '</div></section></div>';
           L.viewer(d, CV, host.querySelector('[data-ccv]'), { box: true });
           /* keep the header lines of Original document and OCR document level: the viewer bar wraps to two rows */
           var ccv = host.querySelector('[data-ccv]'), ph = host.querySelector('.cc-ph');
@@ -329,9 +329,12 @@
         }
       }
       function pblocks(d, bs) {
-        return bs.map(function (b) {
+        return bs.map(function (b, i) {
           if (PEDIT === b.id) return '<div class="pblk is-edit"><div class="pblk-h"><b>' + esc(b.h) + '</b><span class="xs faint">Page ' + b.p + '</span></div><textarea class="ta" id="pb-t" rows="5">' + esc(b.t) + '</textarea><div class="row" style="justify-content:flex-end;gap:8px;margin-top:8px"><button type="button" class="btn btn-g btn-sm" data-pbcancel>Cancel</button><button type="button" class="btn btn-p btn-sm" data-pbsave="' + b.id + '">Save</button></div></div>';
-          return '<div class="pblk' + (b.ed ? ' is-ed' : '') + '"><div class="pblk-h"><b>' + hlq(b.h, CPQ.trim()) + '</b><span class="xs faint">Page ' + b.p + '</span>' + (b.ed ? '<span class="pill warn">Edited</span>' : '') + '<span class="grow"></span>' + '' + '</div><p>' + hlq(b.t, CPQ.trim()) + '</p></div>';
+          /* OCR text as one continuous document, split only by page breaks (not by chunk) */
+          var pg = function (x) { return [1, 1, 2, 2, 2, 3, 3, 3][DPAGE_IDS.indexOf(x.id)]; };
+          var brk = !i || pg(bs[i - 1]) !== pg(b) ? '<div class="ocr-pg"><span>Page ' + pg(b) + '</span></div>' + (!i ? '<div class="ocr-b ocr-t"><b>' + hlq(d.name.toUpperCase(), CPQ.trim()) + '</b><p>' + hlq('Số: 2045/2026/QĐ-TGĐ · Hà Nội, ngày 15 tháng 06 năm 2026', CPQ.trim()) + '</p></div>' : '') : '';
+          return brk + '<div class="ocr-b' + (b.ed ? ' is-ed' : '') + '"' + (b.ed ? ' title="Edited"' : '') + '><b>' + hlq(b.h, CPQ.trim()) + '</b><p>' + hlq(b.t, CPQ.trim()) + '</p></div>';
         }).join('');
       }
       function segs(d) {

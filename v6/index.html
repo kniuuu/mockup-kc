@@ -574,6 +574,16 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 2px; border-radi
 .dv.is-box .dv-dlt { display: none; } .dv.is-box .dv-n:empty, .dv.is-box .dv-sep { display: none; }
 .dv.is-box .dv-q { width: auto; flex: 1 1 120px; }
 .pblk { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); }
+/* OCR document: the text read from the file, one continuous flow with page breaks */
+.cc-box.ocr { gap: 0; padding: 16px 20px; font-size: 13.5px; line-height: 1.7; color: var(--fg); }
+.ocr-pg { display: flex; align-items: center; gap: 10px; margin: 14px 0 10px; color: var(--fg-3); font-size: 12px; }
+.ocr-pg:first-child { margin-top: 0; }
+.ocr-pg::before, .ocr-pg::after { content: ""; flex: 1; border-top: 1px dashed var(--line-2); }
+.ocr-b { margin: 0 0 10px; padding: 0 4px; border-radius: 4px; }
+.ocr-b b { display: block; font-weight: 600; }
+.ocr-b p { margin: 0; white-space: pre-wrap; }
+.ocr-b.is-ed { background: var(--warn-soft); }
+.ocr-t { text-align: center; } .ocr-t p { color: var(--fg-2); }
 .pblk:hover { border-color: var(--line-2); }
 .pblk.is-ed { border-color: color-mix(in srgb, var(--warn) 45%, transparent); background: var(--warn-soft); }
 .pblk.is-edit { border-color: var(--accent); }
