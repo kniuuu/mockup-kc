@@ -451,7 +451,7 @@
   JOBS[0].kind = 'ingest'; JOBS[1].kind = 'semantic'; JOBS[1].layer = 'sem';
   HIST.forEach(function (j) { j.kind = /extract/i.test(j.name) ? 'semantic' : /rebuild/i.test(j.name) ? 'index' : 'ingest'; if (j.kind === 'semantic') j.layer = 'sem'; });
   HIST.splice(1, 0, { id: 'JOB-1285', name: 'Indexing & lexical graph · 6 documents', kind: 'index', layer: 'lex', st: 'Completed', n: 6, ok: 6, start: ago(1400), dur: '3m 12s', by: 'nl' });
-  DOCS.credit.forEach(function (d) { if (d.id === 'd24') d.status = 'Review'; });
+  DOCS.credit.forEach(function (d) { if (['d21', 'd22', 'd23', 'd24'].indexOf(d.id) !== -1) d.status = 'Review'; });
 
   /* ---------- evaluation metrics per API: a run passes when every required metric meets its threshold ---------- */
   var METRICS = {

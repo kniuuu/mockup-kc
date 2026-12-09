@@ -1850,7 +1850,14 @@
 "old document set to Hết hiệu lực.": "văn bản cũ chuyển sang Hết hiệu lực.",
 "old documents set to Hết hiệu lực.": "văn bản cũ chuyển sang Hết hiệu lực.",
 "This document is Hết hiệu lực and is no longer used in search, Q&A and APIs.": "Văn bản này đã Hết hiệu lực và không còn dùng cho tìm kiếm, Hỏi đáp và API.",
-"Parts of this document may no longer apply.": "Một số nội dung của văn bản này có thể không còn áp dụng."
+"Parts of this document may no longer apply.": "Một số nội dung của văn bản này có thể không còn áp dụng.",
+"are waiting for chunk review.": "đang chờ duyệt chunk.",
+"Approve several": "Duyệt nhiều",
+"Select all": "Chọn tất cả",
+"Has chunk edits. Open it to review.": "Có chỉnh sửa chunk. Mở để xem lại.",
+"The selected documents continue with step 4 (indexing) and step 5 (lexical graph). You then review the lexical graph in Knowledge Correction.": "Các tài liệu đã chọn chạy tiếp bước 4 (indexing) và bước 5 (lexical graph). Sau đó bạn duyệt lexical graph trong Hiệu chỉnh tri thức.",
+"Select at least one document": "Chọn ít nhất một tài liệu",
+"approved. Indexing and lexical graph started": "đã được duyệt. Đã bắt đầu indexing và lexical graph"
 };
   var keys = Object.keys(VI).sort(function (a, b) { return b.length - a.length; });
   /* word boundaries only where a phrase starts or ends with a letter or digit */
