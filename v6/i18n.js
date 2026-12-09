@@ -1879,7 +1879,9 @@
 "Suggested by AI. Check before you upload.": "AI gợi ý. Kiểm tra trước khi tải lên.",
 "The existing document will be marked as Expired after the replacement is successfully uploaded.": "Văn bản hiện có sẽ chuyển sang Hết hiệu lực sau khi văn bản thay thế được tải lên thành công.",
 "The selected document will be marked as Expired after the abolishment is successfully processed.": "Văn bản được chọn sẽ chuyển sang Hết hiệu lực sau khi việc bãi bỏ được xử lý thành công.",
-"PDF, DOCX, PPTX, XLSX, TXT · Up to 50 MB per file": "PDF, DOCX, PPTX, XLSX, TXT · Tối đa 50 MB/tệp"
+"PDF, DOCX, PPTX, XLSX, TXT · Up to 50 MB per file": "PDF, DOCX, PPTX, XLSX, TXT · Tối đa 50 MB/tệp",
+"+ Add relationship type…": "+ Thêm loại quan hệ…",
+"New relationship type": "Loại quan hệ mới"
 };
   var keys = Object.keys(VI).sort(function (a, b) { return b.length - a.length; });
   /* word boundaries only where a phrase starts or ends with a letter or digit */

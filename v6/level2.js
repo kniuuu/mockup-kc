@@ -372,7 +372,8 @@
         var ai = '<span class="upd-ai" title="Suggested by AI. Check before you upload.">' + I('spark') + '</span>';
         /* dropdown 1: relationship type (or, for a matching file, how to upload it) — native select, same style as dropdown 2 */
         function typeDd(x) {
-          return '<label class="upd' + (x.aiT ? ' is-ai' : '') + '">' + (x.aiT ? ai : '') + '<select class="sel sel-sm" data-rtype="' + x.id + '" aria-label="Relationship type"><option value="">Relationship type</option>' + Object.keys(REL).map(function (t) { return '<option value="' + t + '"' + (t === x.t ? ' selected' : '') + '>' + REL[t] + '</option>'; }).join('') + '</select></label>';
+          if (x.newT) return '<label class="upd"><input class="inp inp-sm" data-rnew="' + x.id + '" placeholder="New relationship type" aria-label="New relationship type" maxlength="40"></label>';
+          return '<label class="upd' + (x.aiT ? ' is-ai' : '') + '">' + (x.aiT ? ai : '') + '<select class="sel sel-sm" data-rtype="' + x.id + '" aria-label="Relationship type"><option value="">Relationship type</option>' + Object.keys(REL).map(function (t) { return '<option value="' + t + '"' + (t === x.t ? ' selected' : '') + '>' + esc(REL[t]) + '</option>'; }).join('') + '<option value="__new">+ Add relationship type…</option></select></label>';
         }
         /* dropdown 2: related documents — searchable, multi-select, selections as chips */
         function docDd(x) {
@@ -433,6 +434,7 @@
         sc.querySelector('.modal-b').addEventListener('scroll', closePop);
         sc.addEventListener('change', function (e) {
           var t = e.target, x;
+          if (t.matches('[data-rtype]') && t.value === '__new') { x = byId(t.getAttribute('data-rtype')); x.newT = true; list(); var ni = sc.querySelector('[data-rnew="' + x.id + '"]'); if (ni) ni.focus(); return; }
           if (t.matches('[data-rtype]')) { x = byId(t.getAttribute('data-rtype')); x.t = t.value; x.aiT = false; if (!x.t) { x.to = []; x.aiD = false; } list(); }
           else if (t.matches('[data-umode]')) { x = byId(t.getAttribute('data-umode')); x.mode = t.value; list(); }
         });
@@ -447,6 +449,15 @@
           if ((b = e.target.closest('[data-rdocs]'))) { if (pop && pop.x.id === +b.getAttribute('data-rdocs')) closePop(); else openPop(b, byId(b.getAttribute('data-rdocs'))); return; }
         });
         sc.addEventListener('keydown', function (e) { if (e.key === 'Escape' && pop) { e.stopPropagation(); closePop(); } }, true);
+        /* a typed relationship type is added to the list for every file (and later uploads) and selected for this file; Escape or an empty value cancels */
+        function saveNew(el, keep) {
+          var x = byId(el.getAttribute('data-rnew')); if (!x || !x.newT) return;
+          var v = keep ? el.value.trim() : '', key = Object.keys(REL).filter(function (t) { return REL[t].toLowerCase() === v.toLowerCase(); })[0];
+          if (v && !key) { key = 'c_' + Date.now().toString(36); REL[key] = v; REL_IN[key] = v; U.toast('Relationship type "' + v + '" added'); }
+          x.newT = false; if (key) { x.t = key; x.aiT = false; } list();
+        }
+        sc.addEventListener('keydown', function (e) { var el = e.target; if (!el.matches || !el.matches('[data-rnew]')) return; if (e.key === 'Enter') { e.preventDefault(); saveNew(el, true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); saveNew(el, false); } }, true);
+        sc.addEventListener('focusout', function (e) { if (e.target.matches && e.target.matches('[data-rnew]')) saveNew(e.target, true); });
       } });
   }
   /* ---------- jobs ---------- */
