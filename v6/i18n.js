@@ -777,6 +777,7 @@
 "Indexed. The lexical graph is waiting for your review.": "Đã index. Lexical graph đang chờ bạn duyệt.",
 "No draft": "Không có bản nháp",
 "Parse result": "Kết quả phân tích",
+"OCR document": "Tài liệu OCR",
 "Search parse result": "Tìm trong kết quả phân tích",
 "No edits to compare yet": "Chưa có chỉnh sửa để so sánh",
 "View compare": "Xem so sánh",

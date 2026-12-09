@@ -562,6 +562,8 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 2px; border-radi
 .cc-pane { display: flex; flex-direction: column; min-width: 0; }
 .cc-ph { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--line); min-height: 53px; }
 .cc-ph > b { white-space: nowrap; } .cc-ph .search { width: auto; flex: 1 1 120px; max-width: 220px; }
+/* OCR document header: title row, then search, like the Original document bar beside it */
+.cc-ph2 { flex-direction: column; align-items: stretch; justify-content: space-between; } .cc-ph2 > b { min-height: 28px; display: flex; align-items: center; gap: 8px; } .cc-ph2 .search { flex: none; max-width: none; }
 .cc-box { height: calc(100vh - 400px); min-height: 440px; overflow: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
 .dv.is-box .dv-pages { height: calc(100vh - 400px - 53px); min-height: 387px; overflow: auto; }
 .dv.is-box .dv-bar { position: static; }
