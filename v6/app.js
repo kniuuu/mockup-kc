@@ -4,8 +4,9 @@
   var D = window.ECP, U = window.UI, I = U.I, esc = U.esc;
   var app = document.getElementById('app'), side = document.getElementById('side'), top = document.getElementById('top'), content = document.getElementById('content');
   var S = { collapsed: U.load('collapsed', false), open: U.load('open', { quality: true }) };
-  var theme = U.load('theme', 'system');
-  function applyTheme() { if (theme === 'system') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', theme); }
+  var theme = U.load('theme', 'navy'); if (theme !== 'light') theme = 'navy';
+  var THEMES = [['navy', 'Navy', 'spark'], ['light', 'Light', 'sun']];
+  function applyTheme() { document.documentElement.setAttribute('data-theme', theme); }
   applyTheme();
 
   /* Notifications, Settings and Help & Support are reached from the bell and the avatar menu, not the sidebar */
@@ -83,7 +84,7 @@
     every: function (fn, ms) { timers.push(setInterval(fn, ms)); },
     go: function (h) { if (location.hash.slice(1) === h) render(); else location.hash = h; },
     refreshChrome: function () { var r = parse(); side.innerHTML = r.lvl === 2 ? sideL2(r) : sideL1(r); var ka = content.querySelector('.kbh .acts'); if (ka && r.lvl === 2 && r.page !== 'doc') ka.innerHTML = hdrActs(r.kb); var b = top.querySelector('.bell'); if (b) { var n = unread(); b.innerHTML = I('bell') + (n ? '<span class="dot"></span>' : ''); } },
-    setTheme: function (t) { theme = t; U.save('theme', t); applyTheme(); }, theme: function () { return theme; }
+    setTheme: function (t) { theme = t; U.save('theme', t); applyTheme(); }, theme: function () { return theme; }, themes: THEMES
   };
   function render() {
     timers.forEach(clearInterval); timers = []; U.closeMenu(); U.closeAll(); closeBell(); closeKbPop();
@@ -156,10 +157,9 @@
     if ((b = t.closest('[data-me]'))) {
       var u = U.user(D.ME), lang = window.LANG === 'vi' ? 'Tiếng Việt' : 'English';
       function setLang(l) { if (l !== lang) window.setLang(l === 'Tiếng Việt' ? 'vi' : 'en'); }
-      U.menu(b, [{ h: u.name + ' · ' + u.email }, { label: 'View profile', icon: 'user', fn: function () { location.hash = 'account'; } }, '-', { h: 'Theme' },
-        { label: 'System', icon: 'monitor', on: theme === 'system', fn: function () { APP.setTheme('system'); } }, { label: 'Light', icon: 'sun', on: theme === 'light', fn: function () { APP.setTheme('light'); } }, { label: 'Dark', icon: 'moon', on: theme === 'dark', fn: function () { APP.setTheme('dark'); } },
+      U.menu(b, [{ h: u.name + ' · ' + u.email }, { label: 'View profile', icon: 'user', fn: function () { location.hash = 'account'; } }, '-', { h: 'Theme' }].concat(THEMES.map(function (t) { return { label: t[1], icon: t[2], on: theme === t[0], fn: function () { APP.setTheme(t[0]); } }; }), [
         '-', { h: 'Language' }, { label: 'Tiếng Việt', icon: 'globe', on: lang === 'Tiếng Việt', fn: function () { setLang('Tiếng Việt'); } }, { label: 'English', icon: 'globe', on: lang === 'English', fn: function () { setLang('English'); } },
-        '-', { label: 'Settings', icon: 'gear', fn: function () { location.hash = 'account'; } }, { label: 'Help & Support', icon: 'help', fn: function () { location.hash = 'help'; } }, { label: 'Sign out', icon: 'logout', fn: signOut }]);
+        '-', { label: 'Settings', icon: 'gear', fn: function () { location.hash = 'account'; } }, { label: 'Help & Support', icon: 'help', fn: function () { location.hash = 'help'; } }, { label: 'Sign out', icon: 'logout', fn: signOut }]));
       return;
     }
     if ((b = t.closest('[data-bell]'))) { U.closeMenu(); bellOpen ? closeBell() : openBell(b); return; }
