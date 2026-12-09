@@ -383,7 +383,7 @@
         /* dropdown 1: relationship type (or, for a matching file, how to upload it) — native select, same style as dropdown 2 */
         function typeDd(x) {
           if (x.newT) return '<label class="upd"><input class="inp inp-sm" data-rnew="' + x.id + '" placeholder="New relationship type" aria-label="New relationship type" maxlength="40"></label>';
-          return '<label class="upd' + (x.aiT ? ' is-ai' : '') + '">' + (x.aiT ? ai : '') + '<select class="sel sel-sm" data-rtype="' + x.id + '" aria-label="Relationship type"><option value="">Relationship type</option>' + Object.keys(REL).map(function (t) { return '<option value="' + t + '"' + (t === x.t ? ' selected' : '') + '>' + esc(REL[t]) + '</option>'; }).join('') + '<option value="__new">+ Add relationship type…</option></select></label>';
+          return '<label class="upd' + (x.aiT ? ' is-ai' : '') + '">' + (x.aiT ? ai : '') + '<select class="sel sel-sm" data-rtype="' + x.id + '" aria-label="Relationship type"><option value="">New file</option>' + Object.keys(REL).map(function (t) { return '<option value="' + t + '"' + (t === x.t ? ' selected' : '') + '>' + esc(REL[t]) + '</option>'; }).join('') + '<option value="__new">+ Add relationship type…</option></select></label>';
         }
         /* dropdown 2: related documents — searchable, multi-select, selections as chips */
         function docDd(x) {
@@ -397,7 +397,8 @@
           var dup = x.dup ? '<div class="upf-c"><label class="upd"><select class="sel sel-sm" data-umode="' + x.id + '" aria-label="Upload as"><option value="ver"' + (x.mode === 'ver' ? ' selected' : '') + '>New version (' + nx + ')</option><option value="new"' + (x.mode === 'new' ? ' selected' : '') + '>Upload as new document</option></select></label><span class="xs faint upf-n">' + I('alert') + '<span>Matches ' + esc(x.dup.name) + ' ' + esc(x.dup.ver) + '</span></span></div>' : '';
           if (x.dup && x.mode === 'ver') return dup;
           var note = x.t && REL_NOTE[x.t] && x.to.length ? '<div class="xs faint upf-n">' + I('alert') + '<span>' + (x.eff ? 'The related document will be marked as Expired on ' + U.date(x.eff) + ', the effective date of this document.' : REL_NOTE[x.t]) + '</span></div>' : '';
-          return dup + '<div class="upf-c">' + typeDd(x) + docDd(x) + '</div>' + note;
+          /* "New file" (no relationship type) needs no related document */
+          return dup + '<div class="upf-c">' + typeDd(x) + (x.t ? docDd(x) : '') + '</div>' + note;
         }
         function list() {
           closePop();

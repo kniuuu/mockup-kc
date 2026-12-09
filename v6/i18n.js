@@ -1891,7 +1891,8 @@
 ", the effective date of this document.": ", là ngày hiệu lực của văn bản này.",
 "will expire when the new one takes effect.": "sẽ hết hiệu lực khi văn bản mới có hiệu lực.",
 "old document will expire when the new one takes effect.": "văn bản cũ sẽ hết hiệu lực khi văn bản mới có hiệu lực.",
-"old documents will expire when the new one takes effect.": "văn bản cũ sẽ hết hiệu lực khi văn bản mới có hiệu lực."
+"old documents will expire when the new one takes effect.": "văn bản cũ sẽ hết hiệu lực khi văn bản mới có hiệu lực.",
+"New file": "Tệp mới"
 };
   var keys = Object.keys(VI).sort(function (a, b) { return b.length - a.length; });
   /* word boundaries only where a phrase starts or ends with a letter or digit */
