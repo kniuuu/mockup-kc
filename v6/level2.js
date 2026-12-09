@@ -339,14 +339,13 @@
   }
   var SAMPLES = { credit: [['Quyết định sửa đổi Điều 8 Quy định cấp tín dụng đối với KHDN.pdf', 420000], ['Mẫu tờ trình đề xuất hạn mức 2027.docx', 180000], ['Quy định cấp tín dụng đối với KHDN.pdf', 2400000], ['Biên bản họp Hội đồng tín dụng tháng 11.pdf', 310000]] };
   function upload(k) {
-    var files = [], sid = 0, pop = null, metaOpen = false;
+    var files = [], sid = 0, pop = null;
     function kb(n) { return n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
     function ext(f) { return (f.name.split('.').pop() || 'pdf').toUpperCase(); }
     function byId(id) { return files.filter(function (x) { return x.id === +id; })[0]; }
     U.modal({ wide: true, title: 'Upload documents', sub: 'PDF, DOCX, PPTX, XLSX, TXT · Up to 50 MB per file', body:
       '<label class="upz" for="up-f" data-drop><span class="upz-i">' + I('upload') + '</span><span class="upz-t"><b class="sm">Drag and drop files here</b></span><span class="btn btn-sm">Choose files</span></label><input type="file" id="up-f" multiple class="sr" accept=".pdf,.docx,.pptx,.xlsx,.txt">' +
-      '<div data-up-list></div>' +
-      '<div class="upm"><button type="button" class="upm-h" data-upmeta aria-expanded="false"><span class="faint">' + I('layers') + '</span><span class="grow"><b class="sm">Metadata</b><span class="xs faint" data-upms>Use Knowledge Base metadata</span></span><span class="faint upm-c">' + I('chevd') + '</span></button><div class="upm-b" hidden><select class="sel" id="up-m" aria-label="Metadata"><option>Use Knowledge Base metadata</option><option>Fill in later</option></select></div></div>',
+      '<div data-up-list></div>',
       buttons: [{ label: 'Cancel' }, { label: 'Upload', cls: 'btn-p', fn: function () {
         if (!files.length) { U.toast('Choose at least one file'); return false; }
         var ds = docs(k), names = [], ended = 0;
@@ -436,7 +435,6 @@
           var t = e.target, x;
           if (t.matches('[data-rtype]')) { x = byId(t.getAttribute('data-rtype')); x.t = t.value; x.aiT = false; if (!x.t) { x.to = []; x.aiD = false; } list(); }
           else if (t.matches('[data-umode]')) { x = byId(t.getAttribute('data-umode')); x.mode = t.value; list(); }
-          else if (t.id === 'up-m') sc.querySelector('[data-upms]').textContent = t.value;
         });
         sc.addEventListener('mousedown', function (e) { if (pop && !pop.el.contains(e.target) && !e.target.closest('[data-rdocs]')) closePop(); });
         sc.addEventListener('click', function (e) {
@@ -447,7 +445,6 @@
           if ((b = e.target.closest('[data-uprm]'))) { files.splice(+b.getAttribute('data-uprm'), 1); list(); return; }
           if ((b = e.target.closest('[data-rdx]'))) { e.preventDefault(); p = b.getAttribute('data-rdx').split(':'); var x = byId(p[0]); x.to = x.to.filter(function (y) { return y !== p[1]; }); x.aiD = false; list(); return; }
           if ((b = e.target.closest('[data-rdocs]'))) { if (pop && pop.x.id === +b.getAttribute('data-rdocs')) closePop(); else openPop(b, byId(b.getAttribute('data-rdocs'))); return; }
-          if ((b = e.target.closest('[data-upmeta]'))) { metaOpen = !metaOpen; b.setAttribute('aria-expanded', metaOpen); sc.querySelector('.upm-b').hidden = !metaOpen; return; }
         });
         sc.addEventListener('keydown', function (e) { if (e.key === 'Escape' && pop) { e.stopPropagation(); closePop(); } }, true);
       } });
