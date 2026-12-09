@@ -63,6 +63,8 @@
   /* validity (Hiệu lực / Hết hiệu lực): whether the document is still used in the KB; separate from publish and processing status */
   Object.keys(DOCS).forEach(function (kb) { DOCS[kb].forEach(function (d) { d.active = true; }); });
   [['credit', 'd4'], ['credit', 'd12'], ['kyc', 'd3'], ['digital', 'd2']].forEach(function (x) { var d = DOCS[x[0]].filter(function (y) { return y.id === x[1]; })[0]; if (d) d.active = false; });
+  /* links between documents (same as the cross-document links of the lexical graph): links = outgoing, inl = incoming */
+  [['d8', 'amends', 'd1', 'Điều 8'], ['d1', 'based_on', 'd7', '']].forEach(function (x) { var c = DOCS.credit, f = c.filter(function (d) { return d.id === x[0]; })[0], o = c.filter(function (d) { return d.id === x[2]; })[0]; (f.links = f.links || []).push({ t: x[1], to: o.id, art: x[3] }); (o.inl = o.inl || []).push({ t: x[1], from: f.id, art: x[3] }); });
 
   /* ---------- sample document content (d1) as chunks ---------- */
   var CHUNKS = [

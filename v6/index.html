@@ -451,6 +451,18 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 2px; border-radi
 .tbl tr.is-sel td { background: var(--accent-soft); }
 .tnum { font-variant-numeric: tabular-nums; }
 .lnk { color: var(--accent-ink); } .lnk:hover { text-decoration: underline; }
+/* upload: one row per file, with AI-suggested links to other documents */
+.upf { padding: 8px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+.upf-s { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-left: 22px; min-width: 0; }
+.upf-s > svg { width: 12px; height: 12px; }
+.upf-ed { display: flex; align-items: center; gap: 6px; padding-left: 22px; }
+.upf-lb { border: 0; background: none; padding: 0; font: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+.upf-lb svg { width: 12px; height: 12px; }
+.relchip { max-width: 100%; min-width: 0; }
+.relchip b { font-weight: 600; min-width: 0; }
+.relchip svg { width: 12px; height: 12px; flex: none; }
+.relchip button { border: 0; background: none; padding: 0; margin-right: -2px; color: inherit; cursor: pointer; display: grid; place-items: center; opacity: .7; }
+.relchip button:hover { opacity: 1; }
 .bar.err > i { background: var(--err); } .bar.warn > i { background: var(--warn); }
 /* document viewer */
 .dv-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--surface); z-index: 2; }

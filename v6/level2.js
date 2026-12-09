@@ -268,7 +268,7 @@
         var all = page.length && page.every(function (d) { return sel[d.id]; });
         box.innerHTML = list.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th class="cb"><input type="checkbox" data-sall aria-label="Select all on this page"' + (all ? ' checked' : '') + '></th><th>Document name</th><th>Status</th><th>Uploaded by</th><th>Updated</th><th>Actions</th></tr></thead><tbody>' + page.map(function (d) {
           return '<tr class="click' + (sel[d.id] ? ' is-sel' : '') + '" data-doc="' + d.id + '"><td class="cb"><input type="checkbox" data-sel="' + d.id + '" aria-label="Select ' + esc(d.name) + '"' + (sel[d.id] ? ' checked' : '') + '></td>' +
-            '<td style="min-width:300px"><div class="row" style="gap:10px"><span class="ftype">' + I('file') + '<b>' + esc(d.type) + '</b></span><div class="grow" style="min-width:0"><a class="ttl trunc dlink" href="#kb-' + k.id + '-doc-' + d.id + '">' + esc(d.name) + '</a><div class="xs faint">' + d.type + ' · ' + d.pages + ' pages · ' + d.size + (d.status === 'Failed' ? ' · <span style="color:var(--err)">Processing failed</span>' : d.status === 'Processing' || d.status === 'Queued' ? ' · Processing' : '') + '</div></div></div></td>' +
+            '<td style="min-width:300px"><div class="row" style="gap:10px"><span class="ftype">' + I('file') + '<b>' + esc(d.type) + '</b></span><div class="grow" style="min-width:0"><a class="ttl trunc dlink" href="#kb-' + k.id + '-doc-' + d.id + '">' + esc(d.name) + '</a><div class="xs faint">' + d.type + ' · ' + d.pages + ' pages · ' + d.size + (d.status === 'Failed' ? ' · <span style="color:var(--err)">Processing failed</span>' : d.status === 'Processing' || d.status === 'Queued' ? ' · Processing' : '') + (function () { var e = (d.inl || []).filter(function (l) { return REL_END[l.t]; })[0], o = e && docById(k, e.from); return o ? ' · ' + REL_IN[e.t] + ' ' + esc(o.name) : ''; })() + '</div></div></div></td>' +
             '<td data-vb="' + d.id + '">' + vb(d) + '</td><td style="white-space:nowrap">' + U.who(d.by) + '</td><td style="white-space:nowrap" class="tnum">' + window.UPF(d.updated) + '</td>' +
             '<td><button type="button" class="switch" role="switch" data-act="' + d.id + '" aria-checked="' + d.active + '" aria-label="' + (d.active ? 'Hiệu lực' : 'Hết hiệu lực') + ': ' + esc(d.name) + '"' + (ed ? '' : ' disabled') + '></button></td></tr>';
         }).join('') + '</tbody></table></div>' + U.pager(list.length, pg, size, 'src') : '<div class="empty"><b>No documents match</b><button type="button" class="btn btn-sm" data-srclear style="margin-top:6px">Clear filters</button></div>';
@@ -308,28 +308,116 @@
       });
     } };
   }
+  /* ---------- links between documents (cross-document relationships) ----------
+     Set at upload: the AI reads the file name/text and suggests a link, the user keeps, edits or removes it.
+     Replaces and Repeals set the old document to Hết hiệu lực. A file with the same name as a document asks: new version or new document. */
+  var REL = { replaces: 'Replaces', amends: 'Amends', repeals: 'Repeals', guides: 'Guides', based_on: 'Based on', annex_of: 'Annex of' };
+  var REL_IN = { replaces: 'Replaced by', amends: 'Amended by', repeals: 'Repealed by', guides: 'Guided by', based_on: 'Cited by', annex_of: 'Has annex' };
+  var REL_END = { replaces: 1, repeals: 1 };
+  function docById(k, id) { return docs(k).filter(function (d) { return d.id === id; })[0]; }
+  function relLink(k, d) { return d ? '<a class="lnk" href="#kb-' + k.id + '-doc-' + d.id + '">' + esc(d.name) + '</a>' : ''; }
+  /* mock AI: matches the file name against the documents of the KB */
+  function suggestRel(k, base) {
+    var ds = docs(k), low = base.toLowerCase();
+    var dup = ds.filter(function (d) { return d.name.toLowerCase() === low; })[0];
+    if (dup) return { dup: dup, links: [] };
+    function words(s) { return s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(function (w) { return w.length > 2; }); }
+    var ws = words(base), best = null, top = 2;
+    ds.forEach(function (d) { var n = words(d.name).filter(function (w) { return ws.indexOf(w) !== -1; }).length; if (n > top) { top = n; best = d; } });
+    if (!best) return { links: [] };
+    var t = /sửa đổi/i.test(base) ? 'amends' : /bãi bỏ|thu hồi/i.test(base) ? 'repeals' : /^hướng dẫn/i.test(base) ? 'guides' : /phụ lục/i.test(base) ? 'annex_of' : low.indexOf(best.name.toLowerCase()) === 0 ? 'replaces' : '';
+    var art = (/điều\s*\d+/i.exec(base) || [''])[0];
+    return { links: t ? [{ t: t, to: best.id, art: art, ai: true }] : [] };
+  }
+  function applyRel(k, d, l) {
+    var o = docById(k, l.to); if (!o) return 0;
+    (d.links = d.links || []).push({ t: l.t, to: o.id, art: l.art });
+    (o.inl = o.inl || []).push({ t: l.t, from: d.id, art: l.art });
+    D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Added', obj: 'Relationship', target: d.name + ' — ' + l.t + ' → ' + o.name, v: 'Unpublished' });
+    if (REL_END[l.t] && o.active) { o.active = false; D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Updated', obj: 'Document', target: o.name + ': Hết hiệu lực', v: 'Unpublished' }); return 1; }
+    return 0;
+  }
+  var SAMPLES = { credit: [['Quyết định sửa đổi Điều 8 Quy định cấp tín dụng đối với KHDN.pdf', 420000], ['Mẫu tờ trình đề xuất hạn mức 2027.docx', 180000], ['Quy định cấp tín dụng đối với KHDN.pdf', 2400000]] };
   function upload(k) {
-    var files = [];
+    var files = [], sid = 0;
     U.modal({ title: 'Upload documents', sub: 'PDF, DOCX, PPTX, XLSX or TXT up to 50 MB each. Processing starts right after upload.', body:
-      '<label class="panel" for="up-f" data-drop style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:28px;border-style:dashed;cursor:pointer;text-align:center"><span class="ico-sq acc" style="width:40px;height:40px">' + I('upload') + '</span><b>Drop files here or browse</b><span class="sm muted">You can select several files</span></label><input type="file" id="up-f" multiple class="sr" accept=".pdf,.docx,.pptx,.xlsx,.txt"><div data-up-list style="margin-top:12px"></div>' +
+      '<label class="panel" for="up-f" data-drop style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:28px;border-style:dashed;cursor:pointer;text-align:center"><span class="ico-sq acc" style="width:40px;height:40px">' + I('upload') + '</span><b>Drop files here or browse</b><span class="sm muted">You can select several files</span></label><input type="file" id="up-f" multiple class="sr" accept=".pdf,.docx,.pptx,.xlsx,.txt">' +
+      (SAMPLES[k.id] ? '<div class="xs faint" style="margin-top:6px">Mock: <button type="button" class="lnk upf-lb" data-upsample>add sample files</button></div>' : '') +
+      '<div data-up-list style="margin-top:12px"></div><datalist id="up-docs">' + docs(k).map(function (d) { return '<option value="' + esc(d.name) + '">'; }).join('') + '</datalist>' +
       '<label class="fld" style="margin-top:12px">Metadata template<select class="sel" id="up-m"><option>Use KB metadata definition</option><option>Fill in later</option></select></label>',
       buttons: [{ label: 'Cancel' }, { label: 'Upload', cls: 'btn-p', fn: function (sc) {
         if (!files.length) { U.toast('Choose at least one file'); return false; }
-        var ds = docs(k);
-        files.forEach(function (f, i) { ds.unshift({ id: 'u' + Date.now() % 100000 + i, name: f.name.replace(/\.[^.]+$/, ''), type: (f.name.split('.').pop() || 'PDF').toUpperCase(), pages: 1 + Math.round(f.size / 40000), src: 'Upload', status: 'Processing', ver: 'v1', updated: D.NOW.toISOString(), by: D.ME, chunks: 0, size: Math.max(1, Math.round(f.size / 1024)) + ' KB' }); });
+        var ds = docs(k), names = [], nv = 0, ended = 0;
+        files.forEach(function (x, i) {
+          var base = x.f.name.replace(/\.[^.]+$/, '');
+          if (x.dup && x.mode === 'ver') {
+            var d = x.dup; d.ver = 'v' + ((parseInt(d.ver.replace(/\D/g, ''), 10) || 0) + 1); d.status = 'Processing'; d.updated = D.NOW.toISOString(); d.by = D.ME; nv++; names.push(d.name);
+            D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Uploaded', obj: 'Document', target: d.name + ' · ' + d.ver, v: 'Unpublished' });
+            return;
+          }
+          var nd = { id: 'u' + Date.now() % 100000 + i, name: base, type: (x.f.name.split('.').pop() || 'PDF').toUpperCase(), pages: 1 + Math.round(x.f.size / 40000), src: 'Upload', status: 'Processing', ver: 'v1', updated: D.NOW.toISOString(), by: D.ME, chunks: 0, size: Math.max(1, Math.round(x.f.size / 1024)) + ' KB', active: true };
+          ds.unshift(nd); names.push(base);
+          x.links.forEach(function (l) { ended += applyRel(k, nd, l); });
+        });
         k.docs = ds.length; k.fresh = false;
         D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Uploaded', obj: 'Document', target: files.length + ' files', v: 'Unpublished' });
-        startJob(k, 'Upload · ' + files.length + ' document' + (files.length > 1 ? 's' : ''), files.map(function (f) { return f.name.replace(/\.[^.]+$/, ''); }), 'Manual');
-        U.toast(files.length + ' document' + (files.length > 1 ? 's' : '') + ' uploaded. Processing started.'); APP.rerender();
+        startJob(k, 'Upload · ' + files.length + ' document' + (files.length > 1 ? 's' : ''), names, 'Manual');
+        U.toast(files.length + ' document' + (files.length > 1 ? 's' : '') + ' uploaded. Processing started.' + (ended ? ' ' + ended + ' old document' + (ended > 1 ? 's' : '') + ' set to Hết hiệu lực.' : '')); APP.rerender();
       } }],
       mount: function (sc) {
-        var inp = sc.querySelector('#up-f'), drop = sc.querySelector('[data-drop]');
-        function list() { sc.querySelector('[data-up-list]').innerHTML = files.map(function (f, i) { return '<div class="row" style="padding:6px 0;border-top:1px solid var(--line)"><span class="faint">' + I('file') + '</span><span class="grow trunc">' + esc(f.name) + '</span><span class="xs faint">' + Math.max(1, Math.round(f.size / 1024)) + ' KB</span><button type="button" class="btn btn-g btn-i btn-sm" data-uprm="' + i + '" aria-label="Remove">' + I('x') + '</button></div>'; }).join(''); }
-        inp.onchange = function () { files = files.concat([].slice.call(inp.files)); list(); };
+        var inp = sc.querySelector('#up-f'), drop = sc.querySelector('[data-drop]'), box = sc.querySelector('[data-up-list]');
+        function chip(x, l, j) {
+          var o = docById(k, l.to);
+          return '<span class="pill info relchip"' + (l.ai ? ' title="Suggested by AI from the document text"' : '') + '>' + (l.ai ? I('spark') : I('link')) + '<span>' + REL[l.t] + '</span><b class="trunc">' + esc(o ? o.name : '') + '</b>' + (l.art ? '<span>· ' + esc(l.art) + '</span>' : '') + '<button type="button" data-rlx="' + x.id + ':' + j + '" aria-label="Remove link">' + I('x') + '</button></span>';
+        }
+        function editor(x) {
+          var l = x.edit;
+          return '<div class="upf-ed"><select class="sel sel-sm" data-ret aria-label="Relationship">' + Object.keys(REL).map(function (t) { return '<option value="' + t + '"' + (t === l.t ? ' selected' : '') + '>' + REL[t] + '</option>'; }).join('') + '</select>' +
+            '<input class="inp inp-sm grow" data-rdoc list="up-docs" placeholder="Search a document in this KB" aria-label="Linked document">' +
+            (l.t === 'amends' ? '<input class="inp inp-sm" data-rart style="width:96px" placeholder="Điều…" aria-label="Amended articles">' : '') +
+            '<button type="button" class="btn btn-sm btn-p" data-rok="' + x.id + '">Add</button><button type="button" class="btn btn-g btn-sm" data-rcan="' + x.id + '">Cancel</button></div>';
+        }
+        function sub(x) {
+          if (x.scan) return '<div class="upf-s xs faint">' + I('spark') + 'Reading the document…</div>';
+          if (x.dup) {
+            var nx = 'v' + ((parseInt(x.dup.ver.replace(/\D/g, ''), 10) || 0) + 1);
+            return '<div class="upf-s"><span class="xs muted grow">Matches ' + relLink(k, x.dup) + ' <span class="ver">' + esc(x.dup.ver) + '</span></span><div class="seg" role="group" aria-label="Upload as"><button type="button" data-umode="' + x.id + ':ver" aria-pressed="' + (x.mode === 'ver') + '">New version ' + nx + '</button><button type="button" data-umode="' + x.id + ':new" aria-pressed="' + (x.mode === 'new') + '">New document</button></div></div>';
+          }
+          var end = x.links.filter(function (l) { return REL_END[l.t]; }).map(function (l) { return docById(k, l.to); })[0];
+          return '<div class="upf-s">' + x.links.map(function (l, j) { return chip(x, l, j); }).join('') + (x.edit ? '' : '<button type="button" class="lnk upf-lb xs" data-radd="' + x.id + '">' + I('plus') + 'Link to a document</button>') + '</div>' +
+            (x.edit ? editor(x) : '') + (end ? '<div class="upf-s xs faint">' + esc(end.name) + ' will be set to Hết hiệu lực.</div>' : '');
+        }
+        function list() {
+          box.innerHTML = files.map(function (x, i) { return '<div class="upf"><div class="row"><span class="faint">' + I('file') + '</span><span class="grow trunc">' + esc(x.f.name) + '</span><span class="xs faint">' + Math.max(1, Math.round(x.f.size / 1024)) + ' KB</span><button type="button" class="btn btn-g btn-i btn-sm" data-uprm="' + i + '" aria-label="Remove">' + I('x') + '</button></div>' + sub(x) + '</div>'; }).join('');
+        }
+        function add(fs) {
+          fs.forEach(function (f) {
+            var x = { id: ++sid, f: f, scan: true, links: [], mode: 'ver' }; files.push(x);
+            setTimeout(function () { var s = suggestRel(k, f.name.replace(/\.[^.]+$/, '')); x.scan = false; x.dup = s.dup; x.links = s.links; if (sc.isConnected) list(); }, 700);
+          });
+          list();
+        }
+        function byId(id) { return files.filter(function (x) { return x.id === +id; })[0]; }
+        inp.onchange = function () { add([].slice.call(inp.files)); inp.value = ''; };
         drop.addEventListener('dragover', function (e) { e.preventDefault(); drop.style.borderColor = 'var(--accent)'; });
         drop.addEventListener('dragleave', function () { drop.style.borderColor = ''; });
-        drop.addEventListener('drop', function (e) { e.preventDefault(); drop.style.borderColor = ''; files = files.concat([].slice.call(e.dataTransfer.files)); list(); });
-        sc.addEventListener('click', function (e) { var b = e.target.closest('[data-uprm]'); if (b) { files.splice(+b.getAttribute('data-uprm'), 1); list(); } });
+        drop.addEventListener('drop', function (e) { e.preventDefault(); drop.style.borderColor = ''; add([].slice.call(e.dataTransfer.files)); });
+        sc.addEventListener('change', function (e) { if (e.target.matches('[data-ret]')) { var x = files.filter(function (y) { return y.edit; })[0]; if (x) { x.edit.t = e.target.value; var v = sc.querySelector('[data-rdoc]').value; list(); sc.querySelector('[data-rdoc]').value = v; } } });
+        sc.addEventListener('click', function (e) {
+          var b, x, p;
+          if (e.target.closest('[data-upsample]')) { add(SAMPLES[k.id].map(function (s) { return { name: s[0], size: s[1] }; })); return; }
+          if ((b = e.target.closest('[data-uprm]'))) { files.splice(+b.getAttribute('data-uprm'), 1); list(); return; }
+          if ((b = e.target.closest('[data-umode]'))) { p = b.getAttribute('data-umode').split(':'); byId(p[0]).mode = p[1]; list(); return; }
+          if ((b = e.target.closest('[data-rlx]'))) { p = b.getAttribute('data-rlx').split(':'); byId(p[0]).links.splice(+p[1], 1); list(); return; }
+          if ((b = e.target.closest('[data-radd]'))) { files.forEach(function (y) { y.edit = null; }); byId(b.getAttribute('data-radd')).edit = { t: 'replaces' }; list(); sc.querySelector('[data-rdoc]').focus(); return; }
+          if ((b = e.target.closest('[data-rcan]'))) { byId(b.getAttribute('data-rcan')).edit = null; list(); return; }
+          if ((b = e.target.closest('[data-rok]'))) {
+            x = byId(b.getAttribute('data-rok'));
+            var di = sc.querySelector('[data-rdoc]'), o = docs(k).filter(function (d) { return d.name === di.value.trim(); })[0], ar = sc.querySelector('[data-rart]');
+            if (!o) { di.style.borderColor = 'var(--err)'; di.focus(); U.toast('Choose a document from the list'); return; }
+            x.links.push({ t: x.edit.t, to: o.id, art: ar ? ar.value.trim() : '' }); x.edit = null; list();
+          }
+        });
       } });
   }
   /* ---------- jobs ---------- */
@@ -472,7 +560,10 @@
     if (r.doc !== docDetail.last) { docDetail.last = r.doc; PV = { q: '', i: 0, z: 100, p: 1 }; MEDIT = null; DVSEL = null; }
     var tabs = [['preview', 'Preview'], ['metadata', 'Metadata'], ['history', 'History']];
     if (!tabs.some(function (t) { return t[0] === DOCTAB; })) DOCTAB = 'preview';
-    var h = (d.draft ? '<div class="panel row" style="padding:10px 14px;background:var(--warn-soft);border-color:transparent;color:var(--warn)">' + I('edit') + '<span class="sm grow" style="color:var(--fg)">You are viewing a draft. Search and APIs keep using the version in use until you confirm the changes and the Knowledge Base is published.</span></div>' : '') +
+    var endBy = (d.inl || []).filter(function (l) { return REL_END[l.t]; })[0], amBy = (d.inl || []).filter(function (l) { return l.t === 'amends'; });
+    var h = (endBy ? '<div class="panel row" style="padding:10px 14px;background:var(--sunken);border-color:transparent;color:var(--fg-2)">' + I('alert') + '<span class="sm grow" style="color:var(--fg)">' + REL_IN[endBy.t] + ' ' + relLink(k, docById(k, endBy.from)) + '. This document is Hết hiệu lực and is no longer used in search, Q&amp;A and APIs.</span></div>' : '') +
+      (amBy.length ? '<div class="panel row" style="padding:10px 14px;background:var(--info-soft);border-color:transparent;color:var(--info)">' + I('link') + '<span class="sm grow" style="color:var(--fg)">' + 'Amended by ' + amBy.map(function (l) { return relLink(k, docById(k, l.from)) + (l.art ? ' (' + esc(l.art) + ')' : ''); }).join(', ') + '. Parts of this document may no longer apply.</span></div>' : '') +
+      (d.draft ? '<div class="panel row" style="padding:10px 14px;background:var(--warn-soft);border-color:transparent;color:var(--warn)">' + I('edit') + '<span class="sm grow" style="color:var(--fg)">You are viewing a draft. Search and APIs keep using the version in use until you confirm the changes and the Knowledge Base is published.</span></div>' : '') +
       (d.err ? '<div class="panel row" style="padding:10px 14px;background:var(--err-soft);border-color:transparent;color:var(--err)">' + I('alert') + '<span class="sm grow" style="color:var(--fg)">' + esc(d.err) + '</span>' + (ed ? '<button type="button" class="btn btn-sm" data-dre>Reprocess with OCR</button>' : '') + '</div>' : '') +
       '<div class="tabs" role="tablist">' + tabs.map(function (t) { return '<button type="button" role="tab" data-dt="' + t[0] + '" aria-selected="' + (DOCTAB === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div><div data-dbody></div>';
     return { crumb: d.name, doc: d, html: h, mount: function (root) {
@@ -488,6 +579,8 @@
       function metadata() {
         var shown = D.META.filter(function (m) { return m.req || D.DOCMETA[m.k] || MEDIT === m.k; }), free = D.META.filter(function (m) { return !m.req && !D.DOCMETA[m.k] && MEDIT !== m.k; });
         var sys = [['Document ID', '<span class="mono">DOC-' + String(1020 + parseInt(d.id.replace(/\D/g, ''), 10)).padStart(5, '0') + '</span>'], ['Version', '<span class="ver">' + esc(d.ver) + '</span>'], ['Knowledge Base', esc(k.name)], ['Source', esc(d.src)], ['Pages', d.pages], ['File size', esc(d.size)], ['Updated', window.UPF(d.updated)], ['Updated by', esc(U.user(d.by).name)]];
+        var lk = (d.links || []).map(function (l) { return [REL[l.t], l.to, l.art]; }).concat((d.inl || []).map(function (l) { return [REL_IN[l.t], l.from, l.art]; })).filter(function (l) { return docById(k, l[1]); });
+        if (lk.length) sys.push(['Linked documents', lk.map(function (l) { return '<div>' + l[0] + ' · ' + relLink(k, docById(k, l[1])) + (l[2] ? ' (' + esc(l[2]) + ')' : '') + '</div>'; }).join('')]);
         body.innerHTML = '<section class="panel"><div class="panel-h"><div class="grow"><h2 class="sec">Document metadata</h2><div class="xs faint">' + shown.length + ' fields · formats from <a class="lnk" href="#kb-' + k.id + '-metadata">Metadata Definition</a></div></div>' + (ed ? '<button type="button" class="btn btn-sm" data-madd2' + (free.length ? '' : ' disabled') + '>' + I('plus') + 'Add metadata</button>' : '') + '</div>' +
           '<div class="panel-b"><div class="mgrid">' + shown.map(function (m) {
             var v = D.DOCMETA[m.k] || '';
