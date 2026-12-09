@@ -452,18 +452,45 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 2px; border-radi
 .tbl tr.is-sel td { background: var(--accent-soft); }
 .tnum { font-variant-numeric: tabular-nums; }
 .lnk { color: var(--accent-ink); } .lnk:hover { text-decoration: underline; }
-/* upload: one row per file, with AI-suggested links to other documents */
-.upf { padding: 8px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
-.upf-s { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-left: 22px; min-width: 0; }
-.upf-s > svg { width: 12px; height: 12px; }
-.upf-ed { display: flex; align-items: center; gap: 6px; padding-left: 22px; }
-.upf-lb { border: 0; background: none; padding: 0; font: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
-.upf-lb svg { width: 12px; height: 12px; }
-.relchip { max-width: 100%; min-width: 0; }
-.relchip b { font-weight: 600; min-width: 0; }
-.relchip svg { width: 12px; height: 12px; flex: none; }
-.relchip button { border: 0; background: none; padding: 0; margin-right: -2px; color: inherit; cursor: pointer; display: grid; place-items: center; opacity: .7; }
-.relchip button:hover { opacity: 1; }
+/* upload modal: compact drop zone, one row per file, relationship = two dropdowns of one style (type · related documents) */
+.upz { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px dashed var(--line-2); border-radius: var(--r); cursor: pointer; }
+.upz:hover, .upz.is-over { border-color: var(--accent); background: var(--accent-soft); }
+.upz-i { color: var(--accent-ink); display: grid; place-items: center; } .upz-i svg { width: 22px; height: 22px; }
+.upz-t { flex: 1; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.upz-s { margin-top: 6px; }
+.upl-h { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 4px; }
+.upl { max-height: min(46vh, 420px); overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
+.upf { padding: 10px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.upl .upf:first-child { border-top: 0; }
+.upf-r { display: flex; align-items: center; gap: 10px; }
+.upf-nm { display: block; font-weight: 500; }
+.upf-c { display: flex; align-items: center; gap: 8px; padding-left: 40px; min-width: 0; }
+.upf-n { display: flex; align-items: flex-start; gap: 6px; padding-left: 40px; } .upf-c .upf-n { padding-left: 0; }
+.upf-n svg { width: 13px; height: 13px; flex: none; margin-top: 2px; }
+.upf-scan { display: inline-flex; align-items: center; gap: 6px; } .upf-scan svg { width: 12px; height: 12px; }
+.upf-lb { border: 0; background: none; padding: 0; font: inherit; cursor: pointer; }
+.upd { position: relative; display: flex; flex: 0 0 210px; min-width: 0; }
+.upd.upd-docs { flex: 1 1 auto; }
+.upd .sel { width: 100%; }
+.upd.is-ai .sel { padding-left: 28px; }
+.upd-ai { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); color: var(--accent-ink); pointer-events: none; display: grid; z-index: 1; }
+.upd-ai svg { width: 13px; height: 13px; }
+.upd-btn { display: flex; align-items: center; gap: 6px; text-align: left; cursor: pointer; padding-right: 30px; background-image: none; position: relative; color: var(--fg); font: inherit; font-size: 12.5px; }
+.upd-btn::after { content: ""; position: absolute; right: 12px; top: 50%; width: 6px; height: 6px; border-right: 1.5px solid var(--fg-3); border-bottom: 1.5px solid var(--fg-3); transform: translateY(-70%) rotate(45deg); }
+.upd-chip { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; height: 20px; padding: 0 4px 0 8px; border-radius: 5px; background: var(--sunken); }
+.upd-chip [role="button"] { display: grid; place-items: center; color: var(--fg-3); cursor: pointer; } .upd-chip [role="button"]:hover { color: var(--fg); }
+.upd-chip svg { width: 12px; height: 12px; }
+.upd-more { flex: none; font-size: 12px; color: var(--fg-2); }
+.upd-pop { padding: 8px; gap: 6px; z-index: 80; }
+.upd-l { max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; }
+.upd-o { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 6px; cursor: pointer; }
+.upd-o:hover { background: var(--hover); }
+.upm { margin-top: 14px; border-top: 1px solid var(--line); }
+.upm-h { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 0 2px; border: 0; background: none; cursor: pointer; text-align: left; color: var(--fg); font: inherit; }
+.upm-h .grow { display: flex; flex-direction: column; }
+.upm-h[aria-expanded="true"] .upm-c { transform: rotate(180deg); }
+.upm-b { padding: 10px 0 0 26px; } .upm-b .sel { width: 100%; }
+@media (max-width: 600px) { .upf-c { flex-direction: column; align-items: stretch; padding-left: 0; } .upd { flex: none; } .upf-n { padding-left: 0; } }
 .bar.err > i { background: var(--err); } .bar.warn > i { background: var(--warn); }
 /* document viewer */
 .dv-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--surface); z-index: 2; }

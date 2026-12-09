@@ -1858,7 +1858,28 @@
 "Has chunk edits. Open it to review.": "Có chỉnh sửa chunk. Mở để xem lại.",
 "The selected documents continue with step 4 (indexing) and step 5 (lexical graph). You then review the lexical graph in Knowledge Correction.": "Các tài liệu đã chọn chạy tiếp bước 4 (indexing) và bước 5 (lexical graph). Sau đó bạn duyệt lexical graph trong Hiệu chỉnh tri thức.",
 "Select at least one document": "Chọn ít nhất một tài liệu",
-"approved. Indexing and lexical graph started": "đã được duyệt. Đã bắt đầu indexing và lexical graph"
+"approved. Indexing and lexical graph started": "đã được duyệt. Đã bắt đầu indexing và lexical graph",
+"Replace": "Thay thế",
+"Amend": "Sửa đổi",
+"Supplement": "Bổ sung",
+"Guide": "Hướng dẫn",
+"Reference": "Tham chiếu",
+"Abolish": "Bãi bỏ",
+"Supplemented by": "Được bổ sung bởi",
+"Referenced by": "Được tham chiếu bởi",
+"Abolished by": "Bị bãi bỏ bởi",
+"Search and select related documents": "Tìm và chọn văn bản liên quan",
+"Related documents": "Văn bản liên quan",
+"Drag and drop files here": "Kéo thả tài liệu vào đây",
+"Choose files": "Chọn tệp",
+"Selected documents": "Tài liệu đã chọn",
+"Clear all": "Xóa tất cả",
+"Use Knowledge Base metadata": "Dùng metadata của Knowledge Base",
+"Upload as new document": "Tải lên thành tài liệu mới",
+"Suggested by AI. Check before you upload.": "AI gợi ý. Kiểm tra trước khi tải lên.",
+"The existing document will be marked as Expired after the replacement is successfully uploaded.": "Văn bản hiện có sẽ chuyển sang Hết hiệu lực sau khi văn bản thay thế được tải lên thành công.",
+"The selected document will be marked as Expired after the abolishment is successfully processed.": "Văn bản được chọn sẽ chuyển sang Hết hiệu lực sau khi việc bãi bỏ được xử lý thành công.",
+"PDF, DOCX, PPTX, XLSX, TXT · Up to 50 MB per file": "PDF, DOCX, PPTX, XLSX, TXT · Tối đa 50 MB/tệp"
 };
   var keys = Object.keys(VI).sort(function (a, b) { return b.length - a.length; });
   /* word boundaries only where a phrase starts or ends with a letter or digit */
