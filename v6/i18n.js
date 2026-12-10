@@ -143,6 +143,8 @@
 "can open this Knowledge Base and all its documents.": "có thể mở Knowledge Base này và toàn bộ tài liệu.",
 "Only the people and agents you add can open this Knowledge Base.": "Chỉ người dùng và agent bạn thêm mới mở được Knowledge Base này.",
 "You can change this later in Share.": "Bạn có thể đổi sau trong Chia sẻ.",
+"You can change this later in Edit information.": "Bạn có thể đổi sau trong Sửa thông tin.",
+"People added individually keep the higher of the two permissions.": "Người được thêm riêng giữ quyền cao hơn trong hai quyền.",
 "Create": "Tạo",
 "Give the Knowledge Base a name.": "Đặt tên cho Knowledge Base.",
 "No description yet.": "Chưa có mô tả.",
