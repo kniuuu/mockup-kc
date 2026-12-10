@@ -3,7 +3,8 @@
   var D = window.ECP, U = window.UI, I = U.I, esc = U.esc;
   var PAGER = window.PAGER;
   function docs(k) { return D.DOCS[k.id] || (D.DOCS[k.id] = []); }
-  function canEdit(k) { return k.role === 'Owner' || k.role === 'Collaborator'; }
+  /* Workspace member (no direct grant) of a Workspace KB: edits only when the workspace permission is Can edit */
+  function canEdit(k) { return k.role === 'Owner' || k.role === 'Collaborator' || (k.role === 'Workspace' && k.genPerm === 'edit'); }
   function head(t, p, acts) { return '<div class="page-h"><div><h1 style="font-size:19px">' + t + '</h1>' + (p ? '<p>' + p + '</p>' : '') + '</div>' + (acts ? '<div class="acts">' + acts + '</div>' : '') + '</div>'; }
   function unpub(k) { return D.CLOG.filter(function (c) { return c.v === 'Unpublished' && (c.kb ? c.kb === k.id : k.id === 'credit'); }); }
   function bump(v) { var m = /v(\d+)(?:\.(\d+))?/.exec(v || 'v0'); return +m[1] === 0 ? 'v1.0' : 'v' + m[1] + '.' + ((+m[2] || 0) + 1); }
