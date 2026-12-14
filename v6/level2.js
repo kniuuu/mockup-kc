@@ -367,7 +367,7 @@
       '<label class="upz" for="up-f" data-drop><span class="upz-i">' + I('upload') + '</span><span class="upz-t"><b class="sm">Drag and drop files here</b></span><span class="btn btn-sm">Choose files</span></label><input type="file" id="up-f" multiple class="sr" accept=".pdf,.docx,.jpg,.jpeg,.png">' +
       '<div data-up-list></div>',
       buttons: [{ label: 'Cancel' }, { label: 'Upload', cls: 'btn-p', fn: function () {
-        var ok = files.filter(function (x) { return !x.err && !x.ident && !(x.pend && x.mode === 'skip'); }); /* x.err is set by check() each time the list renders */
+        var ok = files.filter(function (x) { return !x.err && !(x.pend && x.mode === 'skip'); }); /* x.err is set by check() each time the list renders */
         if (!ok.length) { U.toast('Choose at least one valid file'); return false; }
         var miss = ok.filter(function (x) { return x.t && !x.to.length && !(x.dup && x.mode === 'ver'); })[0];
         if (miss) { U.toast('Select related documents for ' + miss.f.name); return false; }
@@ -415,8 +415,7 @@
         function cfg(x) {
           if (x.err) return '<div class="xs upf-n" style="color:var(--err)">' + I('alert') + '<span>' + esc(x.err) + '</span></div>';
           if (x.scan) return '<div class="upf-c"><span class="xs faint upf-scan">' + I('spark') + 'Reading the document…</span></div>';
-          if (x.ident) return '<div class="xs faint upf-n">' + I('alert') + '<span>' + (x.pend.busy ? 'Identical to the version processing in Job #' + x.pend.id.replace('JOB-', '') + '. This file won\'t be uploaded. <button type="button" class="lnk upf-lb" data-upgo="job-' + x.pend.id.replace('JOB-', '') + '">View job</button>' : 'Identical to the version waiting for review' + (x.pend.id ? ' in Job #' + x.pend.id.replace('JOB-', '') : '') + '. This file won\'t be uploaded. <button type="button" class="lnk upf-lb" data-upgo="content">Go to review</button>') + '</span></div>';
-          if (x.pend) return '<div class="upf-c"><label class="upd"><select class="sel sel-sm" data-umode="' + x.id + '" aria-label="Upload as"><option value="rep"' + (x.mode === 'rep' ? ' selected' : '') + '>Replace with this file</option><option value="skip"' + (x.mode === 'skip' ? ' selected' : '') + '>Keep the current one, skip this file</option></select></label><span class="xs faint upf-n">' + I('alert') + '<span>' + (x.pend.busy ? 'Processing' : 'Waiting for chunk review') + (x.pend.id ? ' in Job #' + x.pend.id.replace('JOB-', '') : '') + ' · <button type="button" class="lnk upf-lb" data-upgo="' + (x.pend.id ? 'job-' + x.pend.id.replace('JOB-', '') : 'content') + '">' + (x.pend.busy ? 'View job' : 'View pending version') + '</button></span></span></div>';
+          if (x.pend) return '<div class="upf-c"><label class="upd"><select class="sel sel-sm" data-umode="' + x.id + '" aria-label="Upload as"><option value="rep"' + (x.mode === 'rep' ? ' selected' : '') + '>Replace with this file</option><option value="skip"' + (x.mode === 'skip' ? ' selected' : '') + '>Keep the current one, skip this file</option></select></label><span class="xs faint upf-n">' + I('alert') + '<span>' + (x.ident ? (x.pend.busy ? 'Identical to the version processing' : 'Identical to the version waiting for review') : x.pend.busy ? 'Processing' : 'Waiting for chunk review') + (x.pend.id ? ' in Job #' + x.pend.id.replace('JOB-', '') : '') + ' · <button type="button" class="lnk upf-lb" data-upgo="' + (x.pend.id && (x.pend.busy || !x.ident) ? 'job-' + x.pend.id.replace('JOB-', '') : 'content') + '">' + (x.pend.busy ? 'View job' : x.ident ? 'Go to review' : 'View pending version') + '</button></span></span></div>';
           var nx = x.dup ? 'v' + ((parseInt(x.dup.ver.replace(/\D/g, ''), 10) || 0) + 1) : '';
           var dup = x.dup ? '<div class="upf-c"><label class="upd"><select class="sel sel-sm" data-umode="' + x.id + '" aria-label="Upload as"><option value="ver"' + (x.mode === 'ver' ? ' selected' : '') + '>New version (' + nx + ')</option><option value="new"' + (x.mode === 'new' ? ' selected' : '') + '>Upload as new document</option></select></label><span class="xs faint upf-n">' + I('alert') + '<span>Matches ' + esc(x.dup.name) + ' ' + esc(x.dup.ver) + '</span></span></div>' : '';
           if (x.dup && x.mode === 'ver') return dup;
@@ -436,11 +435,11 @@
             if (tot + x.f.size > UPMAXMB * 1048576) { x.err = 'Exceeds ' + UPMAXMB + ' MB per upload; this file won\'t be uploaded'; return; }
             n++; tot += x.f.size;
           });
-          return files.filter(function (x) { return !x.err && !x.scan && !x.ident && !(x.pend && x.mode === 'skip'); }).length;
+          return files.filter(function (x) { return !x.err && !x.scan && !(x.pend && x.mode === 'skip'); }).length;
         }
         function list() {
           closePop(); var nOk = check();
-          var pd = files.filter(function (x) { return x.pend && !x.ident && !x.err; }), nRep = pd.filter(function (x) { return x.mode === 'rep'; }).length, pj = pd.length && pd.every(function (x) { return x.pend.id === pd[0].pend.id; }) ? pd[0].pend.id : '';
+          var pd = files.filter(function (x) { return x.pend && !x.err; }), nRep = pd.filter(function (x) { return x.mode === 'rep'; }).length, pj = pd.length && pd.every(function (x) { return x.pend.id === pd[0].pend.id; }) ? pd[0].pend.id : '';
           var sum = pd.length > 1 ? '<div class="upl-sum">' + I('alert') + '<span class="sm grow">' + pd.length + ' files are not finished yet' + (pj ? ' in Job #' + pj.replace('JOB-', '') : ' (processing or waiting for review)') + '</span><button type="button" class="btn btn-sm" data-upall="rep">Replace all</button><button type="button" class="btn btn-sm" data-upall="skip">Skip all</button></div>' : '';
           box.innerHTML = files.length ? sum + '<div class="upl-h"><b class="sm">Selected documents (' + files.length + ')</b><button type="button" class="lnk upf-lb sm" data-upclr>Clear all</button></div><div class="upl">' + files.map(function (x, i) {
             return '<div class="upf"><div class="upf-r"><span class="ftype">' + I('file') + '<b>' + esc(ext(x.f)) + '</b></span><span class="grow" style="min-width:0"><span class="trunc sm upf-nm">' + esc(x.f.name) + '</span><span class="xs faint">' + kb(x.f.size) + ' · ' + esc(ext(x.f)) + '</span></span><button type="button" class="btn btn-g btn-i btn-sm" data-uprm="' + i + '" aria-label="Remove ' + esc(x.f.name) + '">' + I('x') + '</button></div>' + cfg(x) + '</div>';
@@ -495,7 +494,7 @@
           if (pop && pop.el.contains(e.target)) return;
           if (e.target.closest('[data-upsample]')) { add(SAMPLES[k.id].map(function (s) { return { name: s[0], size: s[1] }; })); return; }
           if (e.target.closest('[data-upclr]')) { files = []; list(); return; }
-          if ((b = e.target.closest('[data-upall]'))) { files.forEach(function (x) { if (x.pend && !x.ident) x.mode = b.getAttribute('data-upall'); }); list(); return; }
+          if ((b = e.target.closest('[data-upall]'))) { files.forEach(function (x) { if (x.pend) x.mode = b.getAttribute('data-upall'); }); list(); return; }
           if ((b = e.target.closest('[data-upgo]'))) { close(); location.hash = 'kb-' + k.id + '-' + b.getAttribute('data-upgo'); return; }
           if ((b = e.target.closest('[data-uprm]'))) { files.splice(+b.getAttribute('data-uprm'), 1); list(); return; }
           if ((b = e.target.closest('[data-rdx]'))) { e.preventDefault(); p = b.getAttribute('data-rdx').split(':'); var x = byId(p[0]); x.to = x.to.filter(function (y) { return y !== p[1]; }); x.aiD = false; list(); return; }
