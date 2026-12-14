@@ -451,6 +451,8 @@
   HIST.forEach(function (j) { j.kind = /extract/i.test(j.name) ? 'semantic' : /rebuild/i.test(j.name) ? 'index' : 'ingest'; if (j.kind === 'semantic') j.layer = 'sem'; });
   HIST.splice(1, 0, { id: 'JOB-1285', name: 'Indexing & lexical graph · 6 documents', kind: 'index', layer: 'lex', st: 'Completed', n: 6, ok: 6, start: ago(1400), dur: '3m 12s', by: 'nl' });
   DOCS.credit.forEach(function (d) { if (['d21', 'd22', 'd23', 'd24'].indexOf(d.id) !== -1) d.status = 'Review'; });
+  /* the upload whose 4 documents still wait for chunk review */
+  HIST.splice(1, 0, { id: 'JOB-1286', name: 'Manual Upload · 4 documents', kind: 'ingest', trig: 'Manual Upload', st: 'Completed', n: 4, ok: 4, start: ago(300), dur: '1m 52s', by: 'nl', wait: 'chunks', docs: DOCS.credit.filter(function (d) { return ['d21', 'd22', 'd23', 'd24'].indexOf(d.id) !== -1; }).map(function (d) { return [d.name, 'Done']; }) });
 
   /* ---------- evaluation metrics per API: a run passes when every required metric meets its threshold ---------- */
   var METRICS = {
