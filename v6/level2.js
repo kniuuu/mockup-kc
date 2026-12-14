@@ -3,7 +3,8 @@
   var D = window.ECP, U = window.UI, I = U.I, esc = U.esc;
   var PAGER = window.PAGER;
   function docs(k) { return D.DOCS[k.id] || (D.DOCS[k.id] = []); }
-  function canEdit(k) { return k.role === 'Owner' || k.role === 'Collaborator'; }
+  /* Workspace member (no direct grant) of a Workspace KB: edits only when the workspace permission is Can edit */
+  function canEdit(k) { return k.role === 'Owner' || k.role === 'Collaborator' || (k.role === 'Workspace' && k.genPerm === 'edit'); }
   function head(t, p, acts) { return '<div class="page-h"><div><h1 style="font-size:19px">' + t + '</h1>' + (p ? '<p>' + p + '</p>' : '') + '</div>' + (acts ? '<div class="acts">' + acts + '</div>' : '') + '</div>'; }
   function unpub(k) { return D.CLOG.filter(function (c) { return c.v === 'Unpublished' && (c.kb ? c.kb === k.id : k.id === 'credit'); }); }
   function bump(v) { var m = /v(\d+)(?:\.(\d+))?/.exec(v || 'v0'); return +m[1] === 0 ? 'v1.0' : 'v' + m[1] + '.' + ((+m[2] || 0) + 1); }
@@ -500,6 +501,8 @@
     D.JOBS.unshift(j); return j;
   }
   var STEPS = ['Queued', 'Parsing', 'Chunking', 'Extracting', 'Done'];
+  /* jobs of one KB run one at a time, first created first run; jobs of different KBs run in parallel. 0 = running, N = Nth in the queue */
+  function qPos(j) { var kb = j.kb || 'credit'; return D.JOBS.filter(function (x) { return (x.kb || 'credit') === kb; }).sort(function (a, b) { return new Date(a.start) - new Date(b.start) || (a.id < b.id ? -1 : 1); }).indexOf(j); }
   /* what happens when a job finishes: the next step waits for the user */
   function finish(j) {
     var kid = j.kb || 'credit', names = j.docs.map(function (x) { return x[0]; }), n = names.length, G = D.KG;
@@ -522,6 +525,7 @@
   }
   setInterval(function () {
     D.JOBS.slice().forEach(function (j) {
+      if (qPos(j) > 0) return;
       j.prog = Math.min(100, j.prog + 4);
       var n = j.docs.length;
       j.docs.forEach(function (d, i) { var p = j.prog / 100 * n - i; d[1] = p >= 1 ? 'Done' : p > .66 ? 'Extracting' : p > .33 ? 'Chunking' : p > 0 ? 'Parsing' : 'Queued'; });
@@ -772,7 +776,7 @@
   /* ---------- Construction: processing runs (jobs) and the files in each run ---------- */
   var CTAB = 'running', CF = { q: '', st: '', from: '', to: '' }, CEXP = {};
   var CERR = ['Timed out while creating embeddings', 'OCR failed: blurry scan', 'File is corrupted', 'File is larger than 50 MB'];
-  var CST = { Review: 'Waiting for review', Completed: 'Completed', Failed: 'Failed', Partial: 'Partially failed', Cancelled: 'Cancelled', Running: 'Running' };
+  var CST = { Queued: 'Queued to run', Review: 'Waiting for review', Completed: 'Completed', Failed: 'Failed', Partial: 'Partially failed', Cancelled: 'Cancelled', Running: 'Running' };
   function trigOf(j) { var n = j.name.toLowerCase(); return n.indexOf('sync') !== -1 ? 'Sync' : n.indexOf('upload') !== -1 ? 'Upload' : n.indexOf('reprocess') !== -1 || n.indexOf('re-extract') !== -1 ? 'Reprocess' : j.trig || 'Manual'; }
   function jobFiles(k, j, running) {
     var ds = docs(k), list = j.docs || ds.slice(0, j.n).map(function (d, i) { return [d.name, i < j.ok ? 'Done' : j.st === 'Cancelled' ? 'Cancelled' : 'Failed']; });
@@ -811,8 +815,9 @@
       if (fs.some(function (f) { return f.wait; })) st = 'Review';
       else if (!running && j.st === 'Completed' && fs.some(function (f) { return f.ps === 'Processing'; })) st = 'Running';
     }
+    var qp = running ? qPos(j) : 0; if (qp > 0) { st = 'Queued'; prog = 0; }
     var mins = running ? Math.max(1, Math.round((D.NOW - new Date(j.start)) / 60000)) + ' min' : j.dur;
-    return { j: j, fs: fs, done: done, failed: failed, st: st, prog: prog, dur: mins, trig: trigOf(j), running: running };
+    return { j: j, fs: fs, done: done, failed: failed, st: st, prog: prog, dur: mins, trig: trigOf(j), running: running, qp: qp };
   }
   function fileRows(k, x, ed) {
     return x.fs.map(function (f) {
@@ -830,7 +835,7 @@
     var h = head('Construction', 'Each run parses, chunks and extracts knowledge from documents. Follow running jobs and review past runs.') +
       '<section class="panel"><div class="tabs" role="tablist" style="padding:0 18px"><button type="button" role="tab" data-ct="running" aria-selected="' + (CTAB === 'running') + '">Running <span class="cnt-chip" data-crn>' + L0.run.length + '</span></button><button type="button" role="tab" data-ct="history" aria-selected="' + (CTAB === 'history') + '">History <span class="cnt-chip" data-chn>' + L0.hist.length + '</span></button></div>' +
       '<div class="toolbar" style="padding:12px 18px"><label class="search"><span class="sr">Job ID</span>' + I('search') + '<input class="inp" id="cj-q" placeholder="Search by Job ID" value="' + esc(CF.q) + '"></label>' +
-      '<select class="sel" id="cj-st" aria-label="Status"><option value="">All statuses</option>' + ['Running', 'Completed', 'Partial', 'Failed', 'Cancelled'].map(function (s) { return '<option value="' + s + '"' + (CF.st === s ? ' selected' : '') + '>' + CST[s] + '</option>'; }).join('') + '</select>' +
+      '<select class="sel" id="cj-st" aria-label="Status"><option value="">All statuses</option>' + ['Queued', 'Running', 'Completed', 'Partial', 'Failed', 'Cancelled'].map(function (s) { return '<option value="' + s + '"' + (CF.st === s ? ' selected' : '') + '>' + CST[s] + '</option>'; }).join('') + '</select>' +
       '<div class="drange" role="group" aria-label="Run time"><span class="xs muted">Run time</span><input class="inp" type="date" id="cj-from" aria-label="Started from" value="' + CF.from + '"><span class="faint">–</span><input class="inp" type="date" id="cj-to" aria-label="Started to" value="' + CF.to + '"></div>' +
       '<button type="button" class="btn btn-g btn-sm" data-cjclear>Clear filters</button></div><div data-cbody></div></section>';
     return { html: h, mount: function (root) {
@@ -849,7 +854,7 @@
           return '<tr class="jrow click' + (open ? ' is-open' : '') + '" data-jgo="' + x.j.id.replace('JOB-', '') + '"><td style="white-space:nowrap"><button type="button" class="btn btn-g btn-i btn-sm" data-jx="' + x.j.id + '" aria-expanded="' + !!open + '" aria-label="Show files of ' + x.j.id + '">' + I(open ? 'chevd' : 'chevr') + '</button><a class="lnk mono" href="#kb-' + k.id + '-job-' + x.j.id.replace('JOB-', '') + '">#' + x.j.id.replace('JOB-', '') + '</a></td>' +
             '<td><div>' + (KINDS[x.j.kind] || KINDS.ingest).n + ' <span class="xs faint">· ' + x.trig + '</span></div><div class="xs faint trunc" style="max-width:240px">' + esc(x.j.name) + '</div></td>' +
             '<td><div class="bar ' + (x.st === 'Review' ? 'warn' : x.running || x.st === 'Running' ? 'info' : x.failed ? 'err' : 'ok') + '"><i style="width:' + x.prog + '%"></i></div></td>' +
-            '<td>' + U.st(x.st, CST[x.st]) + (x.failed ? '<div class="xs" style="color:var(--err);margin-top:2px">' + x.failed + ' file' + (x.failed > 1 ? 's' : '') + ' failed</div>' : '') + '</td>' +
+            '<td>' + U.st(x.st, CST[x.st]) + (x.qp ? '<div class="xs faint" style="margin-top:2px">Position ' + x.qp + ' in queue</div>' : '') + (x.failed ? '<div class="xs" style="color:var(--err);margin-top:2px">' + x.failed + ' file' + (x.failed > 1 ? 's' : '') + ' failed</div>' : '') + '</td>' +
             '<td class="tnum">' + x.done + ' / ' + x.fs.length + ' files</td><td class="tnum" style="white-space:nowrap"><div>' + window.UPF(x.j.start) + '</div><div class="xs faint">' + x.dur + '</div></td>' +
             '<td class="act">' + (ed && x.running ? '<button type="button" class="btn btn-sm" data-jcancel="' + x.j.id + '">' + I('x') + 'Cancel</button>' : ed && x.failed ? '<button type="button" class="btn btn-sm" data-jrerun="' + x.j.id + '">' + I('refresh') + 'Rerun</button>' : '') + '</td></tr>' +
             (open ? '<tr class="jsub"><td colspan="7"><div class="jfiles">' + fileRows(k, x, ed) + '</div></td></tr>' : '');
@@ -927,7 +932,7 @@
           (ed && x.running ? '<button type="button" class="btn" data-jvcancel>' + I('x') + 'Cancel job</button>' : '') + (ed && x.failed && !x.running ? '<button type="button" class="btn btn-p" data-jvrerun>' + I('refresh') + 'Rerun ' + x.failed + ' failed file' + (x.failed > 1 ? 's' : '') + '</button>' : '') + '</div></div>' +
           '<section class="panel jsum"><div><span class="xs faint">Job ID</span><b class="mono">' + x.j.id + '</b></div><div><span class="xs faint">Pipeline</span><b>' + (KINDS[x.j.kind] || KINDS.ingest).n + '</b><span class="xs faint">' + x.trig + '</span></div><div><span class="xs faint">Knowledge Base</span><b class="trunc">' + esc(k.name) + '</b></div><div><span class="xs faint">Start</span><b class="tnum">' + window.UPF(x.j.start) + '</b><span class="xs faint">' + esc(U.user(x.j.by).name) + ' · ' + x.dur + '</span></div>' +
           '<div class="jsum-p"><span class="xs faint">Progress</span><div class="row" style="gap:10px"><div class="bar ' + (x.st === 'Review' ? 'warn' : x.running || x.st === 'Running' ? 'info' : x.failed ? 'err' : 'ok') + ' grow"><i style="width:' + x.prog + '%"></i></div><b class="tnum sm">' + x.done + ' / ' + x.fs.length + ' files</b></div></div>' +
-          '<div><span class="xs faint">Status</span>' + U.st(x.st, CST[x.st]) + (x.failed ? '<span class="xs" style="color:var(--err)">' + x.failed + ' file' + (x.failed > 1 ? 's' : '') + ' failed</span>' : '') + '</div></section>' +
+          '<div><span class="xs faint">Status</span>' + U.st(x.st, CST[x.st]) + (x.qp ? '<span class="xs faint">Position ' + x.qp + ' in queue</span>' : '') + (x.failed ? '<span class="xs" style="color:var(--err)">' + x.failed + ' file' + (x.failed > 1 ? 's' : '') + ' failed</span>' : '') + '</div></section>' +
           (x.j.note ? '<div class="panel row" style="padding:10px 14px;background:var(--warn-soft);border-color:transparent;color:var(--warn)">' + I('alert') + '<span class="sm grow" style="color:var(--fg)">' + esc(x.j.note) + '</span></div>' : '');
       }
       function table(x, all) {

@@ -143,6 +143,8 @@
 "can open this Knowledge Base and all its documents.": "có thể mở Knowledge Base này và toàn bộ tài liệu.",
 "Only the people and agents you add can open this Knowledge Base.": "Chỉ người dùng và agent bạn thêm mới mở được Knowledge Base này.",
 "You can change this later in Share.": "Bạn có thể đổi sau trong Chia sẻ.",
+"You can change this later in Edit information.": "Bạn có thể đổi sau trong Sửa thông tin.",
+"People added individually keep the higher of the two permissions.": "Người được thêm riêng giữ quyền cao hơn trong hai quyền.",
 "Create": "Tạo",
 "Give the Knowledge Base a name.": "Đặt tên cho Knowledge Base.",
 "No description yet.": "Chưa có mô tả.",
@@ -1319,6 +1321,7 @@
 "Archived": "Đã lưu trữ",
 "Relationship": "Quan hệ",
 "Queued": "Trong hàng đợi",
+"Queued to run": "Chờ chạy",
 "Manual": "Thủ công",
 "Uploaded": "Đã tải lên",
 "Chunking": "Chia chunk",
@@ -1576,6 +1579,9 @@
 "Empty": "Trống",
 "Can edit": "Có thể chỉnh sửa",
 "Can view": "Có thể xem",
+"Permission for everyone in the workspace": "Quyền của mọi người trong workspace",
+"Everyone in the workspace can open it. Choose Can view or Can edit.": "Mọi người trong workspace đều mở được. Chọn Có thể xem hoặc Có thể chỉnh sửa.",
+"Workspace member": "Thành viên workspace",
 "Agent": "Agent",
 "Agent type": "Loại agent",
 "Agent acting for a user": "Agent đại diện người dùng",
@@ -1933,6 +1939,7 @@
     [/\b(\d[\d.,]*) of (\d[\d.,]*)\b/g, '$1/$2'],
     [/\bLast (\d+) days\b/g, '$1 ngày qua'],
     [/\b(\d+) (?:pages)\b/g, '$1 trang'],
+    [/\bPosition (\d+) in queue\b/g, 'Thứ $1 trong hàng đợi'],
     [/\b([A-Z]{3,4}) file\b/g, 'tệp $1']
   ];
   function tr(s) {
