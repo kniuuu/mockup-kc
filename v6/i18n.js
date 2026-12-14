@@ -1321,6 +1321,7 @@
 "Archived": "Đã lưu trữ",
 "Relationship": "Quan hệ",
 "Queued": "Trong hàng đợi",
+"Queued to run": "Chờ chạy",
 "Manual": "Thủ công",
 "Uploaded": "Đã tải lên",
 "Chunking": "Chia chunk",
@@ -1906,6 +1907,7 @@
     [/\b(\d[\d.,]*) of (\d[\d.,]*)\b/g, '$1/$2'],
     [/\bLast (\d+) days\b/g, '$1 ngày qua'],
     [/\b(\d+) (?:pages)\b/g, '$1 trang'],
+    [/\bPosition (\d+) in queue\b/g, 'Thứ $1 trong hàng đợi'],
     [/\b([A-Z]{3,4}) file\b/g, 'tệp $1']
   ];
   function tr(s) {
