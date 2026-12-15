@@ -406,6 +406,7 @@
           return '<div class="upd upd-docs"><button type="button" class="sel sel-sm upd-btn" data-rdocs="' + x.id + '" aria-haspopup="listbox" aria-expanded="false">' + val + '</button></div>';
         }
         function cfg(x) {
+          if (x.err && x.same && x.err === x.block) return '<div class="xs upf-n" style="color:var(--err)">' + I('alert') + '<span>There is already a file <button type="button" class="lnk upf-lb" data-upgo="doc-' + x.same.id + '">' + esc(x.same.name) + (x.sameUnpub ? '' : ' ' + esc(x.same.ver)) + '</button> ' + (x.sameUnpub ? 'with the same content that is not published yet.' : 'with the same content that is already published.') + ' Please check again.</span></div>';
           if (x.err) return '<div class="xs upf-n" style="color:var(--err)">' + I('alert') + '<span>' + esc(x.err) + '</span></div>';
           if (x.scan) return '<div class="upf-c"><span class="xs faint upf-scan">' + I('clock') + 'Checking for duplicates…</span></div>';
           if (x.pend) { var pn = x.pend.id ? x.pend.id.replace('JOB-', '') : '', pin = pn ? ' in Job #' + pn : '';
@@ -447,7 +448,7 @@
             setTimeout(function () { var dupD = findDup(k, f.name.replace(/\.[^.]+$/, '')); x.scan = false; x.dup = dupD;
               /* same content (hash), whatever the name: rejected, published or not */
               var same = dupD && sameContent(f, dupD) ? dupD : docs(k).filter(function (d) { return sameContent(f, d); })[0];
-              if (same) { x.dup = null; x.block = busyJob(k, same) || same.status === 'Review' || apprUnpub(k, same) ? 'Identical to unpublished ' + same.name + ', no need to upload.' : 'Identical to ' + same.name + ' ' + same.ver + ', no need to upload.'; }
+              if (same) { x.dup = null; x.same = same; x.sameUnpub = !!(busyJob(k, same) || same.status === 'Review' || apprUnpub(k, same)); x.block = 'Same content as ' + same.name; }
               else if (dupD) { var bj = busyJob(k, dupD); if (bj) x.pend = { id: bj.id, busy: bj }; else if (dupD.status === 'Review') x.pend = pendJob(k, dupD) || { id: '' }; else if (apprUnpub(k, dupD)) x.pend = { id: '', apr: true }; if (x.pend) x.mode = 'rep'; }
               if (sc.isConnected) list(); }, 700);
           });
