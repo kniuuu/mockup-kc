@@ -1322,6 +1322,26 @@
 "Relationship": "Quan hệ",
 "Queued": "Trong hàng đợi",
 "Queued to run": "Chờ chạy",
+"Approved, waiting for KB publish": "Đã duyệt, chờ xuất bản KB",
+"This document is being processed in": "Tài liệu này đang được xử lý ở",
+"Waiting for chunk review in": "Đang chờ duyệt chunk ở",
+"The existing document will be marked as Expired from the selected date.": "Văn bản hiện có sẽ chuyển sang Hết hiệu lực theo ngày được chọn.",
+"Stop processing the current version, use this file": "Dừng xử lý bản cũ, dùng tệp này",
+"Keep the version being processed, skip this file": "Giữ bản đang xử lý, bỏ tệp này",
+"Cancel the version waiting for review, use this file": "Huỷ bản đang chờ duyệt, dùng tệp này",
+"Keep the version waiting for review, skip this file": "Giữ bản đang chờ duyệt, bỏ tệp này",
+"Discard the approved version, use this file": "Huỷ bản đã duyệt, dùng tệp này",
+"Keep the approved version, skip this file": "Giữ bản đã duyệt, bỏ tệp này",
+"This document is being processed": "Tài liệu này đang được xử lý",
+"There is already a file": "Hiện đã có tệp",
+"with the same content that is not published yet.": "cùng nội dung chưa xuất bản,",
+"with the same content that is already published.": "cùng nội dung đã xuất bản,",
+"Please check again.": "vui lòng kiểm tra lại.",
+"(processing or waiting for review)": "(đang xử lý hoặc chờ duyệt)",
+"Replace all": "Thay tất cả",
+"Skip all": "Bỏ qua tất cả",
+"Waiting for chunk review": "Đang chờ duyệt chunk",
+"This file won't be uploaded.": "Tệp này sẽ không được tải lên.",
 "Manual": "Thủ công",
 "Uploaded": "Đã tải lên",
 "Chunking": "Chia chunk",
@@ -1847,7 +1867,6 @@
 "Amended articles": "Điều được sửa",
 "Remove link": "Bỏ liên kết",
 "Suggested by AI from the document text": "AI gợi ý từ nội dung văn bản",
-"Reading the document…": "Đang đọc văn bản…",
 "Matches": "Trùng với",
 "Upload as": "Tải lên dưới dạng",
 "New version": "Phiên bản mới",
@@ -1882,7 +1901,6 @@
 "Clear all": "Xóa tất cả",
 "Use Knowledge Base metadata": "Dùng metadata của Knowledge Base",
 "Upload as new document": "Tải lên thành tài liệu mới",
-"Suggested by AI. Check before you upload.": "AI gợi ý. Kiểm tra trước khi tải lên.",
 "The existing document will be marked as Expired after the replacement is successfully uploaded.": "Văn bản hiện có sẽ chuyển sang Hết hiệu lực sau khi văn bản thay thế được tải lên thành công.",
 "The selected document will be marked as Expired after the abolishment is successfully processed.": "Văn bản được chọn sẽ chuyển sang Hết hiệu lực sau khi việc bãi bỏ được xử lý thành công.",
 "PDF, DOCX, PPTX, XLSX, TXT · Up to 50 MB per file": "PDF, DOCX, PPTX, XLSX, TXT · Tối đa 50 MB/tệp",
@@ -1899,10 +1917,9 @@
 "old document will expire when the new one takes effect.": "văn bản cũ sẽ hết hiệu lực khi văn bản mới có hiệu lực.",
 "old documents will expire when the new one takes effect.": "văn bản cũ sẽ hết hiệu lực khi văn bản mới có hiệu lực.",
 "New file": "Tệp mới",
-"The existing document will be marked as Expired when the Knowledge Base is published. You can set another date in that document's metadata.": "Văn bản hiện có sẽ chuyển sang Hết hiệu lực khi xuất bản Knowledge Base. Có thể đặt ngày khác ở Metadata của văn bản đó.",
 "The selected document will be marked as Expired when the Knowledge Base is published. You can set another date in that document's metadata.": "Văn bản được chọn sẽ chuyển sang Hết hiệu lực khi xuất bản Knowledge Base. Có thể đặt ngày khác ở Metadata của văn bản đó.",
-"PDF, DOCX, JPG, JPEG, PNG · PDF up to 50 MB, DOCX 25 MB, images 20 MB per file": "PDF, DOCX, JPG, JPEG, PNG · PDF tối đa 50 MB, DOCX 25 MB, ảnh 20 MB/tệp",
-"Unsupported format. Only PDF, DOCX, JPG, JPEG and PNG are accepted": "Định dạng không hỗ trợ. Chỉ nhận PDF, DOCX, JPG, JPEG, PNG",
+"PDF up to 50 MB, DOCX and XLSX up to 25 MB, MD up to 5 MB, JPG, JPEG and PNG up to 20 MB per file": "PDF tối đa 50 MB, DOCX và XLSX tối đa 25 MB, MD tối đa 5 MB, JPG, JPEG và PNG tối đa 20 MB mỗi tệp",
+"Unsupported format. Only PDF, DOCX, XLSX, MD, JPG, JPEG and PNG are accepted": "Định dạng không hỗ trợ. Chỉ nhận PDF, DOCX, XLSX, MD, JPG, JPEG, PNG",
 "Empty file (0 KB)": "Tệp rỗng (0 KB)",
 "Exceeds": "Vượt",
 "MB per file": "MB/tệp",
@@ -1910,10 +1927,12 @@
 "MB per upload; this file won't be uploaded": "MB/lượt, tệp này không được tải",
 "Choose at least one valid file": "Chọn ít nhất 1 tệp hợp lệ",
 "Select related documents for": "Chọn văn bản liên quan cho",
+"Enter the expiry date for": "Nhập ngày hết hiệu lực cho",
+"Checking for duplicates…": "Đang kiểm tra trùng lặp…",
 "files received for": "tệp đã nhận cho",
 "was created.": "đã được tạo.",
-"old document will expire when the Knowledge Base is published.": "văn bản cũ sẽ hết hiệu lực khi xuất bản Knowledge Base.",
-"old documents will expire when the Knowledge Base is published.": "văn bản cũ sẽ hết hiệu lực khi xuất bản Knowledge Base.",
+"old document will be marked as Hết hiệu lực as scheduled.": "văn bản cũ sẽ chuyển Hết hiệu lực theo lịch.",
+"old documents will be marked as Hết hiệu lực as scheduled.": "văn bản cũ sẽ chuyển Hết hiệu lực theo lịch.",
 "View progress": "Xem tiến độ xử lý",
 "Manual Upload": "Manual Upload",
 "Set date": "Đặt ngày",
@@ -1940,6 +1959,10 @@
     [/\bLast (\d+) days\b/g, '$1 ngày qua'],
     [/\b(\d+) (?:pages)\b/g, '$1 trang'],
     [/\bPosition (\d+) in queue\b/g, 'Thứ $1 trong hàng đợi'],
+    [/\bin Job #(\d+)/g, 'ở Job #$1'],
+    [/\bReplaced by Job #(\d+)/g, 'Đã thay bằng Job #$1'],
+    [/\b(\d+) files are not finished yet/g, '$1 tệp chưa xử lý xong'],
+    [/\b(\d+) files? will replace the unfinished version/g, '$1 tệp sẽ thay bản chưa hoàn tất'],
     [/\b([A-Z]{3,4}) file\b/g, 'tệp $1']
   ];
   function tr(s) {
@@ -1949,7 +1972,7 @@
   }
   window.T = tr;
   var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, CODE: 1, PRE: 1 };
-  var ATTRS = ['placeholder', 'title', 'aria-label'];
+  var ATTRS = ['placeholder', 'title', 'aria-label', 'data-tip'];
   function skip(el) { return !el || SKIP[el.nodeName] || (el.closest && el.closest('[contenteditable],[data-noi18n],.code,pre')); }
   function text(n) { if (skip(n.parentNode)) return; var v = n.nodeValue, t = tr(v); if (t !== v) n.nodeValue = t; }
   function attrs(el) { if (el.closest && el.closest('[data-noi18n]')) return; for (var i = 0; i < ATTRS.length; i++) { var v = el.getAttribute(ATTRS[i]); if (v) { var t = tr(v); if (t !== v) el.setAttribute(ATTRS[i], t); } } }

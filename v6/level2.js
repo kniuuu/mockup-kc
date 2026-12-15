@@ -315,30 +315,20 @@
   var REL = { replaces: 'Replace', amends: 'Amend', supplements: 'Supplement', guides: 'Guide', based_on: 'Reference', repeals: 'Abolish', annex_of: 'Annex of' };
   var REL_IN = { replaces: 'Replaced by', amends: 'Amended by', supplements: 'Supplemented by', guides: 'Guided by', based_on: 'Referenced by', repeals: 'Abolished by', annex_of: 'Has annex' };
   var REL_END = { replaces: 1, repeals: 1 };
-  var REL_NOTE = { replaces: 'The existing document will be marked as Expired when the Knowledge Base is published. You can set another date in that document\'s metadata.', repeals: 'The selected document will be marked as Expired when the Knowledge Base is published. You can set another date in that document\'s metadata.' };
+  var REL_NOTE = { replaces: 'The existing document will be marked as Expired from the selected date.', repeals: 'The selected document will be marked as Expired when the Knowledge Base is published. You can set another date in that document\'s metadata.' };
   /* accepted formats and limits (read from configuration in the product) */
-  var UPMB = { PDF: 50, DOCX: 25, JPG: 20, JPEG: 20, PNG: 20 }, UPMAXN = 20, UPMAXMB = 200;
+  var UPMB = { PDF: 50, DOCX: 25, XLSX: 25, MD: 5, JPG: 20, JPEG: 20, PNG: 20 }, UPMAXN = 20, UPMAXMB = 200;
   function docById(k, id) { return docs(k).filter(function (d) { return d.id === id; })[0]; }
   function relLink(k, d) { return d ? '<a class="lnk" href="#kb-' + k.id + '-doc-' + d.id + '">' + esc(d.name) + '</a>' : ''; }
-  /* mock AI: matches the file name against the documents of the KB; returns a relationship type and related documents */
-  function suggestRel(k, base) {
-    var ds = docs(k), low = base.toLowerCase();
-    var dup = ds.filter(function (d) { return d.name.toLowerCase() === low; })[0];
-    if (dup) return { dup: dup, t: '', to: [] };
-    function words(s) { return s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(function (w) { return w.length > 2; }); }
-    var ws = words(base), best = null, top = 2;
-    ds.forEach(function (d) { var n = words(d.name).filter(function (w) { return ws.indexOf(w) !== -1; }).length; if (n > top) { top = n; best = d; } });
-    if (!best) return { t: '', to: [] };
-    var t = /sửa đổi/i.test(base) ? 'amends' : /bãi bỏ|thu hồi/i.test(base) ? 'repeals' : /bổ sung/i.test(base) ? 'supplements' : /^hướng dẫn/i.test(base) ? 'guides' : /phụ lục/i.test(base) ? 'annex_of' : low.indexOf(best.name.toLowerCase()) === 0 ? 'replaces' : '';
-    return { t: t, to: t ? [best.id] : [], art: (/điều\s*\d+/i.exec(base) || [''])[0] };
-  }
+  /* duplicate check by name (the real check also uses the document number); the user picks relationships by hand */
+  function findDup(k, base) { var low = base.toLowerCase(); return docs(k).filter(function (d) { return d.name.toLowerCase() === low; })[0]; }
   function applyRel(k, d, l) {
     var o = docById(k, l.to); if (!o) return 0;
     (d.links = d.links || []).push({ t: l.t, to: o.id, art: l.art });
     (o.inl = o.inl || []).push({ t: l.t, from: d.id, art: l.art });
     D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Added', obj: 'Relationship', target: d.name + ' — ' + l.t + ' → ' + o.name, v: 'Unpublished' });
     (o.vlog = o.vlog || []).unshift({ at: D.NOW.toISOString(), by: D.ME, txt: REL_IN[l.t] + ' ' + d.name });
-    if (REL_END[l.t] && o.active) { o.endAt = { t: l.t, by: d.id, date: '', at: D.NOW.toISOString(), who: D.ME }; return 1; }
+    if (REL_END[l.t] && o.active) { o.endAt = { t: l.t, by: d.id, date: l.date || '', at: D.NOW.toISOString(), who: D.ME }; return 1; }
     return 0;
   }
   /* Replace / Abolish: B stays Hiệu lực until A takes effect — on A's effective date, or at the next KB publish when A has none */
@@ -351,23 +341,40 @@
       D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Updated', obj: 'Document', target: o.name + ': Hết hiệu lực', v: 'Unpublished' });
     });
   }
-  var SAMPLES = { credit: [['Quyết định sửa đổi Điều 8 Quy định cấp tín dụng đối với KHDN.pdf', 420000], ['Mẫu tờ trình đề xuất hạn mức 2027.docx', 180000], ['Quy định cấp tín dụng đối với KHDN.pdf', 2400000], ['Biên bản họp Hội đồng tín dụng tháng 11.pdf', 310000], ['Bảng tính hạn mức.xlsx', 95000]] };
+  var SAMPLES = { credit: [['Quyết định sửa đổi Điều 8 Quy định cấp tín dụng đối với KHDN.pdf', 420000], ['Mẫu tờ trình đề xuất hạn mức 2027.docx', 180000], ['Quy định cấp tín dụng đối với KHDN.pdf', 2400000], ['Biên bản họp Hội đồng tín dụng tháng 11.pdf', 310000], ['Bảng tính hạn mức.xlsx', 95000], ['Ghi chú họp tín dụng.md', 12000], ['Slide đào tạo tín dụng.pptx', 3200000], ['Biểu phí dịch vụ tín dụng KHDN.pdf', 1760 * 1024], ['Mẫu hợp đồng tín dụng hạn mức.pdf', 2100000], ['Câu hỏi thường gặp về thẩm định SME.pdf', 2300000], ['Quy định bảo lãnh ngân hàng.pdf', 900000], ['Mẫu tờ trình đề xuất hạn mức.docx', 220 * 1024], ['Hướng dẫn thẩm định hồ sơ vay vốn lưu động - bản sao.docx', 640 * 1024], ['Quy trình tái thẩm định định kỳ.pdf', 1300000], ['Biểu phí tín dụng KHDN 2027.pdf', 1760 * 1024], ['Thông tư 39/2016/TT-NHNN.pdf', 950000]] };
+  /* a matching document that is in a running or queued job: the new file can replace it there */
+  function busyJob(k, d) { return D.JOBS.filter(function (j) { return (j.kb || 'credit') === k.id && j.docs.some(function (x) { return x[0] === d.name; }); })[0]; }
+  /* the finished ingest job whose chunks for this document still wait for review */
+  function pendJob(k, d) { return D.HIST.filter(function (j) { return (j.kb || 'credit') === k.id && j.kind === 'ingest' && jobFiles(k, j, false).some(function (f) { return f.name === d.name && f.wait === 'chunks'; }); })[0]; }
+  /* mock: the real check compares a hash of the content; here the same size counts as the same content */
+  function sameContent(f, d) { return /KB$/.test(d.size) && Math.round(f.size / 1024) === parseInt(d.size, 10); }
+  /* reviewed and approved, but the Knowledge Base version that holds it is not published yet */
+  function apprUnpub(k, d) { return d.status === 'Published' && !d.draft && D.CLOG.some(function (c) { return c.v === 'Unpublished' && (c.kb || 'credit') === k.id && c.obj === 'Document' && (c.act === 'Uploaded' || c.act === 'Updated') && (c.target || '').indexOf(d.name) === 0; }); }
   function upload(k) {
     var files = [], sid = 0, pop = null;
     function kb(n) { return n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
     function ext(f) { return (f.name.split('.').pop() || 'pdf').toUpperCase(); }
     function byId(id) { return files.filter(function (x) { return x.id === +id; })[0]; }
-    U.modal({ wide: true, title: 'Upload documents', sub: 'PDF, DOCX, JPG, JPEG, PNG · PDF up to 50 MB, DOCX 25 MB, images 20 MB per file', body:
-      '<label class="upz" for="up-f" data-drop><span class="upz-i">' + I('upload') + '</span><span class="upz-t"><b class="sm">Drag and drop files here</b></span><span class="btn btn-sm">Choose files</span></label><input type="file" id="up-f" multiple class="sr" accept=".pdf,.docx,.jpg,.jpeg,.png">' +
+    U.modal({ wide: true, title: 'Upload documents', sub: 'PDF up to 50 MB, DOCX and XLSX up to 25 MB, MD up to 5 MB, JPG, JPEG and PNG up to 20 MB per file', body:
+      '<label class="upz" for="up-f" data-drop><span class="upz-i">' + I('upload') + '</span><span class="upz-t"><b class="sm">Drag and drop files here</b></span><span class="btn btn-sm">Choose files</span></label><input type="file" id="up-f" multiple class="sr" accept=".pdf,.docx,.xlsx,.md,.jpg,.jpeg,.png">' +
       '<div data-up-list></div>',
       buttons: [{ label: 'Cancel' }, { label: 'Upload', cls: 'btn-p', fn: function () {
-        var ok = files.filter(function (x) { return !x.err; }); /* x.err is set by check() each time the list renders */
+        var ok = files.filter(function (x) { return !x.err && !(x.pend && x.mode === 'skip'); }); /* x.err is set by check() each time the list renders */
         if (!ok.length) { U.toast('Choose at least one valid file'); return false; }
         var miss = ok.filter(function (x) { return x.t && !x.to.length && !(x.dup && x.mode === 'ver'); })[0];
         if (miss) { U.toast('Select related documents for ' + miss.f.name); return false; }
+        var nodate = ok.filter(function (x) { return x.t === 'replaces' && x.to.length && !x.end && !(x.dup && x.mode === 'ver'); })[0];
+        if (nodate) { U.toast('Enter the expiry date for ' + nodate.f.name); return false; }
         var ds = docs(k), names = [], ended = 0;
+        var repl = [];
         ok.forEach(function (x, i) {
           var base = x.f.name.replace(/\.[^.]+$/, '');
+          if (x.pend) { /* replace the unfinished version (still processing, queued or waiting for chunk review): same version number, the old job shows it as replaced */
+            var dp = x.dup; dp.status = 'Processing'; dp.updated = D.NOW.toISOString(); dp.by = D.ME; dp.repl = { from: x.pend.id }; repl.push(dp); names.push(dp.name);
+            if (x.pend.busy) { var bjd = x.pend.busy.docs.filter(function (y) { return y[0] === dp.name; })[0]; if (bjd) bjd[1] = 'Cancelled'; }
+            D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Uploaded', obj: 'Document', target: dp.name + ' · ' + dp.ver + ' (replaces the unfinished version)', v: 'Unpublished' });
+            return;
+          }
           if (x.dup && x.mode === 'ver') {
             var d = x.dup; d.ver = 'v' + ((parseInt(d.ver.replace(/\D/g, ''), 10) || 0) + 1); d.status = 'Processing'; d.updated = D.NOW.toISOString(); d.by = D.ME; names.push(d.name);
             D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Uploaded', obj: 'Document', target: d.name + ' · ' + d.ver, v: 'Unpublished' });
@@ -375,63 +382,78 @@
           }
           var nd = { id: 'u' + Date.now() % 100000 + i, name: base, type: ext(x.f), pages: 1 + Math.round(x.f.size / 40000), src: 'Upload', status: 'Processing', ver: 'v1', updated: D.NOW.toISOString(), by: D.ME, chunks: 0, size: kb(x.f.size), active: true };
           ds.unshift(nd); names.push(base);
-          if (x.t) x.to.forEach(function (id) { ended += applyRel(k, nd, { t: x.t, to: id, art: x.t === 'amends' ? x.art : '' }); });
+          if (x.t) x.to.forEach(function (id) { ended += applyRel(k, nd, { t: x.t, to: id, art: '', date: x.t === 'replaces' ? x.end : '' }); });
         });
         k.docs = ds.length; k.fresh = false;
         D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Uploaded', obj: 'Document', target: ok.length + ' files', v: 'Unpublished' });
         var job = startJob(k, 'Manual Upload · ' + ok.length + ' document' + (ok.length > 1 ? 's' : ''), names, 'Manual Upload');
-        U.toast(ok.length + ' files received for ' + k.name + '. Transformation Job #' + job.id + ' was created.' + (ended ? ' ' + ended + ' old document' + (ended > 1 ? 's' : '') + ' will expire when the Knowledge Base is published.' : ''), ['View progress', 'kb-' + k.id + '-construction']); APP.rerender();
+        repl.forEach(function (d) { d.repl.to = job.id; var bj = D.JOBS.filter(function (y) { return y.id === d.repl.from; })[0]; if (bj) bj.docs.forEach(function (y) { if (y[0] === d.name) y[2] = 'Replaced by Job #' + job.id.replace('JOB-', ''); }); });
+        U.toast(ok.length + ' files received for ' + k.name + '. Transformation Job #' + job.id + ' was created.' + (ended ? ' ' + ended + ' old document' + (ended > 1 ? 's' : '') + ' will be marked as Hết hiệu lực as scheduled.' : ''), ['View progress', 'kb-' + k.id + '-construction']); APP.rerender();
       } }],
 
-      mount: function (sc) {
+      mount: function (sc, close) {
         var inp = sc.querySelector('#up-f'), drop = sc.querySelector('[data-drop]'), box = sc.querySelector('[data-up-list]'), go = sc.querySelector('.modal-f .btn-p');
         if (SAMPLES[k.id]) drop.insertAdjacentHTML('afterend', '<div class="xs faint upz-s">Mock: <button type="button" class="lnk upf-lb" data-upsample>add sample files</button></div>');
-        var ai = '<span class="upd-ai" title="Suggested by AI. Check before you upload.">' + I('spark') + '</span>';
         /* dropdown 1: relationship type (or, for a matching file, how to upload it) — native select, same style as dropdown 2 */
         function typeDd(x) {
           if (x.newT) return '<label class="upd"><input class="inp inp-sm" data-rnew="' + x.id + '" placeholder="New relationship type" aria-label="New relationship type" maxlength="40"></label>';
-          return '<label class="upd' + (x.aiT ? ' is-ai' : '') + '">' + (x.aiT ? ai : '') + '<select class="sel sel-sm" data-rtype="' + x.id + '" aria-label="Relationship type"><option value="">New file</option>' + Object.keys(REL).map(function (t) { return '<option value="' + t + '"' + (t === x.t ? ' selected' : '') + '>' + esc(REL[t]) + '</option>'; }).join('') + '<option value="__new">+ Add relationship type…</option></select></label>';
+          return '<label class="upd"><select class="sel sel-sm" data-rtype="' + x.id + '" aria-label="Relationship type"><option value="">New file</option>' + Object.keys(REL).map(function (t) { return '<option value="' + t + '"' + (t === x.t ? ' selected' : '') + '>' + esc(REL[t]) + '</option>'; }).join('') + '<option value="__new">+ Add relationship type…</option></select></label>';
         }
         /* dropdown 2: related documents — searchable, multi-select, selections as chips */
         function docDd(x) {
           var ds = x.to.map(function (id) { return docById(k, id); }).filter(Boolean);
           var val = ds.length ? '<span class="upd-chip"><span class="trunc">' + esc(ds[0].name) + '</span><span role="button" tabindex="0" data-rdx="' + x.id + ':' + ds[0].id + '" aria-label="Remove ' + esc(ds[0].name) + '">' + I('x') + '</span></span>' + (ds.length > 1 ? '<span class="upd-more">+' + (ds.length - 1) + '</span>' : '') : '<span class="faint trunc">Search and select related documents</span>';
-          return '<div class="upd upd-docs' + (x.aiD && ds.length ? ' is-ai' : '') + '">' + (x.aiD && ds.length ? ai : '') + '<button type="button" class="sel sel-sm upd-btn" data-rdocs="' + x.id + '" aria-haspopup="listbox" aria-expanded="false">' + val + '</button></div>';
+          return '<div class="upd upd-docs"><button type="button" class="sel sel-sm upd-btn" data-rdocs="' + x.id + '" aria-haspopup="listbox" aria-expanded="false">' + val + '</button></div>';
         }
+        /* links in the dialog open the target screen in a new tab, so the upload in progress is kept */
+        function lk(go, t) { return '<a class="lnk" href="#kb-' + k.id + '-' + go + '" target="_blank" rel="noopener">' + t + '</a>'; }
         function cfg(x) {
+          if (x.err && x.same && x.err === x.block) return '<div class="xs upf-n" style="color:var(--err)">' + I('alert') + '<span>There is already a file ' + lk('doc-' + x.same.id, esc(x.same.name) + (x.sameUnpub ? '' : ' ' + esc(x.same.ver))) + ' ' + (x.sameUnpub ? 'with the same content that is not published yet.' : 'with the same content that is already published.') + ' Please check again.</span></div>';
           if (x.err) return '<div class="xs upf-n" style="color:var(--err)">' + I('alert') + '<span>' + esc(x.err) + '</span></div>';
-          if (x.scan) return '<div class="upf-c"><span class="xs faint upf-scan">' + I('spark') + 'Reading the document…</span></div>';
+          if (x.scan) return '<div class="upf-c"><span class="xs faint upf-scan">' + I('clock') + 'Checking for duplicates…</span></div>';
+          if (x.pend) { var pn = x.pend.id ? x.pend.id.replace('JOB-', '') : '';
+            var opt = x.pend.apr ? ['Discard the approved version, use this file', 'Keep the approved version, skip this file'] : x.pend.busy ? ['Stop processing the current version, use this file', 'Keep the version being processed, skip this file'] : ['Cancel the version waiting for review, use this file', 'Keep the version waiting for review, skip this file'];
+            return '<div class="upf-c"><label class="upd upd-pend"><select class="sel sel-sm" data-umode="' + x.id + '" aria-label="Upload as"><option value="rep"' + (x.mode === 'rep' ? ' selected' : '') + '>' + opt[0] + '</option><option value="skip"' + (x.mode === 'skip' ? ' selected' : '') + '>' + opt[1] + '</option></select></label><span class="xs faint upf-n">' + I('alert') + '<span>' + (x.pend.apr ? lk('doc-' + x.dup.id, 'Approved, waiting for KB publish') : pn ? (x.pend.busy ? 'This document is being processed in ' : 'Waiting for chunk review in ') + lk('job-' + pn, 'Job #' + pn) : lk('content', 'Waiting for chunk review')) + '</span></span></div>'; }
           var nx = x.dup ? 'v' + ((parseInt(x.dup.ver.replace(/\D/g, ''), 10) || 0) + 1) : '';
-          var dup = x.dup ? '<div class="upf-c"><label class="upd"><select class="sel sel-sm" data-umode="' + x.id + '" aria-label="Upload as"><option value="ver"' + (x.mode === 'ver' ? ' selected' : '') + '>New version (' + nx + ')</option><option value="new"' + (x.mode === 'new' ? ' selected' : '') + '>Upload as new document</option></select></label><span class="xs faint upf-n">' + I('alert') + '<span>Matches ' + esc(x.dup.name) + ' ' + esc(x.dup.ver) + '</span></span></div>' : '';
+          var dup = x.dup ? '<div class="upf-c"><label class="upd"><select class="sel sel-sm" data-umode="' + x.id + '" aria-label="Upload as"><option value="ver"' + (x.mode === 'ver' ? ' selected' : '') + '>New version (' + nx + ')</option><option value="new"' + (x.mode === 'new' ? ' selected' : '') + '>Upload as new document</option></select></label><span class="xs faint upf-n">' + I('alert') + '<span>Matches ' + lk('doc-' + x.dup.id, esc(x.dup.name) + ' ' + esc(x.dup.ver)) + '</span></span></div>' : '';
           if (x.dup && x.mode === 'ver') return dup;
-          var note = x.t && REL_NOTE[x.t] && x.to.length ? '<div class="xs faint upf-n">' + I('alert') + '<span>' + REL_NOTE[x.t] + '</span></div>' : '';
+          var note = x.t && x.t !== 'replaces' && REL_NOTE[x.t] && x.to.length ? '<div class="xs faint upf-n">' + I('alert') + '<span>' + REL_NOTE[x.t] + '</span></div>' : '';
           /* "New file" (no relationship type) needs no related document */
-          return dup + '<div class="upf-c">' + typeDd(x) + (x.t ? docDd(x) : '') + '</div>' + note;
+          var end = x.t === 'replaces' && x.to.length ? '<div class="upf-c"><label class="upd upd-end"><span class="xs muted">Expires from <span style="color:var(--err)">*</span></span><span class="tipi" tabindex="0" role="img" aria-label="' + REL_NOTE.replaces + '" data-tip="' + REL_NOTE.replaces + '">' + I('info') + '</span><input type="date" class="inp inp-sm" data-rend="' + x.id + '" value="' + (x.end || '') + '" aria-label="Expires from"></label></div>' : '';
+          return dup + '<div class="upf-c">' + typeDd(x) + (x.t ? docDd(x) : '') + '</div>' + end + note;
         }
         /* checks in order: format, empty, size per format, then files and total size per upload (counted in the order added) */
         function check() {
           var n = 0, tot = 0;
           files.forEach(function (x) {
             var e = ext(x.f), lim = UPMB[e];
-            x.err = !lim ? 'Unsupported format. Only PDF, DOCX, JPG, JPEG and PNG are accepted' : !x.f.size ? 'Empty file (0 KB)' : x.f.size > lim * 1048576 ? 'Exceeds ' + lim + ' MB per file (' + kb(x.f.size) + ')' : '';
+            x.err = !lim ? 'Unsupported format. Only PDF, DOCX, XLSX, MD, JPG, JPEG and PNG are accepted' : !x.f.size ? 'Empty file (0 KB)' : x.f.size > lim * 1048576 ? 'Exceeds ' + lim + ' MB per file (' + kb(x.f.size) + ')' : '';
+            if (!x.err && x.block) x.err = x.block;
             if (x.err) return;
             if (n + 1 > UPMAXN) { x.err = 'Exceeds ' + UPMAXN + ' files per upload; this file won\'t be uploaded'; return; }
             if (tot + x.f.size > UPMAXMB * 1048576) { x.err = 'Exceeds ' + UPMAXMB + ' MB per upload; this file won\'t be uploaded'; return; }
             n++; tot += x.f.size;
           });
-          return n;
+          return files.filter(function (x) { return !x.err && !x.scan && !(x.pend && x.mode === 'skip'); }).length;
         }
         function list() {
           closePop(); var nOk = check();
-          box.innerHTML = files.length ? '<div class="upl-h"><b class="sm">Selected documents (' + files.length + ')</b><button type="button" class="lnk upf-lb sm" data-upclr>Clear all</button></div><div class="upl">' + files.map(function (x, i) {
+          var pd = files.filter(function (x) { return x.pend && !x.err; }), nRep = pd.filter(function (x) { return x.mode === 'rep'; }).length, pj = pd.length && pd.every(function (x) { return x.pend.id === pd[0].pend.id; }) ? pd[0].pend.id : '';
+          var sum = pd.length > 1 ? '<div class="upl-sum">' + I('alert') + '<span class="sm grow">' + pd.length + ' files are not finished yet' + (pj ? ' in Job #' + pj.replace('JOB-', '') : ' (processing or waiting for review)') + '</span><button type="button" class="btn btn-sm" data-upall="rep">Replace all</button><button type="button" class="btn btn-sm" data-upall="skip">Skip all</button></div>' : '';
+          box.innerHTML = files.length ? sum + '<div class="upl-h"><b class="sm">Selected documents (' + files.length + ')</b><button type="button" class="lnk upf-lb sm" data-upclr>Clear all</button></div><div class="upl">' + files.map(function (x, i) {
             return '<div class="upf"><div class="upf-r"><span class="ftype">' + I('file') + '<b>' + esc(ext(x.f)) + '</b></span><span class="grow" style="min-width:0"><span class="trunc sm upf-nm">' + esc(x.f.name) + '</span><span class="xs faint">' + kb(x.f.size) + ' · ' + esc(ext(x.f)) + '</span></span><button type="button" class="btn btn-g btn-i btn-sm" data-uprm="' + i + '" aria-label="Remove ' + esc(x.f.name) + '">' + I('x') + '</button></div>' + cfg(x) + '</div>';
-          }).join('') + '</div>' : '';
+          }).join('') + '</div>' + (nRep ? '<div class="xs muted upl-rep">' + nRep + ' file' + (nRep > 1 ? 's' : '') + ' will replace the unfinished version</div>' : '') : '';
           go.textContent = nOk ? 'Upload (' + nOk + ')' : 'Upload';
         }
         function add(fs) {
           fs.forEach(function (f) {
             var x = { id: ++sid, f: f, scan: true, t: '', to: [], mode: 'ver' }; files.push(x);
-            setTimeout(function () { var s = suggestRel(k, f.name.replace(/\.[^.]+$/, '')); x.scan = false; x.dup = s.dup; x.t = s.t; x.to = s.to; x.art = s.art; x.aiT = !!s.t; x.aiD = !!s.to.length; if (sc.isConnected) list(); }, 700);
+            setTimeout(function () { var dupD = findDup(k, f.name.replace(/\.[^.]+$/, '')); x.scan = false; x.dup = dupD;
+              /* same content (hash), whatever the name: rejected, published or not */
+              var same = dupD && sameContent(f, dupD) ? dupD : docs(k).filter(function (d) { return sameContent(f, d); })[0];
+              if (same) { x.dup = null; x.same = same; x.sameUnpub = !!(busyJob(k, same) || same.status === 'Review' || apprUnpub(k, same)); x.block = 'Same content as ' + same.name; }
+              else if (dupD) { var bj = busyJob(k, dupD); if (bj) x.pend = { id: bj.id, busy: bj }; else if (dupD.status === 'Review') x.pend = pendJob(k, dupD) || { id: '' }; else if (apprUnpub(k, dupD)) x.pend = { id: '', apr: true }; if (x.pend) x.mode = 'rep'; }
+              if (sc.isConnected) list(); }, 700);
           });
           list();
         }
@@ -454,7 +476,7 @@
           el.addEventListener('change', function (e) {
             var id = e.target.getAttribute('data-ro'); if (!id) return;
             if (e.target.checked) { if (x.to.indexOf(id) === -1) x.to.push(id); } else x.to = x.to.filter(function (y) { return y !== id; });
-            x.aiD = false; var q = el.querySelector('[data-rq]').value; var keep = pop; pop = null; list(); pop = keep; sc.appendChild(el); fill(q);
+            var q = el.querySelector('[data-rq]').value; var keep = pop; pop = null; list(); pop = keep; sc.appendChild(el); fill(q);
             var nb = sc.querySelector('[data-rdocs="' + x.id + '"]'); if (nb) nb.setAttribute('aria-expanded', 'true');
           });
           pop = { el: el, x: x }; btn.setAttribute('aria-expanded', 'true'); el.querySelector('[data-rq]').focus();
@@ -467,7 +489,8 @@
         sc.addEventListener('change', function (e) {
           var t = e.target, x;
           if (t.matches('[data-rtype]') && t.value === '__new') { x = byId(t.getAttribute('data-rtype')); x.newT = true; list(); var ni = sc.querySelector('[data-rnew="' + x.id + '"]'); if (ni) ni.focus(); return; }
-          if (t.matches('[data-rtype]')) { x = byId(t.getAttribute('data-rtype')); x.t = t.value; x.aiT = false; if (!x.t) { x.to = []; x.aiD = false; } list(); }
+          if (t.matches('[data-rtype]')) { x = byId(t.getAttribute('data-rtype')); x.t = t.value; if (!x.t) x.to = []; list(); }
+          else if (t.matches('[data-rend]')) { byId(t.getAttribute('data-rend')).end = t.value; }
           else if (t.matches('[data-umode]')) { x = byId(t.getAttribute('data-umode')); x.mode = t.value; list(); }
         });
         sc.addEventListener('mousedown', function (e) { if (pop && !pop.el.contains(e.target) && !e.target.closest('[data-rdocs]')) closePop(); });
@@ -476,8 +499,9 @@
           if (pop && pop.el.contains(e.target)) return;
           if (e.target.closest('[data-upsample]')) { add(SAMPLES[k.id].map(function (s) { return { name: s[0], size: s[1] }; })); return; }
           if (e.target.closest('[data-upclr]')) { files = []; list(); return; }
+          if ((b = e.target.closest('[data-upall]'))) { files.forEach(function (x) { if (x.pend) x.mode = b.getAttribute('data-upall'); }); list(); return; }
           if ((b = e.target.closest('[data-uprm]'))) { files.splice(+b.getAttribute('data-uprm'), 1); list(); return; }
-          if ((b = e.target.closest('[data-rdx]'))) { e.preventDefault(); p = b.getAttribute('data-rdx').split(':'); var x = byId(p[0]); x.to = x.to.filter(function (y) { return y !== p[1]; }); x.aiD = false; list(); return; }
+          if ((b = e.target.closest('[data-rdx]'))) { e.preventDefault(); p = b.getAttribute('data-rdx').split(':'); var x = byId(p[0]); x.to = x.to.filter(function (y) { return y !== p[1]; }); list(); return; }
           if ((b = e.target.closest('[data-rdocs]'))) { if (pop && pop.x.id === +b.getAttribute('data-rdocs')) closePop(); else openPop(b, byId(b.getAttribute('data-rdocs'))); return; }
         });
         sc.addEventListener('keydown', function (e) { if (e.key === 'Escape' && pop) { e.stopPropagation(); closePop(); } }, true);
@@ -486,7 +510,7 @@
           var x = byId(el.getAttribute('data-rnew')); if (!x || !x.newT) return;
           var v = keep ? el.value.trim() : '', key = Object.keys(REL).filter(function (t) { return REL[t].toLowerCase() === v.toLowerCase(); })[0];
           if (v && !key) { key = 'c_' + Date.now().toString(36); REL[key] = v; REL_IN[key] = v; U.toast('Relationship type "' + v + '" added'); }
-          x.newT = false; if (key) { x.t = key; x.aiT = false; } list();
+          x.newT = false; if (key) x.t = key; list();
         }
         sc.addEventListener('keydown', function (e) { var el = e.target; if (!el.matches || !el.matches('[data-rnew]')) return; if (e.key === 'Enter') { e.preventDefault(); saveNew(el, true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); saveNew(el, false); } }, true);
         sc.addEventListener('focusout', function (e) { if (e.target.matches && e.target.matches('[data-rnew]')) saveNew(e.target, true); });
@@ -505,7 +529,7 @@
   function qPos(j) { var kb = j.kb || 'credit'; return D.JOBS.filter(function (x) { return (x.kb || 'credit') === kb; }).sort(function (a, b) { return new Date(a.start) - new Date(b.start) || (a.id < b.id ? -1 : 1); }).indexOf(j); }
   /* what happens when a job finishes: the next step waits for the user */
   function finish(j) {
-    var kid = j.kb || 'credit', names = j.docs.map(function (x) { return x[0]; }), n = names.length, G = D.KG;
+    var kid = j.kb || 'credit', names = j.docs.filter(function (x) { return x[1] !== 'Cancelled'; }).map(function (x) { return x[0]; }), n = names.length, G = D.KG;
     function each(fn) { (D.DOCS[kid] || []).forEach(function (d) { if (names.indexOf(d.name) !== -1) fn(d); }); }
     var noti = { id: Date.now(), at: D.NOW.toISOString(), type: 'processing', ic: 'ok', unread: true, kb: kid };
     if (j.kind === 'ingest') {
@@ -528,7 +552,7 @@
       if (qPos(j) > 0) return;
       j.prog = Math.min(100, j.prog + 4);
       var n = j.docs.length;
-      j.docs.forEach(function (d, i) { var p = j.prog / 100 * n - i; d[1] = p >= 1 ? 'Done' : p > .66 ? 'Extracting' : p > .33 ? 'Chunking' : p > 0 ? 'Parsing' : 'Queued'; });
+      j.docs.forEach(function (d, i) { if (d[1] === 'Cancelled') return; var p = j.prog / 100 * n - i; d[1] = p >= 1 ? 'Done' : p > .66 ? 'Extracting' : p > .33 ? 'Chunking' : p > 0 ? 'Parsing' : 'Queued'; });
       if (j.prog >= 100) {
         D.JOBS.splice(D.JOBS.indexOf(j), 1);
         D.HIST.unshift({ id: j.id, kb: j.kb, name: j.name, kind: j.kind, layer: j.layer, edit: j.edit, wait: j.kind === 'ingest' ? 'chunks' : j.kind === 'index' ? 'lex' : j.layer || 'sem', st: 'Completed', n: n, ok: n, start: j.start, dur: Math.round(n * 0.8) + 'm ' + (10 + n * 7) % 60 + 's', by: j.by, docs: j.docs });
@@ -783,7 +807,7 @@
     return list.map(function (x, i) {
       var d = ds.filter(function (y) { return y.name === x[0]; })[0], si = STEPS.indexOf(x[1]);
       var st = x[1] === 'Done' ? 'Completed' : x[1] === 'Failed' ? 'Failed' : x[1] === 'Cancelled' ? 'Cancelled' : x[1] === 'Queued' ? 'Queued' : 'Processing';
-      var f = { name: x[0], step: x[1], type: d ? d.type : 'PDF', chg: i % 3 === 1 ? 'Modified' : 'New', st: st, err: st === 'Failed' ? (j.note && list.length === 1 ? j.note.split(': ').pop() : CERR[i % CERR.length]) : '', prog: st === 'Completed' ? 100 : st === 'Failed' ? 35 + (i * 17) % 40 : si > 0 ? Math.round(si / 4 * 100) : 0, wait: '' };
+      var f = { name: x[0], step: x[1], type: d ? d.type : 'PDF', chg: i % 3 === 1 ? 'Modified' : 'New', st: st, err: st === 'Failed' ? (j.note && list.length === 1 ? j.note.split(': ').pop() : CERR[i % CERR.length]) : '', prog: st === 'Completed' ? 100 : st === 'Failed' ? 35 + (i * 17) % 40 : si > 0 ? Math.round(si / 4 * 100) : 0, wait: '', note: x[2] || '' };
       pipePct(j, f, d);
       return f;
     });
@@ -793,7 +817,8 @@
     var K = KINDS[j.kind] || KINDS.ingest; if (!K.run || f.st === 'Failed') return;
     var fr = f.prog / 100, p = (K.run[0] + fr * (K.run[1] - K.run[0])) / 5 * 100;
     if (j.kind === 'ingest' && f.st === 'Completed' && d) {
-      if (d.status === 'Review') { p = 60; f.wait = 'chunks'; }
+      if (d.repl && d.repl.from === j.id) { p = 60; f.ps = 'Cancelled'; f.note = 'Replaced by Job #' + String(d.repl.to || '').replace('JOB-', ''); }
+      else if (d.status === 'Review') { p = 60; f.wait = 'chunks'; }
       else if (d.status === 'Cancelled') { p = 60; f.ps = 'Cancelled'; }
       else if (d.status === 'Processing' || d.cstage === 'running') { var nj = D.JOBS.filter(function (y) { return y.id === d.cjob; })[0]; p = 60 + (nj ? nj.prog : 0) * .4; f.ps = 'Processing'; }
       else p = 100;
@@ -823,7 +848,7 @@
     return x.fs.map(function (f) {
       return '<div class="jf"><span class="ftype">' + I('file') + '<b>' + esc(f.type) + '</b></span><span class="jf-n trunc" title="' + esc(f.name) + '">' + esc(f.name) + '</span><span class="xs muted jf-c">' + f.chg + '</span>' +
         '<div class="bar ' + (f.st === 'Failed' ? 'err' : f.wait ? 'warn' : f.prog === 100 ? 'ok' : 'info') + ' jf-b"><i style="width:' + f.prog + '%"></i></div>' +
-        '<div class="jf-s">' + U.st(f.st) + (f.err ? '<div class="xs" style="color:var(--err)">' + esc(f.err) + '</div>' : '') + '</div>' +
+        '<div class="jf-s">' + U.st(f.ps === 'Cancelled' ? 'Cancelled' : f.st) + (f.note ? '<div class="xs faint">' + esc(f.note) + '</div>' : '') + (f.err ? '<div class="xs" style="color:var(--err)">' + esc(f.err) + '</div>' : '') + '</div>' +
         '<div class="jf-a">' + (ed && f.st === 'Failed' ? '<button type="button" class="btn btn-sm" data-jretry="' + esc(f.name) + '">' + I('refresh') + 'Retry</button>' : '') + '</div></div>';
     }).join('');
   }
@@ -944,7 +969,7 @@
           var f = y.f, pr = f.st === 'Failed' ? Math.round(y.pa.fr * 100) : f.prog;
           return '<tr class="click' + (JV.sel === y.i ? ' is-sel' : '') + '" data-jvf="' + y.i + '"><td><div class="row" style="gap:10px;flex-wrap:nowrap"><span class="ftype">' + I('file') + '<b>' + esc(f.type) + '</b></span><div style="min-width:0"><div class="trunc jvt-n" title="' + esc(f.name) + '">' + esc(f.name) + '</div><div class="xs faint mono">' + (y.d ? docCode(y.d) : '—') + '</div></div></div></td>' +
             '<td><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="bar ' + (f.st === 'Failed' ? 'err' : f.wait ? 'warn' : f.prog === 100 ? 'ok' : 'info') + ' grow"><i style="width:' + pr + '%"></i></div><span class="xs tnum muted">' + pr + '%</span></div></td>' +
-            '<td>' + (f.wait ? U.st('Review', 'Waiting for review') : U.st(f.ps || f.st)) + (f.err ? '<div class="xs trunc" style="color:var(--err);max-width:220px" title="' + esc(f.err) + '">' + esc(f.err) + '</div>' : '') + '</td>' +
+            '<td>' + (f.wait ? U.st('Review', 'Waiting for review') : U.st(f.ps || f.st)) + (f.note ? '<div class="xs faint">' + esc(f.note) + '</div>' : '') + (f.err ? '<div class="xs trunc" style="color:var(--err);max-width:220px" title="' + esc(f.err) + '">' + esc(f.err) + '</div>' : '') + '</td>' +
             '<td class="tnum jv-c" style="white-space:nowrap">' + (y.pa.s === 'wait' ? '<span class="faint">—</span>' : window.UPF(y.start)) + '</td><td class="tnum">' + (y.spent ? secs(y.spent) : '<span class="faint">—</span>') + '</td>' +
             '<td class="act">' + (ed && f.st === 'Failed' && !x.running ? '<button type="button" class="btn btn-sm" data-jvretry="' + y.i + '">' + I('refresh') + 'Retry</button>' : '') + '</td></tr>';
         }).join('') + '</tbody></table></div>' + (pages > 1 || list.length > 5 ? U.pager(list.length, JV.p, size, 'jv') : '');
