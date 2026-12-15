@@ -317,7 +317,7 @@
   var REL_END = { replaces: 1, repeals: 1 };
   var REL_NOTE = { replaces: 'The existing document will be marked as Expired when the Knowledge Base is published. You can set another date in that document\'s metadata.', repeals: 'The selected document will be marked as Expired when the Knowledge Base is published. You can set another date in that document\'s metadata.' };
   /* accepted formats and limits (read from configuration in the product) */
-  var UPMB = { PDF: 50, DOCX: 25, JPG: 20, JPEG: 20, PNG: 20 }, UPMAXN = 20, UPMAXMB = 200;
+  var UPMB = { PDF: 50, DOCX: 25, XLSX: 25, MD: 5, JPG: 20, JPEG: 20, PNG: 20 }, UPMAXN = 20, UPMAXMB = 200;
   function docById(k, id) { return docs(k).filter(function (d) { return d.id === id; })[0]; }
   function relLink(k, d) { return d ? '<a class="lnk" href="#kb-' + k.id + '-doc-' + d.id + '">' + esc(d.name) + '</a>' : ''; }
   /* mock AI: matches the file name against the documents of the KB; returns a relationship type and related documents */
@@ -351,7 +351,7 @@
       D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Updated', obj: 'Document', target: o.name + ': Hết hiệu lực', v: 'Unpublished' });
     });
   }
-  var SAMPLES = { credit: [['Quyết định sửa đổi Điều 8 Quy định cấp tín dụng đối với KHDN.pdf', 420000], ['Mẫu tờ trình đề xuất hạn mức 2027.docx', 180000], ['Quy định cấp tín dụng đối với KHDN.pdf', 2400000], ['Biên bản họp Hội đồng tín dụng tháng 11.pdf', 310000], ['Bảng tính hạn mức.xlsx', 95000], ['Biểu phí dịch vụ tín dụng KHDN.pdf', 1760 * 1024], ['Mẫu hợp đồng tín dụng hạn mức.pdf', 2100000], ['Câu hỏi thường gặp về thẩm định SME.pdf', 2300000], ['Quy định bảo lãnh ngân hàng.pdf', 900000], ['Mẫu tờ trình đề xuất hạn mức.docx', 220 * 1024], ['Hướng dẫn thẩm định hồ sơ vay vốn lưu động - bản sao.docx', 640 * 1024], ['Quy trình tái thẩm định định kỳ.pdf', 1300000], ['Biểu phí tín dụng KHDN 2027.pdf', 1760 * 1024], ['Thông tư 39/2016/TT-NHNN.pdf', 950000]] };
+  var SAMPLES = { credit: [['Quyết định sửa đổi Điều 8 Quy định cấp tín dụng đối với KHDN.pdf', 420000], ['Mẫu tờ trình đề xuất hạn mức 2027.docx', 180000], ['Quy định cấp tín dụng đối với KHDN.pdf', 2400000], ['Biên bản họp Hội đồng tín dụng tháng 11.pdf', 310000], ['Bảng tính hạn mức.xlsx', 95000], ['Ghi chú họp tín dụng.md', 12000], ['Slide đào tạo tín dụng.pptx', 3200000], ['Biểu phí dịch vụ tín dụng KHDN.pdf', 1760 * 1024], ['Mẫu hợp đồng tín dụng hạn mức.pdf', 2100000], ['Câu hỏi thường gặp về thẩm định SME.pdf', 2300000], ['Quy định bảo lãnh ngân hàng.pdf', 900000], ['Mẫu tờ trình đề xuất hạn mức.docx', 220 * 1024], ['Hướng dẫn thẩm định hồ sơ vay vốn lưu động - bản sao.docx', 640 * 1024], ['Quy trình tái thẩm định định kỳ.pdf', 1300000], ['Biểu phí tín dụng KHDN 2027.pdf', 1760 * 1024], ['Thông tư 39/2016/TT-NHNN.pdf', 950000]] };
   /* a matching document that is in a running or queued job: the new file can replace it there */
   function busyJob(k, d) { return D.JOBS.filter(function (j) { return (j.kb || 'credit') === k.id && j.docs.some(function (x) { return x[0] === d.name; }); })[0]; }
   /* the finished ingest job whose chunks for this document still wait for review */
@@ -365,8 +365,8 @@
     function kb(n) { return n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
     function ext(f) { return (f.name.split('.').pop() || 'pdf').toUpperCase(); }
     function byId(id) { return files.filter(function (x) { return x.id === +id; })[0]; }
-    U.modal({ wide: true, title: 'Upload documents', sub: 'PDF, DOCX, JPG, JPEG, PNG · PDF up to 50 MB, DOCX 25 MB, images 20 MB per file', body:
-      '<label class="upz" for="up-f" data-drop><span class="upz-i">' + I('upload') + '</span><span class="upz-t"><b class="sm">Drag and drop files here</b></span><span class="btn btn-sm">Choose files</span></label><input type="file" id="up-f" multiple class="sr" accept=".pdf,.docx,.jpg,.jpeg,.png">' +
+    U.modal({ wide: true, title: 'Upload documents', sub: 'PDF, DOCX, XLSX, MD, JPG, JPEG, PNG · PDF up to 50 MB, DOCX and XLSX 25 MB, MD 5 MB, images 20 MB per file', body:
+      '<label class="upz" for="up-f" data-drop><span class="upz-i">' + I('upload') + '</span><span class="upz-t"><b class="sm">Drag and drop files here</b></span><span class="btn btn-sm">Choose files</span></label><input type="file" id="up-f" multiple class="sr" accept=".pdf,.docx,.xlsx,.md,.jpg,.jpeg,.png">' +
       '<div data-up-list></div>',
       buttons: [{ label: 'Cancel' }, { label: 'Upload', cls: 'btn-p', fn: function () {
         var ok = files.filter(function (x) { return !x.err && !(x.pend && x.mode === 'skip'); }); /* x.err is set by check() each time the list renders */
@@ -431,7 +431,7 @@
           var n = 0, tot = 0;
           files.forEach(function (x) {
             var e = ext(x.f), lim = UPMB[e];
-            x.err = !lim ? 'Unsupported format. Only PDF, DOCX, JPG, JPEG and PNG are accepted' : !x.f.size ? 'Empty file (0 KB)' : x.f.size > lim * 1048576 ? 'Exceeds ' + lim + ' MB per file (' + kb(x.f.size) + ')' : '';
+            x.err = !lim ? 'Unsupported format. Only PDF, DOCX, XLSX, MD, JPG, JPEG and PNG are accepted' : !x.f.size ? 'Empty file (0 KB)' : x.f.size > lim * 1048576 ? 'Exceeds ' + lim + ' MB per file (' + kb(x.f.size) + ')' : '';
             if (!x.err && x.block) x.err = x.block;
             if (x.err) return;
             if (n + 1 > UPMAXN) { x.err = 'Exceeds ' + UPMAXN + ' files per upload; this file won\'t be uploaded'; return; }
