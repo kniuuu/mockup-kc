@@ -355,7 +355,7 @@
     function kb(n) { return n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
     function ext(f) { return (f.name.split('.').pop() || 'pdf').toUpperCase(); }
     function byId(id) { return files.filter(function (x) { return x.id === +id; })[0]; }
-    U.modal({ wide: true, title: 'Upload documents', sub: 'PDF, DOCX, XLSX, MD, JPG, JPEG, PNG · PDF up to 50 MB, DOCX and XLSX 25 MB, MD 5 MB, images 20 MB per file', body:
+    U.modal({ wide: true, title: 'Upload documents', sub: 'PDF up to 50 MB, DOCX and XLSX up to 25 MB, MD up to 5 MB, JPG, JPEG and PNG up to 20 MB per file', body:
       '<label class="upz" for="up-f" data-drop><span class="upz-i">' + I('upload') + '</span><span class="upz-t"><b class="sm">Drag and drop files here</b></span><span class="btn btn-sm">Choose files</span></label><input type="file" id="up-f" multiple class="sr" accept=".pdf,.docx,.xlsx,.md,.jpg,.jpeg,.png">' +
       '<div data-up-list></div>',
       buttons: [{ label: 'Cancel' }, { label: 'Upload', cls: 'btn-p', fn: function () {

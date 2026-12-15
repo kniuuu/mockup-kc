@@ -1918,7 +1918,7 @@
 "old documents will expire when the new one takes effect.": "văn bản cũ sẽ hết hiệu lực khi văn bản mới có hiệu lực.",
 "New file": "Tệp mới",
 "The selected document will be marked as Expired when the Knowledge Base is published. You can set another date in that document's metadata.": "Văn bản được chọn sẽ chuyển sang Hết hiệu lực khi xuất bản Knowledge Base. Có thể đặt ngày khác ở Metadata của văn bản đó.",
-"PDF, DOCX, XLSX, MD, JPG, JPEG, PNG · PDF up to 50 MB, DOCX and XLSX 25 MB, MD 5 MB, images 20 MB per file": "PDF, DOCX, XLSX, MD, JPG, JPEG, PNG · PDF tối đa 50 MB, DOCX và XLSX 25 MB, MD 5 MB, ảnh 20 MB/tệp",
+"PDF up to 50 MB, DOCX and XLSX up to 25 MB, MD up to 5 MB, JPG, JPEG and PNG up to 20 MB per file": "PDF tối đa 50 MB, DOCX và XLSX tối đa 25 MB, MD tối đa 5 MB, JPG, JPEG và PNG tối đa 20 MB mỗi tệp",
 "Unsupported format. Only PDF, DOCX, XLSX, MD, JPG, JPEG and PNG are accepted": "Định dạng không hỗ trợ. Chỉ nhận PDF, DOCX, XLSX, MD, JPG, JPEG, PNG",
 "Empty file (0 KB)": "Tệp rỗng (0 KB)",
 "Exceeds": "Vượt",
