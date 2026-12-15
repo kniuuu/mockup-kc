@@ -1323,6 +1323,9 @@
 "Queued": "Trong hàng đợi",
 "Queued to run": "Chờ chạy",
 "Approved, waiting for KB publish": "Đã duyệt, chờ xuất bản KB",
+"This document is being processed in": "Tài liệu này đang được xử lý ở",
+"Waiting for chunk review in": "Đang chờ duyệt chunk ở",
+"The existing document will be marked as Expired from the selected date.": "Văn bản hiện có sẽ chuyển sang Hết hiệu lực theo ngày được chọn.",
 "Stop processing the current version, use this file": "Dừng xử lý bản cũ, dùng tệp này",
 "Keep the version being processed, skip this file": "Giữ bản đang xử lý, bỏ tệp này",
 "Cancel the version waiting for review, use this file": "Huỷ bản đang chờ duyệt, dùng tệp này",
@@ -1334,10 +1337,7 @@
 "with the same content that is not published yet.": "cùng nội dung chưa xuất bản,",
 "with the same content that is already published.": "cùng nội dung đã xuất bản,",
 "Please check again.": "vui lòng kiểm tra lại.",
-"View approved version": "Xem bản đã duyệt",
-"View job": "Xem job",
 "(processing or waiting for review)": "(đang xử lý hoặc chờ duyệt)",
-"View pending version": "Xem bản đang chờ",
 "Replace all": "Thay tất cả",
 "Skip all": "Bỏ qua tất cả",
 "Waiting for chunk review": "Đang chờ duyệt chunk",
@@ -1917,7 +1917,6 @@
 "old document will expire when the new one takes effect.": "văn bản cũ sẽ hết hiệu lực khi văn bản mới có hiệu lực.",
 "old documents will expire when the new one takes effect.": "văn bản cũ sẽ hết hiệu lực khi văn bản mới có hiệu lực.",
 "New file": "Tệp mới",
-"The existing document will be marked as Expired from this date. A date of today or earlier takes effect when the Knowledge Base is published.": "Văn bản hiện có sẽ chuyển sang Hết hiệu lực từ ngày này. Ngày là hôm nay hoặc đã qua thì áp dụng khi xuất bản Knowledge Base.",
 "The selected document will be marked as Expired when the Knowledge Base is published. You can set another date in that document's metadata.": "Văn bản được chọn sẽ chuyển sang Hết hiệu lực khi xuất bản Knowledge Base. Có thể đặt ngày khác ở Metadata của văn bản đó.",
 "PDF, DOCX, XLSX, MD, JPG, JPEG, PNG · PDF up to 50 MB, DOCX and XLSX 25 MB, MD 5 MB, images 20 MB per file": "PDF, DOCX, XLSX, MD, JPG, JPEG, PNG · PDF tối đa 50 MB, DOCX và XLSX 25 MB, MD 5 MB, ảnh 20 MB/tệp",
 "Unsupported format. Only PDF, DOCX, XLSX, MD, JPG, JPEG and PNG are accepted": "Định dạng không hỗ trợ. Chỉ nhận PDF, DOCX, XLSX, MD, JPG, JPEG, PNG",
@@ -1973,7 +1972,7 @@
   }
   window.T = tr;
   var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, CODE: 1, PRE: 1 };
-  var ATTRS = ['placeholder', 'title', 'aria-label'];
+  var ATTRS = ['placeholder', 'title', 'aria-label', 'data-tip'];
   function skip(el) { return !el || SKIP[el.nodeName] || (el.closest && el.closest('[contenteditable],[data-noi18n],.code,pre')); }
   function text(n) { if (skip(n.parentNode)) return; var v = n.nodeValue, t = tr(v); if (t !== v) n.nodeValue = t; }
   function attrs(el) { if (el.closest && el.closest('[data-noi18n]')) return; for (var i = 0; i < ATTRS.length; i++) { var v = el.getAttribute(ATTRS[i]); if (v) { var t = tr(v); if (t !== v) el.setAttribute(ATTRS[i], t); } } }
