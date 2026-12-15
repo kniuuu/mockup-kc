@@ -351,13 +351,15 @@
       D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Updated', obj: 'Document', target: o.name + ': Hết hiệu lực', v: 'Unpublished' });
     });
   }
-  var SAMPLES = { credit: [['Quyết định sửa đổi Điều 8 Quy định cấp tín dụng đối với KHDN.pdf', 420000], ['Mẫu tờ trình đề xuất hạn mức 2027.docx', 180000], ['Quy định cấp tín dụng đối với KHDN.pdf', 2400000], ['Biên bản họp Hội đồng tín dụng tháng 11.pdf', 310000], ['Bảng tính hạn mức.xlsx', 95000], ['Biểu phí dịch vụ tín dụng KHDN.pdf', 1760 * 1024], ['Mẫu hợp đồng tín dụng hạn mức.pdf', 2100000], ['Câu hỏi thường gặp về thẩm định SME.pdf', 2300000], ['Quy định bảo lãnh ngân hàng.pdf', 900000]] };
+  var SAMPLES = { credit: [['Quyết định sửa đổi Điều 8 Quy định cấp tín dụng đối với KHDN.pdf', 420000], ['Mẫu tờ trình đề xuất hạn mức 2027.docx', 180000], ['Quy định cấp tín dụng đối với KHDN.pdf', 2400000], ['Biên bản họp Hội đồng tín dụng tháng 11.pdf', 310000], ['Bảng tính hạn mức.xlsx', 95000], ['Biểu phí dịch vụ tín dụng KHDN.pdf', 1760 * 1024], ['Mẫu hợp đồng tín dụng hạn mức.pdf', 2100000], ['Câu hỏi thường gặp về thẩm định SME.pdf', 2300000], ['Quy định bảo lãnh ngân hàng.pdf', 900000], ['Mẫu tờ trình đề xuất hạn mức.docx', 220 * 1024], ['Hướng dẫn thẩm định hồ sơ vay vốn lưu động - bản sao.docx', 640 * 1024], ['Quy trình tái thẩm định định kỳ.pdf', 1300000], ['Biểu phí tín dụng KHDN 2027.pdf', 1760 * 1024], ['Thông tư 39/2016/TT-NHNN.pdf', 950000]] };
   /* a matching document that is in a running or queued job: the new file can replace it there */
   function busyJob(k, d) { return D.JOBS.filter(function (j) { return (j.kb || 'credit') === k.id && j.docs.some(function (x) { return x[0] === d.name; }); })[0]; }
   /* the finished ingest job whose chunks for this document still wait for review */
   function pendJob(k, d) { return D.HIST.filter(function (j) { return (j.kb || 'credit') === k.id && j.kind === 'ingest' && jobFiles(k, j, false).some(function (f) { return f.name === d.name && f.wait === 'chunks'; }); })[0]; }
   /* mock: the real check compares a hash of the content; here the same size counts as the same content */
   function sameContent(f, d) { return /KB$/.test(d.size) && Math.round(f.size / 1024) === parseInt(d.size, 10); }
+  /* reviewed and approved, but the Knowledge Base version that holds it is not published yet */
+  function apprUnpub(k, d) { return d.status === 'Published' && !d.draft && D.CLOG.some(function (c) { return c.v === 'Unpublished' && (c.kb || 'credit') === k.id && c.obj === 'Document' && (c.act === 'Uploaded' || c.act === 'Updated') && (c.target || '').indexOf(d.name) === 0; }); }
   function upload(k) {
     var files = [], sid = 0, pop = null;
     function kb(n) { return n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
@@ -415,7 +417,8 @@
         function cfg(x) {
           if (x.err) return '<div class="xs upf-n" style="color:var(--err)">' + I('alert') + '<span>' + esc(x.err) + '</span></div>';
           if (x.scan) return '<div class="upf-c"><span class="xs faint upf-scan">' + I('spark') + 'Reading the document…</span></div>';
-          if (x.pend) return '<div class="upf-c"><label class="upd"><select class="sel sel-sm" data-umode="' + x.id + '" aria-label="Upload as"><option value="rep"' + (x.mode === 'rep' ? ' selected' : '') + '>Replace with this file</option><option value="skip"' + (x.mode === 'skip' ? ' selected' : '') + '>Keep the current one, skip this file</option></select></label><span class="xs faint upf-n">' + I('alert') + '<span>' + (x.ident ? (x.pend.busy ? 'Identical to the version processing' : 'Identical to the version waiting for review') : x.pend.busy ? 'Processing' : 'Waiting for chunk review') + (x.pend.id ? ' in Job #' + x.pend.id.replace('JOB-', '') : '') + ' · <button type="button" class="lnk upf-lb" data-upgo="' + (x.pend.id && (x.pend.busy || !x.ident) ? 'job-' + x.pend.id.replace('JOB-', '') : 'content') + '">' + (x.pend.busy ? 'View job' : x.ident ? 'Go to review' : 'View pending version') + '</button></span></span></div>';
+          if (x.pend) { var pn = x.pend.id ? x.pend.id.replace('JOB-', '') : '', pin = pn ? ' in Job #' + pn : '';
+            return '<div class="upf-c"><label class="upd"><select class="sel sel-sm" data-umode="' + x.id + '" aria-label="Upload as"><option value="rep"' + (x.mode === 'rep' ? ' selected' : '') + '>Replace with this file</option><option value="skip"' + (x.mode === 'skip' ? ' selected' : '') + '>Keep the current one, skip this file</option></select></label><span class="xs faint upf-n">' + I('alert') + '<span>' + (x.pend.apr ? 'Approved, waiting for KB publish' : x.pend.busy ? 'Processing' + pin : 'Waiting for chunk review' + pin) + ' · <button type="button" class="lnk upf-lb" data-upgo="' + (x.pend.apr ? 'doc-' + x.dup.id : pn ? 'job-' + pn : 'content') + '">' + (x.pend.apr ? 'View approved version' : x.pend.busy ? 'View job' : 'View pending version') + '</button></span></span></div>'; }
           var nx = x.dup ? 'v' + ((parseInt(x.dup.ver.replace(/\D/g, ''), 10) || 0) + 1) : '';
           var dup = x.dup ? '<div class="upf-c"><label class="upd"><select class="sel sel-sm" data-umode="' + x.id + '" aria-label="Upload as"><option value="ver"' + (x.mode === 'ver' ? ' selected' : '') + '>New version (' + nx + ')</option><option value="new"' + (x.mode === 'new' ? ' selected' : '') + '>Upload as new document</option></select></label><span class="xs faint upf-n">' + I('alert') + '<span>Matches ' + esc(x.dup.name) + ' ' + esc(x.dup.ver) + '</span></span></div>' : '';
           if (x.dup && x.mode === 'ver') return dup;
@@ -449,7 +452,12 @@
         function add(fs) {
           fs.forEach(function (f) {
             var x = { id: ++sid, f: f, scan: true, t: '', to: [], mode: 'ver' }; files.push(x);
-            setTimeout(function () { var s = suggestRel(k, f.name.replace(/\.[^.]+$/, '')); x.scan = false; x.dup = s.dup; if (s.dup) { var bj = busyJob(k, s.dup); if (bj) x.pend = { id: bj.id, busy: bj }; else if (s.dup.status === 'Review') x.pend = pendJob(k, s.dup) || { id: '' }; if (x.pend) { x.ident = sameContent(f, s.dup); x.mode = 'rep'; } } x.t = s.t; x.to = s.to; x.art = s.art; x.aiT = !!s.t; x.aiD = !!s.to.length; if (sc.isConnected) list(); }, 700);
+            setTimeout(function () { var s = suggestRel(k, f.name.replace(/\.[^.]+$/, '')); x.scan = false; x.dup = s.dup;
+              /* same content (hash), whatever the name: rejected, published or not */
+              var same = s.dup && sameContent(f, s.dup) ? s.dup : docs(k).filter(function (d) { return sameContent(f, d); })[0];
+              if (same) { x.dup = null; s.t = ''; s.to = []; x.block = busyJob(k, same) || same.status === 'Review' || apprUnpub(k, same) ? 'Identical to unpublished ' + same.name + ', no need to upload.' : 'Identical to ' + same.name + ' ' + same.ver + ', no need to upload.'; }
+              else if (s.dup) { var bj = busyJob(k, s.dup); if (bj) x.pend = { id: bj.id, busy: bj }; else if (s.dup.status === 'Review') x.pend = pendJob(k, s.dup) || { id: '' }; else if (apprUnpub(k, s.dup)) x.pend = { id: '', apr: true }; if (x.pend) x.mode = 'rep'; }
+              x.t = s.t; x.to = s.to; x.art = s.art; x.aiT = !!s.t; x.aiD = !!s.to.length; if (sc.isConnected) list(); }, 700);
           });
           list();
         }

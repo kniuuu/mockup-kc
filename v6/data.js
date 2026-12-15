@@ -200,6 +200,7 @@
     { at: ago(130), by: 'nl', act: 'Edited', obj: 'Relationship', title: 'Điều 12', target: 'Điều 12 — Phê duyệt bởi → Hội đồng tín dụng cấp cao', v: 'Unpublished', desc: 'Thay đổi đơn vị phê duyệt cho Điều 12.',
       diff: { kind: 'fields', rows: [['Source entity', 'Điều 12', 'Điều 12'], ['Relationship type', 'Phê duyệt bởi', 'Phê duyệt bởi'], ['Target entity', 'Hội đồng tín dụng', 'Hội đồng tín dụng cấp cao'], ['Ngưỡng phê duyệt', 'Trên 50 tỷ đồng', 'Trên 50 tỷ đồng']] } },
     { at: ago(95), by: 'nl', act: 'Uploaded', obj: 'Document', target: 'Quyết định sửa đổi hạn mức SME 2026', v: 'Unpublished', desc: 'Tài liệu mới được tải lên KB.' },
+    { at: ago(45), by: 'bt', act: 'Uploaded', obj: 'Document', target: 'Quy trình tái thẩm định định kỳ', v: 'Unpublished', desc: 'Đã duyệt chunk, chờ xuất bản KB.' },
     /* digital KB: one unpublished change of each kind, to show every diff layout */
     { at: ago(40), by: 'nl', kb: 'digital', act: 'Edited', obj: 'Entity', target: 'Gói vay tiêu dùng không TSBĐ', v: 'Unpublished', desc: 'Nâng hạn mức và thời hạn vay theo quyết định sửa đổi lần 2.',
       diff: { kind: 'fields', rows: [['Name', 'Gói vay tiêu dùng không TSBĐ', 'Gói vay tiêu dùng không TSBĐ'], ['Entity type', 'Sản phẩm', 'Sản phẩm'], ['Hạn mức tối đa', '300 triệu đồng', '500 triệu đồng'], ['Thời hạn vay tối đa', '36 tháng', '60 tháng'], ['Lãi suất tham chiếu', '14%/năm', ''], ['Kênh phân phối', '', 'MSB mBank, Website'], ['Đối tượng', 'KHCN có thu nhập ổn định', 'KHCN có thu nhập ổn định']] } },
