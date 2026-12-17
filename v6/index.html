@@ -584,8 +584,6 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 2px; border-radi
 .cc-pane { display: flex; flex-direction: column; min-width: 0; }
 .cc-ph { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--line); min-height: 53px; }
 .cc-ph > b { white-space: nowrap; } .cc-ph .search { width: auto; flex: 1 1 120px; max-width: 220px; }
-/* OCR document header: title row, then search, like the Original document bar beside it */
-.cc-ph2 { flex-direction: column; align-items: stretch; justify-content: space-between; } .cc-ph2 > b { min-height: 28px; display: flex; align-items: center; gap: 8px; } .cc-ph2 .search { flex: none; max-width: none; }
 .cc-box { height: calc(100vh - 400px); min-height: 440px; overflow: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
 .dv.is-box .dv-pages { height: calc(100vh - 400px - 53px); min-height: 387px; overflow: auto; }
 .dv.is-box .dv-bar { position: static; }
@@ -595,6 +593,8 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 2px; border-radi
 .dv.is-box .dv-br { display: block; order: 1; flex-basis: 100%; height: 0; }
 .dv.is-box .dv-dlt { display: none; } .dv.is-box .dv-n:empty, .dv.is-box .dv-sep { display: none; }
 .dv.is-box .dv-q { width: auto; flex: 1 1 120px; }
+/* view-only box (Content & Chunks): one row, page and zoom controls sit beside Download */
+.dv.is-box.no-q .dv-bar { flex-wrap: nowrap; } .dv.is-box.no-q .dv-bar > * { order: 0; } .dv.is-box.no-q .dv-bar > b, .dv.is-box.no-q .dv-bar .tnum { white-space: nowrap; }
 .pblk { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); }
 /* OCR document: the text read from the file, one continuous flow with page breaks */
 .cc-box.ocr { gap: 0; padding: 16px 20px; font-size: 13.5px; line-height: 1.7; color: var(--fg); }

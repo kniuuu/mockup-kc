@@ -311,9 +311,9 @@
         var host = main.querySelector('[data-ctab]');
         if (CT === 'parsed') {
           var bs = blocks(d), ne = bs.filter(function (b) { return b.ed; }).length;
-          host.innerHTML = '<div class="cc-2"><div data-ccv></div><section class="panel cc-pane"><div class="cc-ph cc-ph2"><b class="grow">OCR document' + (ne ? ' <span class="pill warn">Edited</span>' : '') + '</b><label class="search"><span class="sr">Search parse result</span>' + I('search') + '<input class="inp inp-sm" id="cc-pq" placeholder="Search" value="' + esc(CPQ) + '"></label></div><div class="cc-box ocr" data-pbox>' + pblocks(d, bs) + '</div></section></div>';
+          host.innerHTML = '<div class="cc-2"><div data-ccv></div><section class="panel cc-pane"><div class="cc-ph"><b class="grow">OCR document' + (ne ? ' <span class="pill warn">Edited</span>' : '') + '</b><label class="search"><span class="sr">Search parse result</span>' + I('search') + '<input class="inp inp-sm" id="cc-pq" placeholder="Search" value="' + esc(CPQ) + '"></label></div><div class="cc-box ocr" data-pbox>' + pblocks(d, bs) + '</div></section></div>';
           L.viewer(d, CV, host.querySelector('[data-ccv]'), { box: true, noSearch: true });
-          /* keep the header lines of Original document and OCR document level: the viewer bar wraps to two rows */
+          /* keep the header lines of Original document and OCR document level */
           var ccv = host.querySelector('[data-ccv]'), ph = host.querySelector('.cc-ph');
           new ResizeObserver(function () { var bar = ccv.querySelector('.dv-bar'); if (bar) ph.style.minHeight = bar.offsetHeight + 'px'; }).observe(ccv);
         } else if (CT === 'chunks') {

@@ -589,12 +589,12 @@
     }
     var pg = pagesHtml();
     if (S.i >= pg.n) S.i = 0;
-    host.innerHTML = '<section class="panel dv' + (opt.box ? ' is-box' : '') + '"><div class="dv-bar"><span class="ftype">' + I('file') + '<b>' + esc(d.type) + '</b></span><b class="sm">' + (opt.title || 'Original document') + '</b><span class="pill">Read only</span><span class="grow"></span>' +
+    host.innerHTML = '<section class="panel dv' + (opt.box ? ' is-box' : '') + (opt.noSearch ? ' no-q' : '') + '"><div class="dv-bar"><span class="ftype">' + I('file') + '<b>' + esc(d.type) + '</b></span><b class="sm">' + (opt.title || 'Original document') + '</b><span class="pill">Read only</span><span class="grow"></span>' +
       (opt.noSearch ? '' : '<label class="search dv-q"><span class="sr">Search in document</span>' + I('search') + '<input class="inp inp-sm" data-dvq placeholder="Search in document" value="' + esc(S.q) + '"></label><span class="xs muted dv-n">' + (S.q.trim() ? (pg.n ? (S.i + 1) + ' / ' + pg.n : 'No matches') : '') + '</span>' +
       '<button type="button" class="btn btn-g btn-i btn-sm" data-dvhit="-1" aria-label="Previous match"' + (pg.n ? '' : ' disabled') + '>' + I('chevl') + '</button><button type="button" class="btn btn-g btn-i btn-sm" data-dvhit="1" aria-label="Next match"' + (pg.n ? '' : ' disabled') + '>' + I('chevr') + '</button><span class="dv-sep"></span>') +
       '<button type="button" class="btn btn-g btn-i btn-sm" data-dvpg="-1" aria-label="Previous page">' + I('chevl') + '</button><span class="sm tnum" data-dvp>' + S.p + ' / ' + DPAGES.length + '</span><button type="button" class="btn btn-g btn-i btn-sm" data-dvpg="1" aria-label="Next page">' + I('chevr') + '</button><span class="dv-sep"></span>' +
       '<button type="button" class="btn btn-g btn-i btn-sm" data-dvz="-10" aria-label="Zoom out"' + (S.z <= 50 ? ' disabled' : '') + '>' + I('minus') + '</button><span class="sm tnum" style="min-width:42px;text-align:center">' + S.z + '%</span><button type="button" class="btn btn-g btn-i btn-sm" data-dvz="10" aria-label="Zoom in"' + (S.z >= 200 ? ' disabled' : '') + '>' + I('plus') + '</button><span class="dv-sep"></span>' +
-      '<span class="dv-br"></span><button type="button" class="btn btn-sm" data-dvdl aria-label="Download">' + I('download') + '<span class="dv-dlt">Download</span></button></div>' +
+      (opt.noSearch ? '' : '<span class="dv-br"></span>') + '<button type="button" class="btn btn-sm" data-dvdl aria-label="Download">' + I('download') + '<span class="dv-dlt">Download</span></button></div>' +
       '<div class="dv-pages" style="--z:' + (S.z / 100) + '">' + pg.html + '</div></section>';
     var box = host.querySelector('.dv-pages'), sc = opt.box ? box : opt.scroller;
     var cur = host.querySelector('.dv-hit.is-cur');
