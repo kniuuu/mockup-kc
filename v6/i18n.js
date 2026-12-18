@@ -377,7 +377,7 @@
 "Getting started": "Bắt đầu",
 "Create a Knowledge Base, add documents and invite your team.": "Tạo Knowledge Base, thêm tài liệu và mời đồng đội.",
 "Open Knowledge Bases and choose Create Knowledge Base.": "Mở Knowledge Base và chọn Tạo Knowledge Base.",
-"Name the KB and choose its access scope: Workspace or Restricted.": "Đặt tên KB và chọn phạm vi truy cập: Workspace hoặc Giới hạn.",
+"Name the KB and choose its access scope: Public or Private.": "Đặt tên KB và chọn phạm vi truy cập: Công khai hoặc Riêng tư.",
 "Upload documents in Sources. Processing runs automatically in Construction.": "Tải tài liệu lên ở Tài liệu nguồn. Việc xử lý tự chạy trong Xây dựng tri thức.",
 "Invite people in Settings › People access.": "Mời mọi người trong Cài đặt › Quyền người dùng.",
 "Managing documents": "Quản lý tài liệu",
