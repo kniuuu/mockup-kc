@@ -566,7 +566,7 @@
     d.mlv = n;
     return d.mlog;
   }
-  function logMeta(d, key, o, n) { if (o !== n) mhist(d).unshift({ at: D.NOW.toISOString(), by: D.ME, k: key, op: !n ? 'Removed' : o ? 'Edited' : 'Added', o: o, n: n }); }
+  function logMeta(d, key, o, n) { if (o === n) return null; var h = { at: D.NOW.toISOString(), by: D.ME, k: key, op: !n ? 'Removed' : o ? 'Edited' : 'Added', o: o, n: n }; mhist(d).unshift(h); return h; }
   var CHG = { Added: 'ok', Edited: 'info', Removed: 'err' };
   /* ----- Original-document viewer (read only): search, paging, zoom, download.
      Shared by Document Detail > Preview (page scroll) and Content & Chunks > Parsed content (opt.box: own scroll box).
@@ -679,7 +679,7 @@
       function history() {
         var hs = mhist(d), fld = function (key) { return D.META.filter(function (x) { return x.k === key; })[0] || { n: key, t: 'Text' }; };
         body.innerHTML = (d.vlog && d.vlog.length ? '<section class="panel" style="margin-bottom:16px"><div class="panel-h"><h2 class="sec grow">Relationships and validity</h2></div><div class="list">' + d.vlog.map(function (a) { return '<div class="li" style="padding:9px 16px;flex-direction:column;align-items:flex-start;gap:2px"><span class="sm">' + esc(a.txt) + '</span><span class="xs faint">' + esc(U.user(a.by).name) + ' · ' + window.UPF(a.at) + '</span></div>'; }).join('') + '</div></section>' : '') +
-          '<section class="panel"><div class="panel-h"><div class="grow"><h2 class="sec">Metadata change history</h2><div class="xs faint">Saved metadata applies at once, without a draft or a Knowledge Base publish. Newest first. The document version goes up only when a file is uploaded as a new version.</div></div></div>' +
+          '<section class="panel"><div class="panel-h"><div class="grow"><h2 class="sec">Metadata change history</h2><div class="xs faint">Saved metadata applies at once, without a draft or a Knowledge Base publish, and is also logged in the current Knowledge Base version. Newest first. The document version goes up only when a file is uploaded as a new version.</div></div></div>' +
           (hs.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Field</th><th>Change</th><th>Before</th><th>After</th><th>Changed by</th><th>Time</th></tr></thead><tbody>' + hs.map(function (h) {
             var who = '<td style="white-space:nowrap">' + esc(U.user(h.by).name) + '</td><td class="sm" style="white-space:nowrap">' + window.UPF(h.at) + '</td>';
             if (h.up) return '<tr><td colspan="4"><span class="row" style="gap:6px">' + I('upload') + '<span>Uploaded as new version</span><span class="ver">' + h.up + '</span></span></td>' + who + '</tr>';
@@ -719,11 +719,11 @@
         if ((b = e.target.closest('[data-msave2]'))) {
           var key = b.getAttribute('data-msave2'), m = D.META.filter(function (x) { return x.k === key; })[0], v = body.querySelector('#me-v').value.trim();
           if (m.req && !v) { body.querySelector('#me-v').classList.add('is-err'); body.querySelector('[data-merr2]').textContent = m.n + ' is required.'; return; }
-          logMeta(d, key, D.DOCMETA[key] || '', v); D.DOCMETA[key] = v; MEDIT = null; saveMeta(d, 'Saved: ' + m.n); return;
+          var h = logMeta(d, key, D.DOCMETA[key] || '', v); D.DOCMETA[key] = v; MEDIT = null; saveMeta(k, d, m.n, 'Saved: ', h); return;
         }
         if ((b = e.target.closest('[data-mrm2]'))) {
           var key2 = b.getAttribute('data-mrm2'), m2 = D.META.filter(function (x) { return x.k === key2; })[0];
-          U.confirm({ title: 'Remove ' + esc(m2.n) + '?', text: 'The value is removed from this document. You can add it again later.', ok: 'Remove', danger: true, fn: function () { logMeta(d, key2, D.DOCMETA[key2] || '', ''); D.DOCMETA[key2] = ''; saveMeta(d, 'Removed: ' + m2.n); } });
+          U.confirm({ title: 'Remove ' + esc(m2.n) + '?', text: 'The value is removed from this document. You can add it again later.', ok: 'Remove', danger: true, fn: function () { var h2 = logMeta(d, key2, D.DOCMETA[key2] || '', ''); D.DOCMETA[key2] = ''; saveMeta(k, d, m2.n, 'Removed: ', h2); } });
           return;
         }
         if (e.target.closest('[data-dre]')) { d.status = 'Processing'; d.err = ''; startJob(k, 'Reprocess with OCR · 1 document', [d.name], 'Manual'); U.toast('Reprocessing started'); APP.rerender(); return; }
@@ -732,10 +732,12 @@
       });
     } };
   }
-  /* metadata saves apply at once (no draft, no KB publish) and are logged in the document's History tab */
-  function saveMeta(d, msg) {
+  /* metadata saves apply at once (no draft, no KB publish): logged in the document's History tab
+     and in the KB change log under the current KB version, so they don't count toward Publish KB */
+  function saveMeta(k, d, field, msg, h) {
     d.updated = D.NOW.toISOString(); d.by = D.ME;
-    U.toast(msg); APP.rerender();
+    if (h) D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: h.op, obj: 'Metadata', target: d.name + ' · ' + field, v: k.ver });
+    U.toast(msg + field); APP.rerender();
   }
   function legend() { return '<div class="glegend">' + Object.keys(D.TYPES).map(function (t) { return '<span><i style="border-color:' + { k1: 'var(--c1)', k2: 'var(--c2)', k3: 'var(--c3)', k4: 'var(--c4)', k5: 'var(--c5)', k6: 'var(--c6)' }[D.TYPES[t].k] + '"></i>' + D.TYPES[t].label + '</span>'; }).join('') + '</div>'; }
   function docName(id) { var d = (D.DOCS.credit || []).filter(function (x) { return x.id === id; })[0]; return d ? d.name : id; }

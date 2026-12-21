@@ -1784,7 +1784,7 @@
 "The draft of": "Bản nháp của",
 "becomes the working copy. It goes live in search and the APIs with the next Knowledge Base publish.": "trở thành bản làm việc. Bản này được dùng cho tìm kiếm và API khi Knowledge Base được xuất bản lần tới.",
 "Metadata change history": "Lịch sử thay đổi metadata",
-"Saved metadata applies at once, without a draft or a Knowledge Base publish. Newest first. The document version goes up only when a file is uploaded as a new version.": "Metadata lưu là áp dụng ngay, không qua bản nháp hay Xuất bản KB. Mới nhất trước. Phiên bản tài liệu chỉ tăng khi tải tệp lên dưới dạng phiên bản mới.",
+"Saved metadata applies at once, without a draft or a Knowledge Base publish, and is also logged in the current Knowledge Base version. Newest first. The document version goes up only when a file is uploaded as a new version.": "Metadata lưu là áp dụng ngay, không qua bản nháp hay Xuất bản KB, và được ghi vào lịch sử phiên bản KB hiện tại. Mới nhất trước. Phiên bản tài liệu chỉ tăng khi tải tệp lên dưới dạng phiên bản mới.",
 "The value is removed from this document. You can add it again later.": "Giá trị sẽ bị gỡ khỏi tài liệu. Bạn có thể thêm lại sau.",
 "Changed by": "Người sửa",
 "Uploaded as new version": "Tải lên phiên bản mới",
