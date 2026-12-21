@@ -549,7 +549,7 @@
   }
 
   /* ---------- Document Detail ---------- */
-  var DOCTAB = 'preview', PV = { q: '', i: 0, z: 100, p: 1 }, MEDIT = null, EEDIT = false;
+  var DOCTAB = 'preview', PV = { q: '', i: 0, z: 100, p: 1 }, MEDIT = null, DVSEL = null, EEDIT = false;
   /* sample original document: the chunks laid out on 3 pages */
   var DPAGES = [['CH-001', 'CH-002'], ['CH-003', 'CH-004', 'CH-005'], ['CH-006', 'CH-007', 'CH-008']];
   /* document history: metadata changes only, no document version management.
@@ -633,7 +633,7 @@
   function docDetail(r) {
     var k = r.kb, d = docs(k).filter(function (x) { return x.id === r.doc; })[0], ed = canEdit(k);
     if (!d) return { crumb: 'Not found', html: '<div class="panel empty"><b>Document not found</b><span class="sm">It may have been removed.</span><a class="btn btn-sm" href="#kb-' + k.id + '-sources">Back to Sources</a></div>' };
-    if (r.doc !== docDetail.last) { docDetail.last = r.doc; PV = { q: '', i: 0, z: 100, p: 1 }; MEDIT = null; EEDIT = false; }
+    if (r.doc !== docDetail.last) { docDetail.last = r.doc; PV = { q: '', i: 0, z: 100, p: 1 }; MEDIT = null; DVSEL = null; EEDIT = false; }
     var tabs = [['preview', 'Preview'], ['metadata', 'Metadata'], ['history', 'History']];
     if (!tabs.some(function (t) { return t[0] === DOCTAB; })) DOCTAB = 'preview';
     var endBy = (d.inl || []).filter(function (l) { return REL_END[l.t]; })[0], amBy = (d.inl || []).filter(function (l) { return l.t === 'amends'; });
@@ -677,15 +677,24 @@
       }
       /* ----- History: metadata changes only; uploads as a new version are the one version event ----- */
       function history() {
-        var hs = mhist(d), fld = function (key) { return D.META.filter(function (x) { return x.k === key; })[0] || { n: key, t: 'Text' }; };
+        var hs = mhist(d), n = parseInt((d.ver.match(/\d+/) || [1])[0], 10), vs = [], i;
+        var fld = function (key) { return D.META.filter(function (x) { return x.k === key; })[0] || { n: key, t: 'Text' }; };
+        /* versions come only from uploads; each version lists the metadata changes saved while it was current */
+        for (i = n; i >= 1; i--) { var up = hs.filter(function (h) { return h.up === 'v' + i; })[0]; vs.push({ v: 'v' + i, cur: i === n, at: up ? up.at : D.ago(2600 * (n - 1) + 3600), by: up ? up.by : d.by, note: i === 1 ? 'First upload' : 'Uploaded as new version' }); }
+        vs.forEach(function (v, j) { var end = j ? vs[j - 1].at : null; v.ch = hs.filter(function (h) { return !h.up && h.at >= v.at && (!end || h.at < end); }); });
+        var sel = vs.filter(function (v) { return v.v === DVSEL; })[0] || vs[0];
         body.innerHTML = (d.vlog && d.vlog.length ? '<section class="panel" style="margin-bottom:16px"><div class="panel-h"><h2 class="sec grow">Relationships and validity</h2></div><div class="list">' + d.vlog.map(function (a) { return '<div class="li" style="padding:9px 16px;flex-direction:column;align-items:flex-start;gap:2px"><span class="sm">' + esc(a.txt) + '</span><span class="xs faint">' + esc(U.user(a.by).name) + ' · ' + window.UPF(a.at) + '</span></div>'; }).join('') + '</div></section>' : '') +
-          '<section class="panel"><div class="panel-h"><div class="grow"><h2 class="sec">Metadata change history</h2><div class="xs faint">Saved metadata applies at once, without a draft or a Knowledge Base publish, and is also logged in the current Knowledge Base version. Newest first. The document version goes up only when a file is uploaded as a new version.</div></div></div>' +
-          (hs.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Field</th><th>Change</th><th>Before</th><th>After</th><th>Changed by</th><th>Time</th></tr></thead><tbody>' + hs.map(function (h) {
-            var who = '<td style="white-space:nowrap">' + esc(U.user(h.by).name) + '</td><td class="sm" style="white-space:nowrap">' + window.UPF(h.at) + '</td>';
-            if (h.up) return '<tr><td colspan="4"><span class="row" style="gap:6px">' + I('upload') + '<span>Uploaded as new version</span><span class="ver">' + h.up + '</span></span></td>' + who + '</tr>';
+          '<div class="split l vsplit"><section class="panel" style="padding:8px"><div class="panel-h" style="padding:6px 8px 10px"><h2 class="sec grow">Version history</h2></div><ol class="tl">' + vs.map(function (v) {
+            return '<li class="' + (v === sel ? 'is-sel ' : '') + (v.cur ? 'is-cur' : '') + '"><span class="pt"></span><button type="button" data-dvs="' + v.v + '"><span class="row wrap" style="gap:6px"><b class="mono" style="font-size:13px">' + v.v + '</b>' + (v.cur ? '<span class="xs muted">Current</span>' : '') + '</span><span class="xs faint">' + window.UPF(v.at) + ' · ' + esc(U.user(v.by).name) + '</span><span class="sm">' + v.note + ' · ' + v.ch.length + ' metadata changes</span></button></li>';
+          }).join('') + '</ol></section>' +
+          '<section class="panel"><div class="panel-h" style="flex-wrap:wrap"><div class="grow"><h2 class="sec">Version ' + sel.v + '</h2><div class="xs faint">' + window.UPF(sel.at) + ' · ' + esc(U.user(sel.by).name) + '</div></div>' + (sel.cur ? '<span class="xs muted">Current</span>' : '') + '</div>' +
+          '<div class="panel-b" style="display:flex;flex-direction:column;gap:16px"><p style="margin:0">' + sel.note + '</p>' +
+          '<p class="xs faint" style="margin:-6px 0 0">Only metadata changes are shown. Saved metadata applies at once and is also logged in the current Knowledge Base version. The document version goes up only when a file is uploaded as a new version.</p>' +
+          '<div><h3 class="sub" style="margin-bottom:6px">Metadata changes in this version (' + sel.ch.length + ')</h3>' + (sel.ch.length ? '<div class="list" style="border:1px solid var(--line);border-radius:10px">' + sel.ch.map(function (h) {
             var m = fld(h.k);
-            return '<tr><td>' + esc(m.n) + '</td><td><span class="pill ' + CHG[h.op] + '">' + h.op + '</span></td><td class="sm muted">' + mval(m, h.o) + '</td><td class="sm">' + mval(m, h.n) + '</td>' + who + '</tr>';
-          }).join('') + '</tbody></table></div>' : '<div class="empty sm"><b>No metadata changes yet</b></div>') + '</section>';
+            return '<div class="li" style="padding:9px 12px;flex-direction:column;align-items:flex-start;gap:4px"><span class="row wrap" style="gap:8px"><b class="sm">' + esc(m.n) + '</b><span class="pill ' + CHG[h.op] + '">' + h.op + '</span></span><span class="sm">' + (h.o ? '<mark style="background:var(--err-soft);text-decoration:line-through">' + mval(m, h.o) + '</mark>' : '<span class="faint">Not set</span>') + ' → ' + (h.n ? '<mark style="background:var(--ok-soft)">' + mval(m, h.n) + '</mark>' : '<span class="faint">Not set</span>') + '</span><span class="xs faint">' + esc(U.user(h.by).name) + ' · ' + window.UPF(h.at) + '</span></div>';
+          }).join('') + '</div>' : '<div class="empty sm" style="border:1px solid var(--line);border-radius:10px"><b>No metadata changes in this version</b></div>') +
+          '<a class="lnk sm" style="display:inline-block;margin-top:8px" href="#kb-' + k.id + '-versions" data-gologs>Open in change log</a></div></div></section></div>';
       }
       function draw() {
         root.querySelectorAll('[data-dt]').forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-dt') === DOCTAB); });
@@ -726,6 +735,8 @@
           U.confirm({ title: 'Remove ' + esc(m2.n) + '?', text: 'The value is removed from this document. You can add it again later.', ok: 'Remove', danger: true, fn: function () { var h2 = logMeta(d, key2, D.DOCMETA[key2] || '', ''); D.DOCMETA[key2] = ''; saveMeta(k, d, m2.n, 'Removed: ', h2); } });
           return;
         }
+        if (e.target.closest('[data-gologs]')) { VTAB = 'log'; return; }
+        if ((b = e.target.closest('[data-dvs]'))) { DVSEL = b.getAttribute('data-dvs'); history(); return; }
         if (e.target.closest('[data-dre]')) { d.status = 'Processing'; d.err = ''; startJob(k, 'Reprocess with OCR · 1 document', [d.name], 'Manual'); U.toast('Reprocessing started'); APP.rerender(); return; }
         if (e.target.closest('[data-dcancel]')) { U.confirm({ title: 'Cancel draft?', text: 'Your unpublished changes to this document will be discarded.', ok: 'Discard draft', danger: true, fn: function () { d.draft = false; d.status = 'Published'; U.toast('Draft discarded'); APP.rerender(); } }); return; }
         if (e.target.closest('[data-dpub]')) { U.confirm({ title: 'Confirm changes?', text: 'The draft of "' + esc(d.name) + '" becomes the working copy. It goes live in search and the APIs with the next Knowledge Base publish.', ok: 'Confirm changes', fn: function () { d.draft = false; d.status = 'Published'; D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Updated', obj: 'Document', target: d.name, v: 'Unpublished' }); U.toast('Changes confirmed. They go live with the next Knowledge Base publish'); APP.rerender(); } }); return; }
