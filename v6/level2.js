@@ -91,6 +91,7 @@
       if (k.id === 'credit') { D.VERS.forEach(function (v) { if (v.st === 'Current') v.st = 'Archived'; }); D.VERS.unshift({ v: next, at: D.NOW.toISOString(), by: D.ME, st: 'Current', note: note, ch: { docs: '~' + ch.filter(function (c) { return c.obj === 'Document'; }).length, ents: '~1', rels: '~' + ch.filter(function (c) { return c.obj === 'Relationship'; }).length } }); D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, act: 'Published', obj: 'Version', target: next, v: next }); }
       ch.forEach(function (c) { c.v = next; });
       k.ver = next; k.updated = D.NOW.toISOString(); if (k.status === 'Draft') k.status = 'Active'; settleEnds(k, true);
+      docs(k).forEach(function (x) { (x.mlog || []).forEach(function (h) { if (h.st === 'Confirmed') h.st = 'Published'; }); });
       D.ACT.unshift({ at: D.NOW.toISOString(), kb: k.id, by: D.ME, type: 'Publish', t: 'Published version ' + next });
       U.toast(next + ' published'); location.hash = 'kb-' + k.id + '-versions'; APP.rerender();
     }
@@ -549,25 +550,26 @@
   }
 
   /* ---------- Document Detail ---------- */
-  var DOCTAB = 'preview', PV = { q: '', i: 0, z: 100, p: 1 }, MEDIT = null, DVSEL = null, EEDIT = false;
+  var DOCTAB = 'preview', PV = { q: '', i: 0, z: 100, p: 1 }, MEDIT = null, EEDIT = false;
   /* sample original document: the chunks laid out on 3 pages */
   var DPAGES = [['CH-001', 'CH-002'], ['CH-003', 'CH-004', 'CH-005'], ['CH-006', 'CH-007', 'CH-008']];
-  /* document version history (sample, derived from the document's version number) */
-  var DV_NOTE = ['Cập nhật ngưỡng điều chỉnh hạn mức theo bản gốc (Điều 9)', 'Sửa ngày hiệu lực bị OCR sai (Điều 11), thêm tag Thẩm định tín dụng', 'Tải bản gốc mới, parse và chunk tự động'];
-  var DV_COMP = [['Parsed Content', 'Chunk'], ['Metadata', 'Parsed Content'], ['Original file', 'Parsed Content', 'Chunk']];
-  var DV_PROC = ['Re-chunking 1 chunk, re-embedding 1 chunk, re-indexing', 'Re-indexing metadata and 1 chunk', 'Parsing, chunking, embedding and indexing'];
-  var DV_KG = [
-    [['Biến động doanh thu', 'Entity', 'Edit', 'ngưỡng: 25%', 'ngưỡng: 20%', 'CH-005'], ['Điều 9 — dựa trên → Biến động doanh thu', 'Relationship', 'Edit', 'ngưỡng: 25%', 'ngưỡng: 20%', 'CH-005']],
-    [['Điều 11. Phân cấp phê duyệt', 'Entity', 'Edit', 'hiệu lực: 01/07/2025', 'hiệu lực: 01/07/2026', 'CH-006']],
-    [['Hạn mức tín dụng SME', 'Entity', 'Add', '—', 'tỷ lệ: 15% vốn tự có', 'CH-003'], ['Hội đồng tín dụng — phê duyệt → Khoản vay > 50 tỷ', 'Relationship', 'Add', '—', '—', 'CH-007']]
-  ];
-  function docVers(d) {
-    var n = parseInt((d.ver.match(/\d+/) || [1])[0], 10), cur = n, out = [];
-    if (d.draft) out.push({ v: 'Draft', st: 'Draft', at: d.updated, by: d.by, note: 'Bản nháp: chỉnh sửa metadata và nội dung chưa xác nhận', comp: ['Metadata'], proc: 'Waiting for confirmation', kg: [] });
-    for (var i = cur; i >= 1; i--) { var t = i === 1 ? 2 : i % 2; out.push({ v: 'v' + i, st: i === cur ? 'Current' : 'Archived', at: D.ago(4000 * (cur - i + 1) + 300), by: i % 2 ? d.by : 'lh', g: 'g' + (i + 2), note: DV_NOTE[t], comp: DV_COMP[t], proc: DV_PROC[t], kg: DV_KG[t] }); }
-    return out;
+  /* document history: metadata changes only, no document version management.
+     The version number goes up only when a file is uploaded as "New version" in the Upload dialog. Sample entries, then live edits. */
+  var MH_SAMPLE = [['effective_date', 'Edited', '2025-07-01', '2026-07-01'], ['keywords', 'Added', '', 'hạn mức, phê duyệt, SME'], ['segment', 'Edited', 'KHDN lớn', 'KHDN lớn, SME']];
+  function mhist(d) {
+    var n = parseInt((d.ver.match(/\d+/) || [1])[0], 10), i;
+    if (!d.mlog) {
+      d.mlog = MH_SAMPLE.map(function (x, j) { return { at: D.ago(1500 * (j + 1) + 200), by: j % 2 ? 'lh' : d.by, k: x[0], op: x[1], o: x[2], n: x[3], st: 'Published' }; });
+      for (i = n; i >= 2; i--) d.mlog.push({ at: D.ago(2600 * (n - i) + 1000), by: i % 2 ? d.by : 'lh', up: 'v' + i });
+      if (d.draft) d.mlog.push({ at: d.updated, by: d.by, k: 'doc_type', op: 'Edited', o: 'Quy chế', n: 'Quy định', st: 'Draft' });
+      d.mlog.sort(function (a, b) { return a.at < b.at ? 1 : -1; }); d.mlv = n;
+    }
+    for (i = n; i > d.mlv; i--) d.mlog.unshift({ at: d.updated, by: d.by, up: 'v' + i });
+    d.mlv = n;
+    return d.mlog;
   }
-  var CHG = { Add: 'ok', Edit: 'info', Delete: 'err' };
+  function logMeta(d, key, o, n) { if (o !== n) mhist(d).unshift({ at: D.NOW.toISOString(), by: D.ME, k: key, op: !n ? 'Removed' : o ? 'Edited' : 'Added', o: o, n: n, st: 'Draft' }); }
+  var CHG = { Added: 'ok', Edited: 'info', Removed: 'err' }, MHST = { Draft: ['Draft', 'Draft'], Confirmed: ['Unpublished', 'Awaiting publish'], Published: ['Published', 'Published'] };
   /* ----- Original-document viewer (read only): search, paging, zoom, download.
      Shared by Document Detail > Preview (page scroll) and Content & Chunks > Parsed content (opt.box: own scroll box).
      opt.noSearch: view only, no search bar (Content & Chunks: search lives on the OCR document only). ----- */
@@ -633,7 +635,7 @@
   function docDetail(r) {
     var k = r.kb, d = docs(k).filter(function (x) { return x.id === r.doc; })[0], ed = canEdit(k);
     if (!d) return { crumb: 'Not found', html: '<div class="panel empty"><b>Document not found</b><span class="sm">It may have been removed.</span><a class="btn btn-sm" href="#kb-' + k.id + '-sources">Back to Sources</a></div>' };
-    if (r.doc !== docDetail.last) { docDetail.last = r.doc; PV = { q: '', i: 0, z: 100, p: 1 }; MEDIT = null; DVSEL = null; EEDIT = false; }
+    if (r.doc !== docDetail.last) { docDetail.last = r.doc; PV = { q: '', i: 0, z: 100, p: 1 }; MEDIT = null; EEDIT = false; }
     var tabs = [['preview', 'Preview'], ['metadata', 'Metadata'], ['history', 'History']];
     if (!tabs.some(function (t) { return t[0] === DOCTAB; })) DOCTAB = 'preview';
     var endBy = (d.inl || []).filter(function (l) { return REL_END[l.t]; })[0], amBy = (d.inl || []).filter(function (l) { return l.t === 'amends'; });
@@ -646,8 +648,8 @@
       '<div class="tabs" role="tablist">' + tabs.map(function (t) { return '<button type="button" role="tab" data-dt="' + t[0] + '" aria-selected="' + (DOCTAB === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div><div data-dbody></div>';
     return { crumb: d.name, doc: d, html: h, mount: function (root) {
       var body = root.querySelector('[data-dbody]'), scroller = document.getElementById('content');
-      /* ----- Preview: the original file, read only, with search, zoom, paging and download ----- */
-      function preview() { viewer(d, PV, body, { scroller: scroller, live: function () { return root.isConnected && DOCTAB === 'preview'; } }); }
+      /* ----- Preview: the original file, read only, with zoom, paging and download (no search) ----- */
+      function preview() { viewer(d, PV, body, { noSearch: true, scroller: scroller, live: function () { return root.isConnected && DOCTAB === 'preview'; } }); }
       /* ----- Metadata: view, edit and remove values; formats come from Metadata Definition ----- */
       function mval(m, v) { if (!v) return '<span class="faint">Not set</span>'; if (m.t === 'List') return v.split(',').map(function (x) { return '<span class="tag kvtag">' + esc(x.trim()) + '</span>'; }).join(''); if (m.t === 'Date') return U.date(v); return esc(v); }
       function mctl(m, v) {
@@ -675,32 +677,23 @@
           '<section class="panel"><div class="panel-h"><div class="grow"><h2 class="sec">System information</h2><div class="xs faint">Set by ECP. Read only' + (d.endAt && ed ? ', except Expires from' : '') + '.</div></div></div><div class="panel-b"><dl class="kv">' + sys.map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + x[1] + '</dd></div>'; }).join('') + '</dl></div></section>';
         var inp = body.querySelector('#me-v'); if (inp) inp.focus();
       }
-      /* ----- History: version timeline and what changed in each version ----- */
+      /* ----- History: metadata changes only; uploads as a new version are the one version event ----- */
       function history() {
-        var vs = docVers(d), sel = vs.filter(function (v) { return v.v === DVSEL; })[0] || vs[0];
-        var stl = function (v) { return v.st === 'Draft' ? U.st('Draft') : U.st('Published') + (v.st === 'Current' ? '<span class="xs muted">Current</span>' : ''); };
-        var act = [['Publish ' + sel.v + ': ' + sel.comp.join(', '), 'Version', sel.at]].concat(sel.comp.map(function (c, i) { return [c === 'Metadata' ? 'Edited metadata fields' : c === 'Original file' ? 'Uploaded a new original file' : c === 'Chunk' ? 'Edited content of 1 chunk' : 'Updated parsed content', c, new Date(new Date(sel.at).getTime() - (i + 1) * 9 * 60000).toISOString()]; }));
-        if (sel.st === 'Draft') act.shift();
+        var hs = mhist(d), fld = function (key) { return D.META.filter(function (x) { return x.k === key; })[0] || { n: key, t: 'Text' }; };
         body.innerHTML = (d.vlog && d.vlog.length ? '<section class="panel" style="margin-bottom:16px"><div class="panel-h"><h2 class="sec grow">Relationships and validity</h2></div><div class="list">' + d.vlog.map(function (a) { return '<div class="li" style="padding:9px 16px;flex-direction:column;align-items:flex-start;gap:2px"><span class="sm">' + esc(a.txt) + '</span><span class="xs faint">' + esc(U.user(a.by).name) + ' · ' + window.UPF(a.at) + '</span></div>'; }).join('') + '</div></section>' : '') +
-          '<div class="split l vsplit"><section class="panel" style="padding:8px"><div class="panel-h" style="padding:6px 8px 10px"><h2 class="sec grow">Version history</h2></div><ol class="tl">' + vs.map(function (v) {
-            return '<li class="' + (v === sel ? 'is-sel ' : '') + (v.st === 'Current' ? 'is-cur' : '') + '"><span class="pt"></span><button type="button" data-dvs="' + v.v + '"><span class="row wrap" style="gap:6px"><b class="mono" style="font-size:13px">' + v.v + '</b>' + (v.g ? '<span class="xs faint">· ' + v.g + '</span>' : '') + stl(v) + '</span><span class="xs faint">' + window.UPF(v.at) + ' · ' + esc(U.user(v.by).name) + '</span><span class="sm">' + esc(v.note) + '</span></button></li>';
-          }).join('') + '</ol></section>' +
-          '<section class="panel"><div class="panel-h" style="flex-wrap:wrap"><div class="grow"><h2 class="sec">Version ' + sel.v + '</h2><div class="xs faint">' + window.UPF(sel.at) + ' · ' + esc(U.user(sel.by).name) + '</div></div>' + (sel.st === 'Draft' ? U.st('Draft') : U.st('Published', sel.st === 'Current' ? 'Published · Current' : 'Published')) + '</div>' +
-          '<div class="panel-b" style="display:flex;flex-direction:column;gap:16px"><p style="margin:0">' + esc(sel.note) + '</p>' +
-          '<dl class="dl" style="grid-template-columns:150px 1fr"><dt>Changed components</dt><dd>' + sel.comp.join(', ') + '</dd><dt>Processed</dt><dd>' + esc(sel.proc) + '</dd><dt>Knowledge Graph</dt><dd>' + (sel.g ? '<span class="mono">' + sel.g + '</span>' : '<span class="faint">Built when the draft is published</span>') + '</dd></dl>' +
-          (sel.st !== 'Draft' ? '<p class="xs faint" style="margin:-6px 0 0">Published versions are read only. Edit the document to create a new draft.</p>' : '') +
-          (sel.kg.length ? '<div><h3 class="sub" style="margin-bottom:8px">Knowledge Graph changes · ' + sel.v + ' · ' + sel.g + '</h3><div class="tbl-wrap" style="border:1px solid var(--line);border-radius:10px"><table class="tbl"><thead><tr><th>Object</th><th>Change</th><th>Before</th><th>After</th><th>Evidence</th></tr></thead><tbody>' + sel.kg.map(function (x) {
-            return '<tr><td style="min-width:200px"><div>' + esc(x[0]) + '</div><div class="xs faint">' + x[1] + '</div></td><td><span class="pill ' + CHG[x[2]] + '">' + x[2] + '</span></td><td class="sm muted">' + esc(x[3]) + '</td><td class="sm">' + esc(x[4]) + '</td><td><span class="mono">' + x[5] + '</span></td></tr>';
-          }).join('') + '</tbody></table></div></div>' : '') +
-          (vs.length > 1 ? '<div class="row wrap" style="gap:8px"><span class="sm muted">Compare with</span><select class="sel sel-sm" id="dv-cmp" aria-label="Compare with version"><option value="">Choose a version…</option>' + vs.filter(function (v) { return v !== sel; }).map(function (v) { return '<option>' + v.v + '</option>'; }).join('') + '</select></div>' : '') +
-          '<div><h3 class="sub" style="margin-bottom:6px">Changes in this version (' + act.length + ')</h3><div class="list" style="border:1px solid var(--line);border-radius:10px">' + act.map(function (a) { return '<div class="li" style="padding:9px 12px;flex-direction:column;align-items:flex-start;gap:2px"><span class="sm">' + esc(a[0]) + '</span><span class="xs faint">' + a[1] + ' · ' + esc(U.user(sel.by).name) + ' · ' + window.UPF(a[2]) + '</span></div>'; }).join('') + '</div><a class="lnk sm" style="display:inline-block;margin-top:8px" href="#kb-' + k.id + '-versions" data-gologs>Open in change log</a></div></div></section></div>';
+          '<section class="panel"><div class="panel-h"><div class="grow"><h2 class="sec">Metadata change history</h2><div class="xs faint">Newest first. The document version goes up only when a file is uploaded as a new version.</div></div></div>' +
+          (hs.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Field</th><th>Change</th><th>Before</th><th>After</th><th>Changed by</th><th>Time</th><th>Status</th></tr></thead><tbody>' + hs.map(function (h) {
+            var who = '<td style="white-space:nowrap">' + esc(U.user(h.by).name) + '</td><td class="sm" style="white-space:nowrap">' + window.UPF(h.at) + '</td>';
+            if (h.up) return '<tr><td colspan="4"><span class="row" style="gap:6px">' + I('upload') + '<span>Uploaded as new version</span><span class="ver">' + h.up + '</span></span></td>' + who + '<td><span class="faint">—</span></td></tr>';
+            var m = fld(h.k);
+            return '<tr><td>' + esc(m.n) + '</td><td><span class="pill ' + CHG[h.op] + '">' + h.op + '</span></td><td class="sm muted">' + mval(m, h.o) + '</td><td class="sm">' + mval(m, h.n) + '</td>' + who + '<td>' + U.st(MHST[h.st][0], MHST[h.st][1]) + '</td></tr>';
+          }).join('') + '</tbody></table></div>' : '<div class="empty sm"><b>No metadata changes yet</b></div>') + '</section>';
       }
       function draw() {
         root.querySelectorAll('[data-dt]').forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-dt') === DOCTAB); });
         if (DOCTAB === 'preview') preview(); else if (DOCTAB === 'metadata') metadata(); else history();
       }
       draw();
-      root.addEventListener('change', function (e) { if (e.target.id === 'dv-cmp' && e.target.value) compare(d); });
       root.addEventListener('keydown', function (e) { if (e.target.id === 'me-v' && e.key === 'Enter') { var s = body.querySelector('[data-msave2]'); if (s) s.click(); } if (e.target.id === 'me-v' && e.key === 'Escape') { MEDIT = null; metadata(); } });
       root.addEventListener('click', function (e) {
         var b;
@@ -728,18 +721,16 @@
         if ((b = e.target.closest('[data-msave2]'))) {
           var key = b.getAttribute('data-msave2'), m = D.META.filter(function (x) { return x.k === key; })[0], v = body.querySelector('#me-v').value.trim();
           if (m.req && !v) { body.querySelector('#me-v').classList.add('is-err'); body.querySelector('[data-merr2]').textContent = m.n + ' is required.'; return; }
-          D.DOCMETA[key] = v; MEDIT = null; markDraft(k, d, m.n); return;
+          logMeta(d, key, D.DOCMETA[key] || '', v); D.DOCMETA[key] = v; MEDIT = null; markDraft(k, d, m.n); return;
         }
         if ((b = e.target.closest('[data-mrm2]'))) {
           var key2 = b.getAttribute('data-mrm2'), m2 = D.META.filter(function (x) { return x.k === key2; })[0];
-          U.confirm({ title: 'Remove ' + esc(m2.n) + '?', text: 'The value is removed from this document in a new draft. You can add it again later.', ok: 'Remove', danger: true, fn: function () { D.DOCMETA[key2] = ''; markDraft(k, d, 'Removed ' + m2.n + ','); } });
+          U.confirm({ title: 'Remove ' + esc(m2.n) + '?', text: 'The value is removed from this document in a new draft. You can add it again later.', ok: 'Remove', danger: true, fn: function () { logMeta(d, key2, D.DOCMETA[key2] || '', ''); D.DOCMETA[key2] = ''; markDraft(k, d, 'Removed ' + m2.n + ','); } });
           return;
         }
-        if (e.target.closest('[data-gologs]')) { VTAB = 'log'; return; }
-        if ((b = e.target.closest('[data-dvs]'))) { DVSEL = b.getAttribute('data-dvs'); history(); return; }
         if (e.target.closest('[data-dre]')) { d.status = 'Processing'; d.err = ''; startJob(k, 'Reprocess with OCR · 1 document', [d.name], 'Manual'); U.toast('Reprocessing started'); APP.rerender(); return; }
-        if (e.target.closest('[data-dcancel]')) { U.confirm({ title: 'Cancel draft?', text: 'Your unpublished changes to this document will be discarded.', ok: 'Discard draft', danger: true, fn: function () { d.draft = false; d.status = 'Published'; U.toast('Draft discarded'); APP.rerender(); } }); return; }
-        if (e.target.closest('[data-dpub]')) { U.confirm({ title: 'Confirm changes?', text: 'The draft of "' + esc(d.name) + '" becomes the working copy. It goes live in search and the APIs with the next Knowledge Base publish, which creates the new version.', ok: 'Confirm changes', fn: function () { d.draft = false; d.status = 'Published'; D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Updated', obj: 'Document', target: d.name, v: 'Unpublished' }); U.toast('Changes confirmed. They go live with the next Knowledge Base publish'); APP.rerender(); } }); return; }
+        if (e.target.closest('[data-dcancel]')) { U.confirm({ title: 'Cancel draft?', text: 'Your unpublished changes to this document will be discarded.', ok: 'Discard draft', danger: true, fn: function () { d.draft = false; d.status = 'Published'; d.mlog = mhist(d).filter(function (h) { return h.st !== 'Draft'; }); U.toast('Draft discarded'); APP.rerender(); } }); return; }
+        if (e.target.closest('[data-dpub]')) { U.confirm({ title: 'Confirm changes?', text: 'The draft of "' + esc(d.name) + '" becomes the working copy. It goes live in search and the APIs with the next Knowledge Base publish.', ok: 'Confirm changes', fn: function () { mhist(d).forEach(function (h) { if (h.st === 'Draft') h.st = 'Confirmed'; }); d.draft = false; d.status = 'Published'; D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Updated', obj: 'Document', target: d.name, v: 'Unpublished' }); U.toast('Changes confirmed. They go live with the next Knowledge Base publish'); APP.rerender(); } }); return; }
       });
     } };
   }
@@ -748,16 +739,6 @@
     d.updated = D.NOW.toISOString(); d.by = D.ME;
     D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Edited', obj: 'Metadata', target: d.name, v: 'Unpublished' });
     U.toast(what + ' saved to draft'); APP.rerender();
-  }
-  function compare(d) {
-    var n = parseInt(d.ver.match(/\d+/)[0], 10), opts = [];
-    if (d.draft) opts.push('Draft');
-    for (var i = n; i >= 1; i--) opts.push('v' + i);
-    function diff() {
-      return '<div class="grid-2" style="font-size:13.5px;line-height:1.65"><div class="panel panel-b"><div class="xs faint" style="margin-bottom:6px">Older</div><p><b>Điều 8. Hạn mức tín dụng</b></p><p>Hạn mức tín dụng tối đa cho một khách hàng SME không vượt quá <mark style="background:var(--err-soft);text-decoration:line-through">15%</mark> vốn tự có của ngân hàng.</p><p><b>Điều 11.</b> Khoản cấp tín dụng đến 50 tỷ đồng do <mark style="background:var(--err-soft);text-decoration:line-through">Giám đốc Chi nhánh</mark> phê duyệt.</p></div>' +
-        '<div class="panel panel-b"><div class="xs faint" style="margin-bottom:6px">Newer</div><p><b>Điều 8. Hạn mức tín dụng</b></p><p>Hạn mức tín dụng tối đa cho một khách hàng SME không vượt quá <mark style="background:var(--ok-soft)">12%</mark> vốn tự có của ngân hàng.</p><p><b>Điều 11.</b> Khoản cấp tín dụng đến 50 tỷ đồng do <mark style="background:var(--ok-soft)">Giám đốc Vùng</mark> phê duyệt.</p></div></div><p class="sm muted" style="margin-top:12px">2 changes in text · 1 relationship changed in the Knowledge Graph</p>';
-    }
-    U.modal({ wide: true, title: 'Compare versions', sub: esc(d.name), body: '<div class="row" style="margin-bottom:14px"><select class="sel sel-sm" id="cv-a" aria-label="Older version">' + opts.map(function (o, i) { return '<option' + (i === 1 ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select>' + I('arrowr') + '<select class="sel sel-sm" id="cv-b" aria-label="Newer version">' + opts.map(function (o) { return '<option>' + o + '</option>'; }).join('') + '</select></div><div data-cvd>' + diff() + '</div>', mount: function (sc) { sc.addEventListener('change', function () { var a = sc.querySelector('#cv-a').value, b = sc.querySelector('#cv-b').value; sc.querySelector('[data-cvd]').innerHTML = a === b ? '<div class="empty sm"><b>Same version selected</b><span>Choose two different versions to compare.</span></div>' : diff(); }); } });
   }
   function legend() { return '<div class="glegend">' + Object.keys(D.TYPES).map(function (t) { return '<span><i style="border-color:' + { k1: 'var(--c1)', k2: 'var(--c2)', k3: 'var(--c3)', k4: 'var(--c4)', k5: 'var(--c5)', k6: 'var(--c6)' }[D.TYPES[t].k] + '"></i>' + D.TYPES[t].label + '</span>'; }).join('') + '</div>'; }
   function docName(id) { var d = (D.DOCS.credit || []).filter(function (x) { return x.id === id; })[0]; return d ? d.name : id; }
