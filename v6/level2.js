@@ -91,7 +91,6 @@
       if (k.id === 'credit') { D.VERS.forEach(function (v) { if (v.st === 'Current') v.st = 'Archived'; }); D.VERS.unshift({ v: next, at: D.NOW.toISOString(), by: D.ME, st: 'Current', note: note, ch: { docs: '~' + ch.filter(function (c) { return c.obj === 'Document'; }).length, ents: '~1', rels: '~' + ch.filter(function (c) { return c.obj === 'Relationship'; }).length } }); D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, act: 'Published', obj: 'Version', target: next, v: next }); }
       ch.forEach(function (c) { c.v = next; });
       k.ver = next; k.updated = D.NOW.toISOString(); if (k.status === 'Draft') k.status = 'Active'; settleEnds(k, true);
-      docs(k).forEach(function (x) { (x.mlog || []).forEach(function (h) { if (h.st === 'Confirmed') h.st = 'Published'; }); });
       D.ACT.unshift({ at: D.NOW.toISOString(), kb: k.id, by: D.ME, type: 'Publish', t: 'Published version ' + next });
       U.toast(next + ' published'); location.hash = 'kb-' + k.id + '-versions'; APP.rerender();
     }
@@ -559,17 +558,16 @@
   function mhist(d) {
     var n = parseInt((d.ver.match(/\d+/) || [1])[0], 10), i;
     if (!d.mlog) {
-      d.mlog = MH_SAMPLE.map(function (x, j) { return { at: D.ago(1500 * (j + 1) + 200), by: j % 2 ? 'lh' : d.by, k: x[0], op: x[1], o: x[2], n: x[3], st: 'Published' }; });
+      d.mlog = MH_SAMPLE.map(function (x, j) { return { at: D.ago(1500 * (j + 1) + 200), by: j % 2 ? 'lh' : d.by, k: x[0], op: x[1], o: x[2], n: x[3] }; });
       for (i = n; i >= 2; i--) d.mlog.push({ at: D.ago(2600 * (n - i) + 1000), by: i % 2 ? d.by : 'lh', up: 'v' + i });
-      if (d.draft) d.mlog.push({ at: d.updated, by: d.by, k: 'doc_type', op: 'Edited', o: 'Quy chế', n: 'Quy định', st: 'Draft' });
       d.mlog.sort(function (a, b) { return a.at < b.at ? 1 : -1; }); d.mlv = n;
     }
     for (i = n; i > d.mlv; i--) d.mlog.unshift({ at: d.updated, by: d.by, up: 'v' + i });
     d.mlv = n;
     return d.mlog;
   }
-  function logMeta(d, key, o, n) { if (o !== n) mhist(d).unshift({ at: D.NOW.toISOString(), by: D.ME, k: key, op: !n ? 'Removed' : o ? 'Edited' : 'Added', o: o, n: n, st: 'Draft' }); }
-  var CHG = { Added: 'ok', Edited: 'info', Removed: 'err' }, MHST = { Draft: ['Draft', 'Draft'], Confirmed: ['Unpublished', 'Awaiting publish'], Published: ['Published', 'Published'] };
+  function logMeta(d, key, o, n) { if (o !== n) mhist(d).unshift({ at: D.NOW.toISOString(), by: D.ME, k: key, op: !n ? 'Removed' : o ? 'Edited' : 'Added', o: o, n: n }); }
+  var CHG = { Added: 'ok', Edited: 'info', Removed: 'err' };
   /* ----- Original-document viewer (read only): search, paging, zoom, download.
      Shared by Document Detail > Preview (page scroll) and Content & Chunks > Parsed content (opt.box: own scroll box).
      opt.noSearch: view only, no search bar (Content & Chunks: search lives on the OCR document only). ----- */
@@ -681,12 +679,12 @@
       function history() {
         var hs = mhist(d), fld = function (key) { return D.META.filter(function (x) { return x.k === key; })[0] || { n: key, t: 'Text' }; };
         body.innerHTML = (d.vlog && d.vlog.length ? '<section class="panel" style="margin-bottom:16px"><div class="panel-h"><h2 class="sec grow">Relationships and validity</h2></div><div class="list">' + d.vlog.map(function (a) { return '<div class="li" style="padding:9px 16px;flex-direction:column;align-items:flex-start;gap:2px"><span class="sm">' + esc(a.txt) + '</span><span class="xs faint">' + esc(U.user(a.by).name) + ' · ' + window.UPF(a.at) + '</span></div>'; }).join('') + '</div></section>' : '') +
-          '<section class="panel"><div class="panel-h"><div class="grow"><h2 class="sec">Metadata change history</h2><div class="xs faint">Newest first. The document version goes up only when a file is uploaded as a new version.</div></div></div>' +
-          (hs.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Field</th><th>Change</th><th>Before</th><th>After</th><th>Changed by</th><th>Time</th><th>Status</th></tr></thead><tbody>' + hs.map(function (h) {
+          '<section class="panel"><div class="panel-h"><div class="grow"><h2 class="sec">Metadata change history</h2><div class="xs faint">Saved metadata applies at once, without a draft or a Knowledge Base publish. Newest first. The document version goes up only when a file is uploaded as a new version.</div></div></div>' +
+          (hs.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Field</th><th>Change</th><th>Before</th><th>After</th><th>Changed by</th><th>Time</th></tr></thead><tbody>' + hs.map(function (h) {
             var who = '<td style="white-space:nowrap">' + esc(U.user(h.by).name) + '</td><td class="sm" style="white-space:nowrap">' + window.UPF(h.at) + '</td>';
-            if (h.up) return '<tr><td colspan="4"><span class="row" style="gap:6px">' + I('upload') + '<span>Uploaded as new version</span><span class="ver">' + h.up + '</span></span></td>' + who + '<td><span class="faint">—</span></td></tr>';
+            if (h.up) return '<tr><td colspan="4"><span class="row" style="gap:6px">' + I('upload') + '<span>Uploaded as new version</span><span class="ver">' + h.up + '</span></span></td>' + who + '</tr>';
             var m = fld(h.k);
-            return '<tr><td>' + esc(m.n) + '</td><td><span class="pill ' + CHG[h.op] + '">' + h.op + '</span></td><td class="sm muted">' + mval(m, h.o) + '</td><td class="sm">' + mval(m, h.n) + '</td>' + who + '<td>' + U.st(MHST[h.st][0], MHST[h.st][1]) + '</td></tr>';
+            return '<tr><td>' + esc(m.n) + '</td><td><span class="pill ' + CHG[h.op] + '">' + h.op + '</span></td><td class="sm muted">' + mval(m, h.o) + '</td><td class="sm">' + mval(m, h.n) + '</td>' + who + '</tr>';
           }).join('') + '</tbody></table></div>' : '<div class="empty sm"><b>No metadata changes yet</b></div>') + '</section>';
       }
       function draw() {
@@ -721,24 +719,23 @@
         if ((b = e.target.closest('[data-msave2]'))) {
           var key = b.getAttribute('data-msave2'), m = D.META.filter(function (x) { return x.k === key; })[0], v = body.querySelector('#me-v').value.trim();
           if (m.req && !v) { body.querySelector('#me-v').classList.add('is-err'); body.querySelector('[data-merr2]').textContent = m.n + ' is required.'; return; }
-          logMeta(d, key, D.DOCMETA[key] || '', v); D.DOCMETA[key] = v; MEDIT = null; markDraft(k, d, m.n); return;
+          logMeta(d, key, D.DOCMETA[key] || '', v); D.DOCMETA[key] = v; MEDIT = null; saveMeta(d, 'Saved: ' + m.n); return;
         }
         if ((b = e.target.closest('[data-mrm2]'))) {
           var key2 = b.getAttribute('data-mrm2'), m2 = D.META.filter(function (x) { return x.k === key2; })[0];
-          U.confirm({ title: 'Remove ' + esc(m2.n) + '?', text: 'The value is removed from this document in a new draft. You can add it again later.', ok: 'Remove', danger: true, fn: function () { logMeta(d, key2, D.DOCMETA[key2] || '', ''); D.DOCMETA[key2] = ''; markDraft(k, d, 'Removed ' + m2.n + ','); } });
+          U.confirm({ title: 'Remove ' + esc(m2.n) + '?', text: 'The value is removed from this document. You can add it again later.', ok: 'Remove', danger: true, fn: function () { logMeta(d, key2, D.DOCMETA[key2] || '', ''); D.DOCMETA[key2] = ''; saveMeta(d, 'Removed: ' + m2.n); } });
           return;
         }
         if (e.target.closest('[data-dre]')) { d.status = 'Processing'; d.err = ''; startJob(k, 'Reprocess with OCR · 1 document', [d.name], 'Manual'); U.toast('Reprocessing started'); APP.rerender(); return; }
-        if (e.target.closest('[data-dcancel]')) { U.confirm({ title: 'Cancel draft?', text: 'Your unpublished changes to this document will be discarded.', ok: 'Discard draft', danger: true, fn: function () { d.draft = false; d.status = 'Published'; d.mlog = mhist(d).filter(function (h) { return h.st !== 'Draft'; }); U.toast('Draft discarded'); APP.rerender(); } }); return; }
-        if (e.target.closest('[data-dpub]')) { U.confirm({ title: 'Confirm changes?', text: 'The draft of "' + esc(d.name) + '" becomes the working copy. It goes live in search and the APIs with the next Knowledge Base publish.', ok: 'Confirm changes', fn: function () { mhist(d).forEach(function (h) { if (h.st === 'Draft') h.st = 'Confirmed'; }); d.draft = false; d.status = 'Published'; D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Updated', obj: 'Document', target: d.name, v: 'Unpublished' }); U.toast('Changes confirmed. They go live with the next Knowledge Base publish'); APP.rerender(); } }); return; }
+        if (e.target.closest('[data-dcancel]')) { U.confirm({ title: 'Cancel draft?', text: 'Your unpublished changes to this document will be discarded.', ok: 'Discard draft', danger: true, fn: function () { d.draft = false; d.status = 'Published'; U.toast('Draft discarded'); APP.rerender(); } }); return; }
+        if (e.target.closest('[data-dpub]')) { U.confirm({ title: 'Confirm changes?', text: 'The draft of "' + esc(d.name) + '" becomes the working copy. It goes live in search and the APIs with the next Knowledge Base publish.', ok: 'Confirm changes', fn: function () { d.draft = false; d.status = 'Published'; D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Updated', obj: 'Document', target: d.name, v: 'Unpublished' }); U.toast('Changes confirmed. They go live with the next Knowledge Base publish'); APP.rerender(); } }); return; }
       });
     } };
   }
-  function markDraft(k, d, what) {
-    if (!d.draft) { d.draft = true; d.status = 'Draft'; }
+  /* metadata saves apply at once (no draft, no KB publish) and are logged in the document's History tab */
+  function saveMeta(d, msg) {
     d.updated = D.NOW.toISOString(); d.by = D.ME;
-    D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Edited', obj: 'Metadata', target: d.name, v: 'Unpublished' });
-    U.toast(what + ' saved to draft'); APP.rerender();
+    U.toast(msg); APP.rerender();
   }
   function legend() { return '<div class="glegend">' + Object.keys(D.TYPES).map(function (t) { return '<span><i style="border-color:' + { k1: 'var(--c1)', k2: 'var(--c2)', k3: 'var(--c3)', k4: 'var(--c4)', k5: 'var(--c5)', k6: 'var(--c6)' }[D.TYPES[t].k] + '"></i>' + D.TYPES[t].label + '</span>'; }).join('') + '</div>'; }
   function docName(id) { var d = (D.DOCS.credit || []).filter(function (x) { return x.id === id; })[0]; return d ? d.name : id; }
