@@ -2,7 +2,10 @@
 (function () {
   var D = window.ECP, U = window.UI, I = U.I, esc = U.esc;
   var PAGER = window.PAGER;
-  function docs(k) { return D.DOCS[k.id] || (D.DOCS[k.id] = []); }
+  /* Sources lists a document once its first processing reaches chunk review (or later); while the first run is
+     Processing / Queued / Failed it is tracked in Transformation Job only. Once listed it stays listed (reprocess, new version). */
+  var FIRST_RUN = { Processing: 1, Queued: 1, Failed: 1 };
+  function docs(k) { var a = D.DOCS[k.id] || (D.DOCS[k.id] = []); a.forEach(function (d) { if (!FIRST_RUN[d.status]) d.listed = true; }); return a; }
   /* Workspace member (no direct grant) of a Workspace KB: edits only when the workspace permission is Can edit */
   function canEdit(k) { return k.role === 'Owner' || k.role === 'Collaborator' || (k.role === 'Workspace' && k.genPerm === 'edit'); }
   function head(t, p, acts) { return '<div class="page-h"><div><h1 style="font-size:19px">' + t + '</h1>' + (p ? '<p>' + p + '</p>' : '') + '</div>' + (acts ? '<div class="acts">' + acts + '</div>' : '') + '</div>'; }
@@ -237,7 +240,7 @@
   /* ---------- Sources ---------- */
   var SF = { q: '', st: '', by: '', from: '', to: '', proc: '' };
   function sources(r) {
-    var k = r.kb, ds = docs(k), ups = {}, sel = {}, ed = canEdit(k);
+    var k = r.kb, ds = docs(k).filter(function (d) { return d.listed; }), ups = {}, sel = {}, ed = canEdit(k);
     ds.forEach(function (d) { ups[d.by] = 1; });
     function vb(d) { return d.active ? '<span class="pill ok">Hiệu lực</span>' : '<span class="pill">Hết hiệu lực</span>'; }
     var h = head('Sources', 'Documents in this Knowledge Base. Open a document to see the original file, its metadata and history.') +
