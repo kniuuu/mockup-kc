@@ -295,7 +295,7 @@
         if ((b = e.target.closest('[data-act]'))) {
           e.stopPropagation(); if (b.disabled) return; var d = ds.filter(function (x) { return x.id === b.getAttribute('data-act'); })[0], on = !d.active;
           U.confirm({ title: on ? 'Set document to Hiệu lực?' : 'Set document to Hết hiệu lực?', text: on ? '"' + esc(d.name) + '" will be used again for search, Q&amp;A and APIs in this Knowledge Base.' : '"' + esc(d.name) + '" will no longer be used for search, Q&amp;A and APIs in this Knowledge Base. Its content and history are kept, and you can turn it back on at any time.', ok: on ? 'Set Hiệu lực' : 'Set Hết hiệu lực', danger: !on, fn: function () {
-            d.active = on; D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Updated', obj: 'Document', target: d.name + ': ' + (on ? 'Hiệu lực' : 'Hết hiệu lực'), v: 'Unpublished' }); U.toast('"' + d.name + '" is now ' + (on ? 'Hiệu lực' : 'Hết hiệu lực')); draw(); } });
+            d.active = on; logActive(d, on); D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Updated', obj: 'Document', target: d.name + ': ' + (on ? 'Hiệu lực' : 'Hết hiệu lực'), v: 'Unpublished' }); U.toast('"' + d.name + '" is now ' + (on ? 'Hiệu lực' : 'Hết hiệu lực')); draw(); } });
           return;
         }
         if ((b = e.target.closest('[data-ba]'))) {
@@ -555,20 +555,22 @@
   var DOCTAB = 'preview', PV = { q: '', i: 0, z: 100, p: 1 }, MEDIT = null, DVSEL = null, EEDIT = false;
   /* sample original document: the chunks laid out on 3 pages */
   var DPAGES = [['CH-001', 'CH-002'], ['CH-003', 'CH-004', 'CH-005'], ['CH-006', 'CH-007', 'CH-008']];
-  /* document history: metadata changes only, no document version management.
-     The version number goes up only when a file is uploaded as "New version" in the Upload dialog. Sample entries, then live edits. */
+  /* document history: metadata changes, Hiệu lực on/off, and content / chunk changes once the KB is published.
+     No document version management: the version number goes up only when a file is uploaded as "New version". Sample entries, then live edits. */
   var MH_SAMPLE = [['effective_date', 'Edited', '2025-07-01', '2026-07-01'], ['keywords', 'Added', '', 'hạn mức, phê duyệt, SME'], ['segment', 'Edited', 'KHDN lớn', 'KHDN lớn, SME']];
   function mhist(d) {
     var n = parseInt((d.ver.match(/\d+/) || [1])[0], 10), i;
     if (!d.mlog) {
       d.mlog = MH_SAMPLE.map(function (x, j) { return { at: D.ago(1500 * (j + 1) + 200), by: j % 2 ? 'lh' : d.by, k: x[0], op: x[1], o: x[2], n: x[3] }; });
       for (i = n; i >= 2; i--) d.mlog.push({ at: D.ago(2600 * (n - i) + 1000), by: i % 2 ? d.by : 'lh', up: 'v' + i });
+      d.mlog.push({ at: D.ago(2200), by: 'lh', kind: 'content', act: 'Edited', what: 'CH-005 · Điều 9. Điều kiện cấp tín dụng', kv: 'v2.2' }, { at: D.ago(3300), by: d.by, kind: 'active', on: false }, { at: D.ago(3250), by: d.by, kind: 'active', on: true });
       d.mlog.sort(function (a, b) { return a.at < b.at ? 1 : -1; }); d.mlv = n;
     }
     for (i = n; i > d.mlv; i--) d.mlog.unshift({ at: d.updated, by: d.by, up: 'v' + i });
     d.mlv = n;
     return d.mlog;
   }
+  function logActive(d, on) { mhist(d).unshift({ at: D.NOW.toISOString(), by: D.ME, kind: 'active', on: on }); }
   function logMeta(d, key, o, n) { if (o === n) return null; var h = { at: D.NOW.toISOString(), by: D.ME, k: key, op: !n ? 'Removed' : o ? 'Edited' : 'Added', o: o, n: n }; mhist(d).unshift(h); return h; }
   var CHG = { Added: 'ok', Edited: 'info', Removed: 'err' };
   /* ----- Original-document viewer (read only): search, paging, zoom, download.
@@ -677,24 +679,27 @@
           '<section class="panel"><div class="panel-h"><div class="grow"><h2 class="sec">System information</h2><div class="xs faint">Set by ECP. Read only' + (d.endAt && ed ? ', except Expires from' : '') + '.</div></div></div><div class="panel-b"><dl class="kv">' + sys.map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + x[1] + '</dd></div>'; }).join('') + '</dl></div></section>';
         var inp = body.querySelector('#me-v'); if (inp) inp.focus();
       }
-      /* ----- History: metadata changes only; uploads as a new version are the one version event ----- */
+      /* ----- History: metadata changes and Hiệu lực on/off (at once), content / chunk changes (after the KB publish); versions come from uploads ----- */
       function history() {
-        var hs = mhist(d), n = parseInt((d.ver.match(/\d+/) || [1])[0], 10), vs = [], i;
+        var pre = d.name + ' · ', hs = mhist(d).concat(D.CLOG.filter(function (c) { return c.target.indexOf(pre) === 0 && c.v !== 'Unpublished' && c.obj !== 'Metadata' && c.obj !== 'Chunks' && c.obj !== 'Document'; }).map(function (c) { return { at: c.at, by: c.by, kind: 'content', act: c.act, what: c.target.slice(pre.length), kv: c.v }; })), n = parseInt((d.ver.match(/\d+/) || [1])[0], 10), vs = [], i;
         var fld = function (key) { return D.META.filter(function (x) { return x.k === key; })[0] || { n: key, t: 'Text' }; };
-        /* versions come only from uploads; each version lists the metadata changes saved while it was current */
+        /* versions come only from uploads; each version lists the changes made while it was current */
         for (i = n; i >= 1; i--) { var up = hs.filter(function (h) { return h.up === 'v' + i; })[0]; vs.push({ v: 'v' + i, cur: i === n, at: up ? up.at : D.ago(2600 * (n - 1) + 3600), by: up ? up.by : d.by }); }
         vs.forEach(function (v, j) { var end = j ? vs[j - 1].at : null; v.ch = hs.filter(function (h) { return !h.up && h.at >= v.at && (!end || h.at < end); }); });
         var sel = vs.filter(function (v) { return v.v === DVSEL; })[0] || vs[0];
         body.innerHTML = (d.vlog && d.vlog.length ? '<section class="panel" style="margin-bottom:16px"><div class="panel-h"><h2 class="sec grow">Relationships and validity</h2></div><div class="list">' + d.vlog.map(function (a) { return '<div class="li" style="padding:9px 16px;flex-direction:column;align-items:flex-start;gap:2px"><span class="sm">' + esc(a.txt) + '</span><span class="xs faint">' + esc(U.user(a.by).name) + ' · ' + window.UPF(a.at) + '</span></div>'; }).join('') + '</div></section>' : '') +
           '<div class="split l vsplit"><section class="panel" style="padding:8px"><div class="panel-h" style="padding:6px 8px 10px"><h2 class="sec grow">Version history</h2></div><ol class="tl">' + vs.map(function (v) {
-            return '<li class="' + (v === sel ? 'is-sel ' : '') + (v.cur ? 'is-cur' : '') + '"><span class="pt"></span><button type="button" data-dvs="' + v.v + '"><span class="row wrap" style="gap:6px"><b class="mono" style="font-size:13px">' + v.v + '</b>' + (v.cur ? '<span class="xs muted">Current</span>' : '') + '</span><span class="xs faint">' + window.UPF(v.at) + ' · ' + esc(U.user(v.by).name) + '</span><span class="sm">' + v.ch.length + ' metadata changes</span></button></li>';
+            return '<li class="' + (v === sel ? 'is-sel ' : '') + (v.cur ? 'is-cur' : '') + '"><span class="pt"></span><button type="button" data-dvs="' + v.v + '"><span class="row wrap" style="gap:6px"><b class="mono" style="font-size:13px">' + v.v + '</b>' + (v.cur ? '<span class="xs muted">Current</span>' : '') + '</span><span class="xs faint">' + window.UPF(v.at) + ' · ' + esc(U.user(v.by).name) + '</span><span class="sm">' + v.ch.length + ' changes</span></button></li>';
           }).join('') + '</ol></section>' +
           '<section class="panel"><div class="panel-h" style="flex-wrap:wrap"><div class="grow"><h2 class="sec">Version ' + sel.v + '</h2><div class="xs faint">' + window.UPF(sel.at) + ' · ' + esc(U.user(sel.by).name) + '</div></div>' + (sel.cur ? '<span class="xs muted">Current</span>' : '') + '</div>' +
           '<div class="panel-b" style="display:flex;flex-direction:column;gap:16px">' +
-          '<div><h3 class="sub" style="margin-bottom:6px">Metadata changes in this version (' + sel.ch.length + ')</h3>' + (sel.ch.length ? '<div class="list" style="border:1px solid var(--line);border-radius:10px">' + sel.ch.map(function (h) {
+          '<div><h3 class="sub" style="margin-bottom:6px">Changes in this version (' + sel.ch.length + ')</h3>' + (sel.ch.length ? '<div class="list" style="border:1px solid var(--line);border-radius:10px">' + sel.ch.sort(function (a, b) { return a.at < b.at ? 1 : -1; }).map(function (h) {
+            var who = '<span class="xs faint">' + esc(U.user(h.by).name) + ' · ' + window.UPF(h.at) + '</span></div>';
+            if (h.kind === 'content') return '<div class="li" style="padding:9px 12px;flex-direction:column;align-items:flex-start;gap:4px"><span class="row wrap" style="gap:8px"><b class="sm">' + esc(h.what) + '</b><span class="pill">Content</span><span class="pill ' + (CHG[h.act] || 'info') + '">' + h.act + '</span></span><span class="sm muted">Published with Knowledge Base <span class="ver">' + esc(h.kv) + '</span></span>' + who;
+            if (h.kind === 'active') return '<div class="li" style="padding:9px 12px;flex-direction:column;align-items:flex-start;gap:4px"><span class="row wrap" style="gap:8px"><b class="sm">Status</b><span class="pill info">Edited</span></span><span class="sm"><mark style="background:var(--err-soft);text-decoration:line-through">' + (h.on ? 'Hết hiệu lực' : 'Hiệu lực') + '</mark> → <mark style="background:var(--ok-soft)">' + (h.on ? 'Hiệu lực' : 'Hết hiệu lực') + '</mark></span>' + who;
             var m = fld(h.k);
-            return '<div class="li" style="padding:9px 12px;flex-direction:column;align-items:flex-start;gap:4px"><span class="row wrap" style="gap:8px"><b class="sm">' + esc(m.n) + '</b><span class="pill ' + CHG[h.op] + '">' + h.op + '</span></span><span class="sm">' + (h.o ? '<mark style="background:var(--err-soft);text-decoration:line-through">' + mval(m, h.o) + '</mark>' : '<span class="faint">Not set</span>') + ' → ' + (h.n ? '<mark style="background:var(--ok-soft)">' + mval(m, h.n) + '</mark>' : '<span class="faint">Not set</span>') + '</span><span class="xs faint">' + esc(U.user(h.by).name) + ' · ' + window.UPF(h.at) + '</span></div>';
-          }).join('') + '</div>' : '<div class="empty sm" style="border:1px solid var(--line);border-radius:10px"><b>No metadata changes in this version</b></div>') +
+            return '<div class="li" style="padding:9px 12px;flex-direction:column;align-items:flex-start;gap:4px"><span class="row wrap" style="gap:8px"><b class="sm">' + esc(m.n) + '</b><span class="pill">Metadata</span><span class="pill ' + CHG[h.op] + '">' + h.op + '</span></span><span class="sm">' + (h.o ? '<mark style="background:var(--err-soft);text-decoration:line-through">' + mval(m, h.o) + '</mark>' : '<span class="faint">Not set</span>') + ' → ' + (h.n ? '<mark style="background:var(--ok-soft)">' + mval(m, h.n) + '</mark>' : '<span class="faint">Not set</span>') + '</span><span class="xs faint">' + esc(U.user(h.by).name) + ' · ' + window.UPF(h.at) + '</span></div>';
+          }).join('') + '</div>' : '<div class="empty sm" style="border:1px solid var(--line);border-radius:10px"><b>No changes in this version</b></div>') +
           '<a class="lnk sm" style="display:inline-block;margin-top:8px" href="#kb-' + k.id + '-versions" data-gologs>Open in change log</a></div></div></section></div>';
       }
       function draw() {
