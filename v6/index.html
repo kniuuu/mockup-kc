@@ -786,6 +786,14 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 2px; border-radi
 .is-user > .pp-b .pp-m { color: var(--warn); }
 
 /* explorer: result and focused graph side by side */
+/* explorer: run history drawer */
+.rh { display: flex; flex-direction: column; gap: 10px; }
+.rh-n { margin: 2px 0 0; }
+.rh-row { display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--line); padding: 4px 0; }
+.rh-open { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 8px 6px; border: 0; background: none; text-align: left; border-radius: 8px; cursor: pointer; color: inherit; font: inherit; }
+.rh-open:hover { background: var(--sunken); }
+.rh-q { font-weight: 500; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rh-old { align-items: center; }
 .pg-res { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .pg-graph .gwrap svg { max-height: 460px; }
 .pg-res .tabs { overflow-x: auto; scrollbar-width: none; } .pg-res .tabs button { white-space: nowrap; }

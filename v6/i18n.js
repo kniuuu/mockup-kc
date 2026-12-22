@@ -1933,7 +1933,21 @@
 "Changed Expires from:": "Đổi Hết hiệu lực từ:",
 "when published": "khi xuất bản",
 "Expiry date set:": "Đã đặt ngày hết hiệu lực:",
-"Expiry date cleared": "Đã xóa ngày hết hiệu lực"
+"Expiry date cleared": "Đã xóa ngày hết hiệu lực",
+"Run history": "Lịch sử chạy",
+"Your runs on this Knowledge Base, newest first. Open a run to see its saved result.": "Các lần chạy của bạn trên Knowledge Base này, mới nhất trước. Mở một lần chạy để xem kết quả đã lưu.",
+"Search runs": "Tìm lần chạy",
+"Search questions": "Tìm câu hỏi",
+"No runs yet": "Chưa có lần chạy nào",
+"Your API runs on this Knowledge Base appear here.": "Các lần chạy API của bạn trên Knowledge Base này sẽ hiện ở đây.",
+"No runs match": "Không có lần chạy nào khớp",
+"older version": "phiên bản cũ",
+"With results": "Có kết quả",
+"Runs:": "Số lần chạy:",
+"Passages:": "Số đoạn:",
+"Run again": "Chạy lại",
+"This result ran on version": "Kết quả này chạy trên phiên bản",
+"The Knowledge Base now uses": "Knowledge Base đang dùng"
 };
   var keys = Object.keys(VI).sort(function (a, b) { return b.length - a.length; });
   /* word boundaries only where a phrase starts or ends with a letter or digit */
