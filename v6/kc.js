@@ -65,6 +65,13 @@
       if (i) D.LEDGES.push({ id: 'x' + d.id + 'n' + i, s: id + 'C' + (i - 1), r: 'next_chunk', o: id + 'C' + i, doc: d.id, ch: 'CH-00' + (i + 1) });
     }
   };
+  /* sample: build the lexical graph of the documents waiting for review (data.js), keeping the graph before the jobs for Cancel result */
+  (function () {
+    var K = D.KG.lex; if (K.st !== 'review' || !K.docs) return;
+    K.snap = { nodes: JSON.parse(JSON.stringify(D.LNODES)), edges: JSON.parse(JSON.stringify(D.LEDGES)) };
+    K.docs.forEach(function (n) { (D.DOCS.credit || []).forEach(function (d) { if (d.name === n) window.KCLEX(d); }); });
+    if (D.LNODES.some(function (x) { return x.id === 'Xd18'; }) && D.LNODES.some(function (x) { return x.id === 'Xd12'; })) D.LEDGES.push({ id: 'xd18f', s: 'Xd18', r: 'based_on', o: 'Xd12', doc: 'd18', ch: '' });
+  })();
   window.KCISSUES();
 
   /* ----- changes, save & re-run, confirm ----- */
@@ -95,10 +102,91 @@
     var K = D.KG[l], n = K.chg.length, job = K.job && D.JOBS.filter(function (j) { return j.id === K.job; })[0];
     if (K.st === 'running' && !job) K.st = 'review';
     if (K.st === 'running') return '<div class="kc-st run"><span class="ico-sq info">' + I('refresh') + '</span><div class="grow sm"><b>Re-running the ' + LAYERS[l].toLowerCase() + ' graph</b> · ' + esc(job.name) + ' · ' + job.prog + '%<div class="xs muted">Editing is paused until the job finishes. You will then confirm the result.</div></div><a class="btn btn-sm" href="#kb-' + k.id + '-job-' + job.id.replace('JOB-', '') + '">Open job</a></div>';
+    if (K.st === 'review' && l === 'lex' && K.docs && K.docs.length > 1) return revBanner(k, l, ed);
     if (K.st === 'review') return '<div class="kc-st rev"><span class="ico-sq acc">' + I('check') + '</span><div class="grow sm"><b>' + LAYERS[l] + ' graph is ready for review.</b> Check the triples and graph, then approve it.<div class="xs muted">Once approved, the graph is used by Explorer and the other screens. Publish the Knowledge Base to release it as ' + bumpV(k.ver) + '.</div></div><button type="button" class="btn btn-g btn-sm" data-kcchg>View changes</button>' + (ed ? '<button type="button" class="btn btn-sm" data-kccancel>Cancel</button><button type="button" class="btn btn-p btn-sm" data-kcpub>' + I('check') + 'Approve</button>' : '') + '</div>';
     if (n) return '<div class="kc-st edit"><span class="ico-sq warn">' + I('edit') + '</span><div class="grow sm"><b>' + n + ' change' + (n > 1 ? 's' : '') + ' saved as draft</b><div class="xs muted">Save &amp; re-run runs the graph pipeline (validate against the ontology, resolve entities, update the graph) so you can review the result. No new version is created.</div></div><button type="button" class="btn btn-g btn-sm" data-kcchg>View changes</button>' + (ed ? '<button type="button" class="btn btn-sm" data-kcdis>Discard</button><button type="button" class="btn btn-p btn-sm" data-kcsave>' + I('play') + 'Save &amp; re-run</button>' : '') + '</div>';
     var g = G(l), up = D.CLOG.filter(function (c) { return c.v === 'Unpublished' && (c.kb || 'credit') === k.id && c.layer === l; }).length;
     return '<div class="kc-st"><span class="ico-sq ok">' + I('check') + '</span><div class="grow sm"><b>' + (up ? 'Approved graph' : 'Published graph · ' + k.ver) + '</b> · ' + g.nodes.length + ' entities · ' + g.edges.length + ' relationships' + (up ? '<div class="xs muted">' + up + ' approved change' + (up > 1 ? 's' : '') + ' not published yet. Publish the Knowledge Base to create ' + bumpV(k.ver) + '.</div>' : '') + '</div></div>';
+  }
+  /* ----- graph review by document (Lexical): approve or cancel the result of the documents you pick; a document with a running job is locked ----- */
+  var XLINK = { replaces: 1, amends: 1, based_on: 1, supplements: 1 };
+  function pendDocs(k, l) { var all = D.DOCS[k.id] || []; return (D.KG[l].docs || []).map(function (n) { return all.filter(function (d) { return d.name === n; })[0] || { id: '', name: n, type: 'PDF', pages: 0 }; }); }
+  function busyJob(d) { return D.JOBS.filter(function (j) { return (j.docs || []).some(function (x) { return x[0] === d.name; }); })[0]; }
+  function fromJob(d) { return D.HIST.filter(function (h) { return h.wait === 'lex' && (h.docs || []).some(function (x) { return x[0] === d.name; }); })[0]; }
+  function lexStats(d) {
+    var r = { s: 0, c: 0, x: [] };
+    D.LNODES.forEach(function (n) { if (n.doc === d.id) { if (n.type === 'Section') r.s++; else if (n.type === 'Chunk') r.c++; } });
+    D.LEDGES.forEach(function (e) { if (e.doc === d.id && XLINK[e.r]) r.x.push(e); });
+    return r;
+  }
+  function revBanner(k, l, ed) {
+    var K = D.KG[l], ds = pendDocs(k, l), one = KC.doc && ds.filter(function (d) { return d.id === KC.doc; })[0];
+    var acts = '<button type="button" class="btn btn-g btn-sm" data-kcchg>View changes</button>';
+    if (one) {
+      var lock = busyJob(one);
+      return '<div class="kc-st rev"><span class="ico-sq acc">' + I('check') + '</span><div class="grow sm"><b>' + esc(one.name) + '</b> · <span>Lexical graph is waiting for review.</span><div class="xs muted"><span>Also waiting:</span> <b>' + (ds.length - 1) + '</b> <span>' + (ds.length - 1 > 1 ? 'other documents' : 'other document') + '</span> · <span>Approving does not create a version. Publish the Knowledge Base to release ' + bumpV(k.ver) + '.</span></div></div>' + acts +
+        (ed ? '<button type="button" class="btn btn-sm" data-kcbulk="approve">' + I('layers') + 'Approve several</button>' + (lock ? '<span class="xs muted">Locked: processing in ' + esc(lock.id) + '</span>' : '<button type="button" class="btn btn-sm" data-kcone="cancel">Cancel result</button><button type="button" class="btn btn-p btn-sm" data-kcone="approve">' + I('check') + 'Approve this document</button>') : '') + '</div>';
+    }
+    return '<div class="kc-st rev"><span class="ico-sq acc">' + I('check') + '</span><div class="grow sm"><b>Lexical graph ready for review</b> · <b>' + ds.length + '</b> <span>documents waiting</span><div class="xs muted">Pick the documents to approve. Filter by document to check its triples first. Approving does not create a version. Publish the Knowledge Base to release ' + bumpV(k.ver) + '.</div></div>' + acts +
+      (ed ? '<button type="button" class="btn btn-sm" data-kcbulk="cancel">Cancel result</button><button type="button" class="btn btn-p btn-sm" data-kcbulk="approve">' + I('check') + 'Approve…</button>' : '') + '</div>';
+  }
+  /* close the review for the given documents; the layer leaves Waiting for review when none is left */
+  function doneDocs(k, l, ds, ok) {
+    var K = D.KG[l], g = G(l), ids = {}, names = {};
+    ds.forEach(function (d) { ids[d.id] = 1; names[d.name] = 1; });
+    ds.forEach(function (d) {
+      if (ok) { D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, layer: l, act: 'Approved', obj: 'Graph', target: LAYERS[l] + ' graph of ' + d.name, v: 'Unpublished' }); if (d.cstage === 'ready' && window.CCDONE) window.CCDONE(d); }
+    });
+    if (!ok) {
+      /* the cancelled documents go back to the graph they had before the job (none for a first upload) */
+      var keep = function (x) { return !ids[x.doc]; }, back = function (x) { return ids[x.doc]; };
+      var nn = g.nodes.filter(keep).concat(K.snap ? K.snap.nodes.filter(back) : []), ee = g.edges.filter(keep).concat(K.snap ? K.snap.edges.filter(back) : []);
+      g.nodes.splice.apply(g.nodes, [0, g.nodes.length].concat(nn)); g.edges.splice.apply(g.edges, [0, g.edges.length].concat(ee));
+      var lid = {}; g.nodes.forEach(function (n) { lid[n.id] = 1; });
+      for (var i = g.edges.length - 1; i >= 0; i--) if (!lid[g.edges[i].s] || !lid[g.edges[i].o]) g.edges.splice(i, 1);
+      KC.sel = null; if (ids[KC.doc]) KC.doc = '';
+    }
+    K.docs = (K.docs || []).filter(function (n) { return !names[n]; });
+    if (!K.docs.length) { K.st = 'published'; K.chg = []; K.snap = null; K.docs = null; K.applied = null; }
+    window.KCISSUES(); APP.refreshChrome();
+    U.toast((ok ? LAYERS[l] + ' graph approved' : 'Result cancelled') + ' · ' + ds.length + ' document' + (ds.length > 1 ? 's' : ''));
+    APP.rerender();
+  }
+  function bulkDlg(k, l, mode) {
+    var ds = pendDocs(k, l), on = {}, ok = ds.filter(function (d) { return !busyJob(d); });
+    ok.forEach(function (d) { on[d.name] = 1; });
+    function n() { return Object.keys(on).length; }
+    function nameOf(id) { var x = D.LNODES.filter(function (m) { return m.id === id; })[0]; return x ? (x.type === 'Document' ? x.n : L.docName(x.doc)) : id; }
+    function waitsFor(e) { var o = D.LNODES.filter(function (m) { return m.id === e.o; })[0]; if (!o) return null; var t = ds.filter(function (d) { return d.id === o.doc; })[0]; return t && !on[t.name] ? t : null; }
+    function rows() {
+      var all = ok.length && ok.every(function (d) { return on[d.name]; });
+      return '<label class="row cc-brow cc-bhead"><input type="checkbox" data-kball' + (all ? ' checked' : '') + (ok.length ? '' : ' disabled') + '><b class="sm grow">Select all</b><span class="xs faint">' + n() + ' / ' + ds.length + ' selected</span></label>' +
+        ds.map(function (d) {
+          var b = busyJob(d), j = fromJob(d), st = lexStats(d), dep = on[d.name] && mode === 'approve' ? st.x.map(waitsFor).filter(Boolean) : [];
+          var meta = b ? '<span>Locked: processing again in</span> ' + esc(b.id) + '<span>. Wait for the job to finish.</span>' : (j ? 'Job #' + j.id.replace('JOB-', '') + ' · ' : '') + st.s + ' sections · ' + st.c + ' chunks' + (st.x.length ? ' · ' + st.x.length + ' ' + (st.x.length > 1 ? 'cross-document links' : 'cross-document link') : '');
+          return '<label class="row cc-brow' + (b ? ' is-off' : '') + '" style="align-items:flex-start"><input type="checkbox" style="margin-top:3px" data-kbd="' + esc(d.name) + '"' + (on[d.name] ? ' checked' : '') + (b ? ' disabled' : '') + '><span class="ftype">' + I('file') + '<b>' + esc(d.type) + '</b></span><span class="grow" style="min-width:0"><span class="trunc sm" style="display:block">' + esc(d.name) + '</span><span class="xs faint">' + meta + '</span>' +
+            dep.map(function (t) { return '<span class="xs" style="display:block;color:var(--warn)">' + I('alert') + ' <span>The link to</span> <b>' + esc(t.name) + '</b> <span>is approved only when that document is approved too.</span></span>'; }).join('') +
+            '</span><button type="button" class="btn btn-g btn-sm" data-kbview="' + esc(d.id) + '">View triples</button></label>';
+        }).join('');
+    }
+    var A = mode === 'approve';
+    U.modal({ title: A ? 'Approve lexical graph' : 'Cancel result', sub: A ? 'Approved documents leave Waiting for review. The others stay in the queue. No new version is created: publish the Knowledge Base to release ' + bumpV(k.ver) + '.' : 'The selected documents go back to the graph they had before the job. The others stay in the queue.', body: '<div class="cc-blist" data-kbl>' + rows() + '</div>',
+      buttons: [{ label: 'Close' }, { label: A ? 'Approve' : 'Cancel result', cls: A ? 'btn-p' : 'btn-dp', fn: function () {
+        var sel = ds.filter(function (d) { return on[d.name]; });
+        if (!sel.length) { U.toast('Select at least one document'); return false; }
+        doneDocs(k, l, sel, A);
+      } }],
+      mount: function (sc, close) {
+        var go = sc.querySelector('.modal-f [data-mb="1"]');
+        function re() { sc.querySelector('[data-kbl]').innerHTML = rows(); go.textContent = (A ? 'Approve ' : 'Cancel result for ') + n() + ' document' + (n() > 1 ? 's' : ''); go.disabled = !n(); }
+        re();
+        sc.addEventListener('change', function (e) {
+          var t = e.target;
+          if (t.matches('[data-kball]')) { ok.forEach(function (d) { if (t.checked) on[d.name] = 1; else delete on[d.name]; }); re(); }
+          else if (t.matches('[data-kbd]')) { var id = t.getAttribute('data-kbd'); if (t.checked) on[id] = 1; else delete on[id]; re(); }
+        });
+        sc.addEventListener('click', function (e) { var b = e.target.closest('[data-kbview]'); if (!b) return; e.preventDefault(); KC.doc = b.getAttribute('data-kbview'); KC.sel = null; KC.q = ''; window.KCMODE = 'inst'; close(); APP.rerender(); });
+      } });
   }
   function bumpV(v) { var m = /v(\d+)(?:\.(\d+))?/.exec(v || 'v0'); return 'v' + m[1] + '.' + ((+m[2] || 0) + 1); }
 
@@ -152,6 +240,13 @@
           var names = Object.keys(docs).slice(0, 4).map(function (d) { return L.docName(d); });
           var j = L.startJob(k, LAYERS[l] + ' graph update · ' + K.chg.length + ' change' + (K.chg.length > 1 ? 's' : ''), names, 'Manual', 'graph', { layer: l });
           K.st = 'running'; K.job = j.id; U.toast('Saved. Re-running the ' + LAYERS[l].toLowerCase() + ' graph (' + j.id + ')'); draw(); return;
+        }
+        if ((b = e.target.closest('[data-kcbulk]'))) return bulkDlg(k, l, b.getAttribute('data-kcbulk'));
+        if ((b = e.target.closest('[data-kcone]'))) {
+          var d1 = pendDocs(k, l).filter(function (d) { return d.id === KC.doc; })[0], ap = b.getAttribute('data-kcone') === 'approve';
+          if (!d1) return;
+          U.confirm({ title: ap ? 'Approve the lexical graph of this document?' : 'Cancel the result of this document?', text: ap ? esc(d1.name) + ' leaves Waiting for review. The other documents stay in the queue.' : esc(d1.name) + ' goes back to the graph it had before the job. The other documents stay in the queue.', ok: ap ? 'Approve' : 'Cancel result', danger: !ap, fn: function () { doneDocs(k, l, [d1], ap); } });
+          return;
         }
         if (e.target.closest('[data-kcpub]')) {
           var nd = (K.docs || []).length;
