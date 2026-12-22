@@ -815,6 +815,8 @@
       }
       /* open a saved run: fill the input and show the stored result, no API call */
       function hisShow(h) { API = h.api; PQ[API] = h.q; PK = h.k; PRES[API] = Object.assign({}, h.res, { his: h }); PTAB = 'response'; draw(); }
+      /* deleting a run keeps the result on screen but drops its link to the saved run */
+      function hisDel(ids) { PHIS = PHIS.filter(function (x) { return ids.indexOf(x.id) === -1; }); Object.keys(PRES).forEach(function (a) { if (PRES[a] && PRES[a].his && ids.indexOf(PRES[a].his.id) !== -1) delete PRES[a].his; }); }
       function hisRerun(h) { hisShow(h); PRES[API] = null; draw(); box.querySelector('[data-run]').click(); }
       function hisOpen() {
         U.modal({ drawer: true, title: 'Run history', sub: 'Your runs on this Knowledge Base, newest first. Open a run to see its saved result.', body: '<div class="rh"><label class="search"><span class="sr">Search runs</span>' + I('search') + '<input class="inp" id="rh-q" placeholder="Search questions" value="' + esc(PHQ) + '"></label><div data-rhl></div></div>', buttons: [{ label: 'Close' }], mount: function (sc, close) {
@@ -823,9 +825,9 @@
             var all = hisOf(k), xs = all.filter(function (h) { return !PHQ || norm(h.q).indexOf(norm(PHQ)) !== -1; });
             if (!all.length) { list.innerHTML = '<div class="empty sm"><b>No runs yet</b><span>Your API runs on this Knowledge Base appear here.</span></div>'; return; }
             if (!xs.length) { list.innerHTML = '<div class="empty sm"><b>No runs match</b></div>'; return; }
-            list.innerHTML = '<p class="xs faint rh-n">Runs: ' + xs.length + '</p>' + xs.map(function (h) {
+            list.innerHTML = '<div class="row rh-n"><span class="xs faint grow">Runs: ' + xs.length + '</span><button type="button" class="btn btn-g btn-sm btn-d" data-rhall>' + I('trash') + 'Delete all</button></div>' + xs.map(function (h) {
               var stl = h.st === 'ok' ? '<span class="st ok">With results</span>' : h.st === 'err' ? '<span class="st err">Failed</span>' : '<span class="st">No results</span>';
-              return '<div class="rh-row"><button type="button" class="rh-open" data-rho="' + h.id + '"><span class="rh-q">' + esc(h.q) + '</span><span class="xs faint">' + esc(D.APIS[h.api].n) + ' · Top K ' + h.k + ' · ' + h.ver + (h.ver !== k.ver ? ' (older version)' : '') + ' · Passages: ' + h.n + ' · ' + h.ms + ' ms</span><span class="row xs faint" style="gap:10px">' + U.dtime(h.at) + stl + '</span></button><button type="button" class="btn btn-g btn-i btn-sm" data-rhr="' + h.id + '" title="Run again" aria-label="Run again">' + I('refresh') + '</button></div>';
+              return '<div class="rh-row"><button type="button" class="rh-open" data-rho="' + h.id + '"><span class="rh-q">' + esc(h.q) + '</span><span class="xs faint">' + esc(D.APIS[h.api].n) + ' · Top K ' + h.k + ' · ' + h.ver + (h.ver !== k.ver ? ' (older version)' : '') + ' · Passages: ' + h.n + ' · ' + h.ms + ' ms</span><span class="row xs faint" style="gap:10px">' + U.dtime(h.at) + stl + '</span></button><button type="button" class="btn btn-g btn-i btn-sm" data-rhr="' + h.id + '" title="Run again" aria-label="Run again">' + I('refresh') + '</button><button type="button" class="btn btn-g btn-i btn-sm" data-rhd="' + h.id + '" title="Delete run" aria-label="Delete run">' + I('trash') + '</button></div>';
             }).join('');
           }
           paint();
@@ -833,6 +835,10 @@
           list.addEventListener('click', function (e) {
             var b, h;
             if ((b = e.target.closest('[data-rhr]'))) { h = PHIS.filter(function (x) { return x.id === b.getAttribute('data-rhr'); })[0]; close(); hisRerun(h); return; }
+            if ((b = e.target.closest('[data-rhd]'))) { h = PHIS.filter(function (x) { return x.id === b.getAttribute('data-rhd'); })[0];
+              U.confirm({ title: 'Delete this run?', text: '“' + esc(h.q) + '” and its saved result are removed from your run history. This cannot be undone.', ok: 'Delete', danger: true, fn: function () { hisDel([h.id]); U.toast('Run deleted'); paint(); draw(); } }); return; }
+            if (e.target.closest('[data-rhall]')) {
+              U.confirm({ title: 'Delete all runs?', text: 'All ' + hisOf(k).length + ' runs and their saved results on this Knowledge Base are removed from your run history. This cannot be undone.', ok: 'Delete all', danger: true, fn: function () { var n = hisOf(k).length; hisDel(hisOf(k).map(function (x) { return x.id; })); PHQ = ''; sc.querySelector('#rh-q').value = ''; U.toast(n + ' runs deleted'); paint(); draw(); } }); return; }
             if ((b = e.target.closest('[data-rho]'))) { h = PHIS.filter(function (x) { return x.id === b.getAttribute('data-rho'); })[0]; close(); hisShow(h); }
           });
         } });

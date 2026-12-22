@@ -1946,6 +1946,14 @@
 "Runs:": "Số lần chạy:",
 "Passages:": "Số đoạn:",
 "Run again": "Chạy lại",
+"Delete run": "Xóa lần chạy",
+"Delete all": "Xóa tất cả",
+"Delete this run?": "Xóa lần chạy này?",
+"and its saved result are removed from your run history. This cannot be undone.": "và kết quả đã lưu sẽ bị xóa khỏi lịch sử chạy của bạn. Không thể hoàn tác.",
+"Delete all runs?": "Xóa tất cả lần chạy?",
+"runs and their saved results on this Knowledge Base are removed from your run history. This cannot be undone.": "lần chạy và kết quả đã lưu trên Knowledge Base này sẽ bị xóa khỏi lịch sử chạy của bạn. Không thể hoàn tác.",
+"Run deleted": "Đã xóa lần chạy",
+"runs deleted": "lần chạy đã bị xóa",
 "This result ran on version": "Kết quả này chạy trên phiên bản",
 "The Knowledge Base now uses": "Knowledge Base đang dùng"
 };
