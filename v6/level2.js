@@ -130,6 +130,7 @@
     var G = pbGroups(k, ch);
     var S = { tab: 'all', g: G[0].key, item: null, rt: 'text', mode: 'split', open: {}, kopen: {} };
     G.forEach(function (g) { S.open[g.key] = true; });
+    if (o.focus != null && ch[o.focus]) { var fc = ch[o.focus]; S.item = o.focus; S.g = G.filter(function (g) { return g.items.indexOf(fc) !== -1; })[0].key; S.rt = pbIsText(fc) ? 'text' : 'kg'; if (!pbIsText(fc)) S.kopen[o.focus] = true; }
     var ndoc = G.filter(function (g) { return g.doc && !g.kbm; }).length;
     function gico(g) { return g.kbm ? 'tag' : g.doc ? 'file' : 'graph'; }
     function fr(c) { return o.vers ? o.prev(c) : from; }
@@ -182,6 +183,7 @@
     return { html: '<div class="pbx-bar">' + '<span class="grow sm"><b>' + ndoc + ' document' + (ndoc !== 1 ? 's' : '') + '</b> · <b>' + ch.length + ' change' + (ch.length > 1 ? 's' : '') + '</b></span><span class="ver">' + from + '</span>' + I('arrowr') + '<span class="ver is-to">' + next + '</span></div>' +
       '<div class="pbx-main"><section class="pbx-l" aria-label="Documents with changes">' + tabs() + '<div class="pbx-list" data-pbl>' + groups() + '</div></section><section class="pbx-r" data-pbr aria-live="polite">' + detail() + '</section></div>',
       mount: function (mb) {
+        if (S.item != null) setTimeout(function () { var el = mb.querySelector('[data-pbblk="' + S.item + '"]'), rb = mb.querySelector('[data-pbrb]'), it = mb.querySelector('[data-pbi="' + S.item + '"]'); if (el && rb) rb.scrollTop = el.offsetTop - rb.offsetTop - 8; if (it) it.scrollIntoView({ block: 'nearest' }); }, 0);
         function drawL() { mb.querySelector('.pbx-tabs').outerHTML = tabs(); var l = mb.querySelector('[data-pbl]'), t = l.scrollTop; l.innerHTML = groups(); l.scrollTop = t; }
         function drawR(scroll) {
           mb.querySelector('[data-pbr]').innerHTML = detail();
@@ -1054,14 +1056,15 @@
     return p.length ? p.join(' › ') : 'No re-processing';
   }
   /* Compare two KB versions: every change made after the older version up to the newer one, shown with its diff in the publish review layout */
-  function vcompare(k, a, b, gi) {
-    var vs = D.VERS, ia = vs.indexOf(a), ib = vs.indexOf(b), lo = Math.min(ia, ib), hi = Math.max(ia, ib), newer = vs[lo], older = vs[hi];
+  function vcompare(k, a, b, gi, focus) {
+    var vs = D.VERS, ia = vs.indexOf(a), ib = vs.indexOf(b), lo = Math.min(ia, ib), hi = Math.max(ia, ib, lo + 1), newer = vs[lo], older = vs[hi] || { v: 'v0' };
     var ACT = { Add: 'Added', Edit: 'Edited', Delete: 'Deleted' }, ch = [];
     vs.slice(lo, hi).reverse().forEach(function (v) {
       (D.VDET[v.v] || (v.chg ? v.chg.map(function (t) { return { act: ACT[t[0]] || t[0], obj: t[2], target: t[1] }; }) : D.CLOG.filter(function (c) { return c.v === v.v && c.obj !== 'Version'; }))).forEach(function (c) { ch.push(Object.assign({ v: v.v }, c)); });
     });
-    var V = pbView(k, ch, older.v, newer.v, { vers: function (c) { return c.v; }, prev: function (c) { var i = vs.map(function (v) { return v.v; }).indexOf(c.v); return vs[i + 1] ? vs[i + 1].v : 'v0'; } });
-    U.modal({ wide: true, title: 'Compare ' + older.v + ' → ' + newer.v, sub: gi(older) + ' → ' + gi(newer), body: '<div class="pbx">' + V.html + '</div>',
+    var V = pbView(k, ch, older.v, newer.v, { vers: function (c) { return c.v; }, prev: function (c) { var i = vs.map(function (v) { return v.v; }).indexOf(c.v); return vs[i + 1] ? vs[i + 1].v : 'v0'; }, focus: focus });
+    var one = focus != null && hi - lo === 1;
+    U.modal({ wide: true, title: one ? 'Changes in ' + newer.v : 'Compare ' + older.v + ' → ' + newer.v, sub: (vs[hi] ? gi(older) + ' → ' : '') + gi(newer), body: '<div class="pbx">' + V.html + '</div>',
       buttons: [{ label: 'Close' }], mount: function (sc) { V.mount(sc.querySelector('.pbx')); } });
   }
   function versions(r) {
@@ -1094,10 +1097,11 @@
             return out.join('');
           };
           var kgRows = kg.map(function (c) {
+            var ci = chg.indexOf(c);
             var ba = /^(.*?):\s*(.+?)\s*→\s*(.+)$/.exec(c[1]);
-            return '<div class="vrow"><span class="pill ' + (PILL[c[0]] || '') + '">' + (ACT[c[0]] || c[0]) + '</span><div class="grow" style="min-width:0"><div class="sm">' + esc(ba ? ba[1] : c[1]) + '</div><div class="xs faint">' + esc(c[2]) + (ba ? ' · <del>' + esc(ba[2]) + '</del> → <ins>' + esc(ba[3]) + '</ins>' : '') + '</div></div>' + (c[3] ? '<span class="mono xs faint">' + c[3] + '</span>' : '') + '</div>';
+            return '<div class="vrow" role="button" tabindex="0" data-vci="' + ci + '" title="View change"><span class="pill ' + (PILL[c[0]] || '') + '">' + (ACT[c[0]] || c[0]) + '</span><div class="grow" style="min-width:0"><div class="sm">' + esc(ba ? ba[1] : c[1]) + '</div><div class="xs faint">' + esc(c[2]) + (ba ? ' · <del>' + esc(ba[2]) + '</del> → <ins>' + esc(ba[3]) + '</ins>' : '') + '</div></div>' + (c[3] ? '<span class="mono xs faint">' + c[3] + '</span>' : '') + '</div>';
           }).join('');
-          var chRows = chg.map(function (c, i) { return '<div class="vrow"><span class="pill ' + (PILL[c[0]] || '') + '">' + (ACT[c[0]] || c[0]) + '</span><div class="grow" style="min-width:0"><div class="sm">' + esc(c[1]) + '</div><div class="xs faint">' + esc(c[2]) + ' · ' + esc(U.user(sel.by).name) + ' · ' + window.UPF(new Date(at0 - (i + 1) * 9 * 60000).toISOString()) + '</div></div></div>'; }).join('');
+          var chRows = chg.map(function (c, i) { return '<div class="vrow" role="button" tabindex="0" data-vci="' + i + '" title="View change"><span class="pill ' + (PILL[c[0]] || '') + '">' + (ACT[c[0]] || c[0]) + '</span><div class="grow" style="min-width:0"><div class="sm">' + esc(c[1]) + '</div><div class="xs faint">' + esc(c[2]) + ' · ' + esc(U.user(sel.by).name) + ' · ' + window.UPF(new Date(at0 - (i + 1) * 9 * 60000).toISOString()) + '</div></div></div>'; }).join('');
           body.innerHTML = '<div class="split l vsplit"><section class="panel" style="padding:8px"><div class="panel-h" style="padding:6px 8px 10px"><h2 class="sec grow">Version history</h2></div><ol class="tl vtl">' + vs.map(function (v) {
             return '<li class="' + (v === sel ? 'is-sel ' : '') + (v.st === 'Current' ? 'is-cur' : '') + '"><span class="pt"></span><button type="button" data-vs="' + v.v + '"><span class="row" style="gap:8px"><b class="mono" style="font-size:13px">' + v.v + '</b>' + (v.st === 'Current' ? '<span class="pill ok">Current</span>' : '') + '<span class="grow"></span><span class="xs faint">' + U.rel(v.at) + '</span></span><span class="sm vtl-n">' + esc(v.note) + '</span></button></li>';
           }).join('') + '</ol></section>' +
@@ -1123,11 +1127,13 @@
         }
       }
       draw();
+      root.addEventListener('keydown', function (e) { var b = (e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-vci]'); if (b) { e.preventDefault(); b.click(); } });
       root.addEventListener('click', function (e) {
         var b;
         if ((b = e.target.closest('[data-vt]'))) { VTAB = b.getAttribute('data-vt'); draw(); return; }
         if (e.target.closest('[data-vlog]')) { VTAB = 'log'; VF.obj = ''; draw(); return; }
         if ((b = e.target.closest('[data-vs]'))) { VSEL = b.getAttribute('data-vs'); draw(); return; }
+        if ((b = e.target.closest('[data-vci]'))) { var sv = vs.filter(function (v) { return v.v === VSEL; })[0] || vs[0], iv = vs.indexOf(sv); vcompare(k, vs[iv + 1] || sv, sv, function (v) { return 'g' + (vs.length - vs.indexOf(v)); }, +b.getAttribute('data-vci')); return; }
         if (e.target.closest('[data-vall]')) { var on = !(VOPEN.kg && VOPEN.chg && VOPEN.det); VOPEN.kg = VOPEN.chg = VOPEN.det = on; draw(); return; }
         if ((b = e.target.closest('[data-vrestore]'))) {
           var v = b.getAttribute('data-vrestore'), next = bump(k.ver);

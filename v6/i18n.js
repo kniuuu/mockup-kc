@@ -1724,6 +1724,8 @@
 "Target entity": "Thực thể đích",
 "new in": "mới trong",
 "new documents": "tài liệu thêm mới",
+"View change": "Xem thay đổi",
+"Changes in": "Thay đổi trong",
 "updated documents": "tài liệu cập nhật",
 "removed documents": "tài liệu gỡ bỏ",
 "new chunks": "chunk thêm mới",
