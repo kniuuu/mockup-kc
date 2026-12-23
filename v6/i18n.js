@@ -780,6 +780,8 @@
 "No draft": "Không có bản nháp",
 "Parse result": "Kết quả phân tích",
 "OCR document": "Tài liệu OCR",
+"OCR content": "Nội dung OCR",
+"Search OCR content": "Tìm trong nội dung OCR",
 "Search parse result": "Tìm trong kết quả phân tích",
 "No edits to compare yet": "Chưa có chỉnh sửa để so sánh",
 "View compare": "Xem so sánh",
