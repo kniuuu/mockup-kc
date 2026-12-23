@@ -1670,6 +1670,7 @@
 "Cancel this result?": "Hủy kết quả này?",
 "Cancel result": "Hủy kết quả",
 "Result cancelled": "Đã hủy kết quả",
+"Graph review result cancelled": "Đã hủy kết quả duyệt đồ thị",
 "Processing cancelled": "Đã hủy xử lý",
 "The result was cancelled. Reprocess the document to start again.": "Kết quả đã bị hủy. Xử lý lại tài liệu để bắt đầu lại.",
 "The chunks from this processing run are dropped and the document is not indexed. Reprocess the document to start again.": "Các chunk của lần xử lý này bị loại bỏ và tài liệu không được lập chỉ mục. Xử lý lại tài liệu để bắt đầu lại.",
