@@ -516,6 +516,7 @@
 "Parsing, chunking, embedding and indexing": "Phân tích, chia chunk, embedding và index",
 "Waiting for Publish version": "Chờ xuất bản phiên bản",
 "Original document": "Tài liệu gốc",
+"Content view": "Chế độ xem nội dung",
 "Read only": "Chỉ đọc",
 "Search in document": "Tìm trong tài liệu",
 "No matches": "Không có kết quả",
