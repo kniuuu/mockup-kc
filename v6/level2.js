@@ -14,7 +14,7 @@
   window.L2U = { unpub: unpub, upload: function (k) { upload(k); }, docs: docs, canEdit: canEdit, head: head, srcFilter: function (st) { SF.q = SF.st = SF.by = SF.from = SF.to = ''; SF.proc = st; PAGER.src = 1; }, cTab: function (t) { CTAB = t; } };
 
   /* ---------- publish (header action): every unpublished change with its diff, then the release note ---------- */
-  var PBI = { Relationship: 'link', Document: 'file', Chunk: 'layers', Entity: 'graph', Metadata: 'tag', Ontology: 'branch', Chunks: 'layers', Version: 'cal' };
+  var PBI = { 'Document link': 'link', Relationship: 'link', Document: 'file', Chunk: 'layers', Entity: 'graph', Metadata: 'tag', Ontology: 'branch', Chunks: 'layers', Version: 'cal' };
   var PBCAT = [['all', 'All'], ['mod', 'Edited'], ['add', 'Added'], ['del', 'Deleted'], ['up', 'Uploads']];
   function pbCat(c) { return c.act === 'Uploaded' ? 'up' : c.act === 'Added' ? 'add' : c.act === 'Deleted' || c.act === 'Removed' ? 'del' : 'mod'; }
   function pbSt(c) { var t = pbCat(c); return t === 'up' || t === 'add' ? 'Added' : t === 'del' ? 'Deleted' : 'Modified'; }
@@ -71,6 +71,7 @@
   /* ----- document-centric grouping: each change belongs to its source document, or to the standalone group ----- */
   function pbDocOf(k, c) {
     var names = docs(k).map(function (d) { return d.name; }), t = c.target || '', first = t.split(' · ')[0];
+    if (c.kbm) return KBMETA;
     if (c.doc) return c.doc;
     if (c.obj === 'Document') return t;
     if (/^(Lexical|Semantic) graph of /.test(t)) return t.replace(/^(Lexical|Semantic) graph of /, '');
@@ -80,10 +81,13 @@
     if (sd) return sd[2] || sd[1];
     return '';
   }
+  /* KB-level metadata changes form their own group, listed first */
+  var KBMETA = 'Knowledge Base metadata';
   function pbGroups(k, ch) {
     var by = {}, out = [];
     ch.forEach(function (c) { var d = pbDocOf(k, c); if (!by[d]) { by[d] = { key: 'g' + out.length, doc: d, items: [] }; out.push(by[d]); } by[d].items.push(c); });
-    return out.filter(function (g) { return g.doc; }).concat(out.filter(function (g) { return !g.doc; }));
+    out.forEach(function (g) { g.kbm = g.doc === KBMETA; });
+    return out.filter(function (g) { return g.kbm; }).concat(out.filter(function (g) { return g.doc && !g.kbm; }), out.filter(function (g) { return !g.doc; }));
   }
   /* changes shown under Document content: chunks, document text, metadata and uploads; the rest are Knowledge Graph objects */
   function pbIsText(c) { return c.obj === 'Document' || c.obj === 'Metadata' || (c.obj === 'Chunk' && !!c.diff && c.diff.kind === 'text'); }
@@ -126,7 +130,8 @@
     var G = pbGroups(k, ch);
     var S = { tab: 'all', g: G[0].key, item: null, rt: 'text', mode: 'split', open: {}, kopen: {} };
     G.forEach(function (g) { S.open[g.key] = true; });
-    var ndoc = G.filter(function (g) { return g.doc; }).length;
+    var ndoc = G.filter(function (g) { return g.doc && !g.kbm; }).length;
+    function gico(g) { return g.kbm ? 'tag' : g.doc ? 'file' : 'graph'; }
     function fr(c) { return o.vers ? o.prev(c) : from; }
     function to(c) { return o.vers ? o.vers(c) : next; }
     function vchip(c) { return o.vers ? '<span class="ver">' + o.vers(c) + '</span>' : ''; }
@@ -144,7 +149,7 @@
       if (!vis.length) return '<div class="empty sm"><b>No changes of this kind</b></div>';
       return vis.map(function (g) {
         var op = S.open[g.key], on = g.key === S.g;
-        return '<div class="pbg' + (on ? ' is-on' : '') + '"><div class="pbg-h" data-pbg="' + g.key + '"><button type="button" class="btn btn-g btn-i btn-sm" data-pbo="' + g.key + '" aria-expanded="' + !!op + '" aria-label="Show changes">' + I(op ? 'chevd' : 'chevr') + '</button><span class="ico-sq">' + I(g.doc ? 'file' : 'graph') + '</span><b class="grow">' + esc(g.doc || 'Standalone changes') + '</b><span class="cnt-chip">' + g.items.length + ' change' + (g.items.length > 1 ? 's' : '') + '</span></div>' +
+        return '<div class="pbg' + (on ? ' is-on' : '') + '"><div class="pbg-h" data-pbg="' + g.key + '"><button type="button" class="btn btn-g btn-i btn-sm" data-pbo="' + g.key + '" aria-expanded="' + !!op + '" aria-label="Show changes">' + I(op ? 'chevd' : 'chevr') + '</button><span class="ico-sq">' + I(gico(g)) + '</span><b class="grow">' + esc(g.doc || 'Standalone changes') + '</b><span class="cnt-chip">' + g.items.length + ' change' + (g.items.length > 1 ? 's' : '') + '</span></div>' +
           (op ? '<div class="pbg-l">' + g.items.filter(inTab).map(function (c) {
             var i = ch.indexOf(c);
             return '<button type="button" class="pbg-it' + (S.item === i ? ' is-on' : '') + '" data-pbi="' + i + '"><span class="ico-sq">' + I(PBI[c.obj] || 'file') + '</span><span class="pbx-itb"><span class="pbx-itt"><b>' + esc(c.title || pbShort(c)) + '</b>' + vchip(c) + badge(c) + '</span></span></button>';
@@ -154,11 +159,11 @@
     /* right column: the selected document, its text diff and the Knowledge Graph objects it touches */
     function detail() {
       var g = grp(), txt = g.items.filter(pbIsText), kg = g.items.filter(function (c) { return !pbIsText(c); });
-      if (!g.doc) S.rt = 'kg'; else if (!txt.length && S.rt === 'text' && kg.length && S.item != null && !pbIsText(ch[S.item])) S.rt = 'kg';
+      if (g.kbm) S.rt = 'text'; else if (!g.doc) S.rt = 'kg'; else if (!txt.length && S.rt === 'text' && kg.length && S.item != null && !pbIsText(ch[S.item])) S.rt = 'kg';
       var hasMode = g.doc && S.rt === 'text' && txt.some(function (c) { return pbSt(c) === 'Modified'; });
-      var h = '<div class="pbx-rh"><span class="ico-sq">' + I(g.doc ? 'file' : 'graph') + '</span><div class="grow" style="min-width:0"><b class="trunc" style="display:block">' + esc(g.doc || 'Standalone changes') + '</b></div>' +
+      var h = '<div class="pbx-rh"><span class="ico-sq">' + I(gico(g)) + '</span><div class="grow" style="min-width:0"><b class="trunc" style="display:block">' + esc(g.doc || 'Standalone changes') + '</b></div>' +
         (hasMode ? '<div class="seg seg-sm" role="group" aria-label="Diff view"><button type="button" data-pbm="split" aria-pressed="' + (S.mode === 'split') + '">' + I('compare') + 'Split</button><button type="button" data-pbm="unified" aria-pressed="' + (S.mode === 'unified') + '">' + I('listv') + 'Unified</button></div>' : '') + '</div>' +
-        (g.doc ? '<div class="tabs pbr-tabs" role="tablist"><button type="button" role="tab" data-pbrt="text" aria-selected="' + (S.rt === 'text') + '">Document content</button><button type="button" role="tab" data-pbrt="kg" aria-selected="' + (S.rt === 'kg') + '">Knowledge Graph <span class="cnt-chip">' + kg.length + '</span></button></div>' : '');
+        (g.doc && !g.kbm ? '<div class="tabs pbr-tabs" role="tablist"><button type="button" role="tab" data-pbrt="text" aria-selected="' + (S.rt === 'text') + '">Document content</button><button type="button" role="tab" data-pbrt="kg" aria-selected="' + (S.rt === 'kg') + '">Knowledge Graph <span class="cnt-chip">' + kg.length + '</span></button></div>' : '');
       var body;
       if (S.rt === 'text') {
         body = txt.length ? txt.map(function (c) {
@@ -1034,10 +1039,10 @@
   /* ---------- Versions ---------- */
   var VTAB = 'timeline', VSEL = null, VF = { q: '', obj: '', by: '' }, VOPEN = { kg: true, chg: true, det: false };
   /* ----- KB version helpers: components, processing and compare, in the same format as the document history ----- */
-  var KGOBJ = { Entity: 1, Relationship: 1, Triple: 1, 'Entity type': 1, 'Relationship type': 1, Graph: 1, Ontology: 1 };
+  var KGOBJ = { 'Document link': 1, Entity: 1, Relationship: 1, Triple: 1, 'Entity type': 1, 'Relationship type': 1, Graph: 1, Ontology: 1 };
   function vcomp(v, chg) {
     if (v.comp && v.comp.length) return v.comp;
-    var o = {}; chg.forEach(function (c) { o[{ Document: 'Documents', Chunk: 'Chunks', Entity: 'Semantic graph', Relationship: 'Semantic graph', Triple: 'Semantic graph', Graph: 'Lexical graph', Ontology: 'Ontology', 'Entity type': 'Ontology', 'Relationship type': 'Ontology', Metadata: 'Metadata' }[c[2]] || c[2]] = 1; });
+    var o = {}; chg.forEach(function (c) { o[{ Document: 'Documents', Chunk: 'Chunks', Entity: 'Semantic graph', Relationship: 'Semantic graph', Triple: 'Semantic graph', Graph: 'Lexical graph', 'Document link': 'Lexical graph', Ontology: 'Ontology', 'Entity type': 'Ontology', 'Relationship type': 'Ontology', Metadata: 'Metadata' }[c[2]] || c[2]] = 1; });
     return Object.keys(o).length ? Object.keys(o) : ['Restored content'];
   }
   function vproc(comp) {
@@ -1091,7 +1096,7 @@
             '<section class="panel"><div class="panel-h vhd"><div class="grow" style="min-width:0"><div class="row" style="gap:8px"><h2 class="sec">Version ' + sel.v + '</h2>' + (cur ? '<span class="pill ok">Current</span>' : '') + '</div><div class="xs faint">' + window.UPF(sel.at) + ' · ' + esc(U.user(sel.by).name) + '</div></div>' +
             (vs.length > 1 ? '<select class="sel sel-sm" id="kv-cmp" aria-label="Compare with version"><option value="">Compare with…</option>' + vs.filter(function (v) { return v !== sel; }).map(function (v) { return '<option>' + v.v + '</option>'; }).join('') + '</select>' : '') +
             '<a class="btn btn-g btn-i btn-sm" href="#kb-' + k.id + '-playground" title="Open Explorer" aria-label="Open Explorer">' + I('compass') + '</a>' + (!cur && canEdit(k) ? '<button type="button" class="btn btn-sm" data-vrestore="' + sel.v + '">' + I('undo') + 'Restore</button>' : '') + '</div>' +
-            '<div class="panel-b vbody"><p class="vnote">' + esc(sel.note) + '</p><div class="vstats">' + stat('documents', sel.ch.docs) + stat('entities', sel.ch.ents) + stat('relationships', sel.ch.rels) + '<span class="grow"></span><button type="button" class="btn btn-g btn-sm" data-vall>' + (VOPEN.kg && VOPEN.chg && VOPEN.det ? 'Collapse all' : 'Expand all') + '</button></div>' +
+            '<div class="panel-b vbody"><p class="vnote">' + esc(sel.note) + '</p><div class="vstats">' + stat('documents', sel.ch.docs) + (sel.ch.chunks ? stat('chunks', sel.ch.chunks) : stat('entities', sel.ch.ents) + stat('relationships', sel.ch.rels)) + '<span class="grow"></span><button type="button" class="btn btn-g btn-sm" data-vall>' + (VOPEN.kg && VOPEN.chg && VOPEN.det ? 'Collapse all' : 'Expand all') + '</button></div>' +
             (kg.length ? sec('kg', 'Knowledge Graph changes', kg.length, kgRows) : '') +
             sec('chg', 'Changes in this version', chg.length, (chg.length ? chRows : '<p class="sm muted" style="margin:0;padding:10px 12px">No itemised changes for this version.</p>') + '<a class="lnk xs vlog" href="#kb-' + k.id + '-versions" data-vlog>Open in change log</a>') +
             sec('det', 'Version details', null, '<dl class="dl" style="grid-template-columns:150px 1fr;padding:10px 12px"><dt>Changed components</dt><dd>' + comp.join(', ') + '</dd><dt>Processed</dt><dd>' + esc(vproc(comp)) + '</dd><dt>Published graph</dt><dd><span class="mono">' + gi(sel) + '</span></dd><dt>Used by</dt><dd>' + (cur ? 'Explorer, the APIs and Evaluation' : 'Not in use') + ' · read only</dd></dl>') +
