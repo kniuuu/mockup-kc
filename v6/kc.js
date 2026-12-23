@@ -143,8 +143,6 @@
           U.confirm({ title: 'Cancel this result?', text: 'The result of the job is dropped. The graph stays at ' + k.ver + '.', ok: 'Cancel result', danger: true, fn: function () {
             var g = G(l); if (K.snap) { g.nodes.splice.apply(g.nodes, [0, g.nodes.length].concat(K.snap.nodes)); g.edges.splice.apply(g.edges, [0, g.edges.length].concat(K.snap.edges)); }
             if (K.applied && K.applied.length) K.ont = K.applied.concat(K.ont);
-            /* the finished jobs keep Completed; their latest job per document gets a note */
-            (K.docs || []).forEach(function (n) { var h = D.HIST.filter(function (j) { return (j.kb || 'credit') === k.id && j.wait === l && (j.docs || []).some(function (x) { return x[0] === n; }); })[0]; if (h) h.g2x = true; });
             for (var i = D.CLOG.length - 1; i >= 0; i--) if (D.CLOG[i].layer === l && D.CLOG[i].v === 'Unpublished' && D.CLOG[i].obj !== 'Ontology') D.CLOG.splice(i, 1);
             K.chg = []; K.snap = null; K.docs = null; K.applied = null; K.st = 'published'; KC.sel = null; window.KCISSUES(); APP.refreshChrome(); U.toast('Result cancelled'); draw(); } });
           return;
