@@ -1085,6 +1085,14 @@
           var ACT = { Add: 'Added', Edit: 'Edited', Delete: 'Deleted' }, PILL = { Add: 'ok', Edit: '', Delete: 'err' };
           function sec(key, title, n, inner) { return '<details class="vsec" data-vsec="' + key + '"' + (VOPEN[key] ? ' open' : '') + '><summary><span class="vsec-c">' + I('chevr') + '</span><span class="vsec-t">' + title + '</span>' + (n != null ? '<span class="cnt-chip">' + n + '</span>' : '') + '</summary><div class="vsec-b">' + inner + '</div></details>'; }
           var stat = function (lbl, v) { return '<span class="vstat"><b>' + esc(v) + '</b> ' + lbl + '</span>'; };
+          // '+24 / ~1 / −1' chunks → '24 new chunks · 1 updated chunks · 1 removed chunks'
+          var vcounts = function (ch) {
+            var K = { '+': 'new', '~': 'updated', '−': 'removed' }, out = [];
+            [['documents', ch.docs], ['chunks', ch.chunks]].forEach(function (p) {
+              String(p[1] || '').split('/').forEach(function (t) { t = t.trim(); if (K[t[0]]) out.push(stat(K[t[0]] + ' ' + p[0], t.slice(1))); });
+            });
+            return out.join('');
+          };
           var kgRows = kg.map(function (c) {
             var ba = /^(.*?):\s*(.+?)\s*→\s*(.+)$/.exec(c[1]);
             return '<div class="vrow"><span class="pill ' + (PILL[c[0]] || '') + '">' + (ACT[c[0]] || c[0]) + '</span><div class="grow" style="min-width:0"><div class="sm">' + esc(ba ? ba[1] : c[1]) + '</div><div class="xs faint">' + esc(c[2]) + (ba ? ' · <del>' + esc(ba[2]) + '</del> → <ins>' + esc(ba[3]) + '</ins>' : '') + '</div></div>' + (c[3] ? '<span class="mono xs faint">' + c[3] + '</span>' : '') + '</div>';
@@ -1096,7 +1104,7 @@
             '<section class="panel"><div class="panel-h vhd"><div class="grow" style="min-width:0"><div class="row" style="gap:8px"><h2 class="sec">Version ' + sel.v + '</h2>' + (cur ? '<span class="pill ok">Current</span>' : '') + '</div><div class="xs faint">' + window.UPF(sel.at) + ' · ' + esc(U.user(sel.by).name) + '</div></div>' +
             (vs.length > 1 ? '<select class="sel sel-sm" id="kv-cmp" aria-label="Compare with version"><option value="">Compare with…</option>' + vs.filter(function (v) { return v !== sel; }).map(function (v) { return '<option>' + v.v + '</option>'; }).join('') + '</select>' : '') +
             '<a class="btn btn-g btn-i btn-sm" href="#kb-' + k.id + '-playground" title="Open Explorer" aria-label="Open Explorer">' + I('compass') + '</a>' + (!cur && canEdit(k) ? '<button type="button" class="btn btn-sm" data-vrestore="' + sel.v + '">' + I('undo') + 'Restore</button>' : '') + '</div>' +
-            '<div class="panel-b vbody"><p class="vnote">' + esc(sel.note) + '</p><div class="vstats">' + stat('documents', sel.ch.docs) + (sel.ch.chunks ? stat('chunks', sel.ch.chunks) : stat('entities', sel.ch.ents) + stat('relationships', sel.ch.rels)) + '<span class="grow"></span><button type="button" class="btn btn-g btn-sm" data-vall>' + (VOPEN.kg && VOPEN.chg && VOPEN.det ? 'Collapse all' : 'Expand all') + '</button></div>' +
+            '<div class="panel-b vbody"><p class="vnote">' + esc(sel.note) + '</p><div class="vstats">' + vcounts(sel.ch) + '<span class="grow"></span><button type="button" class="btn btn-g btn-sm" data-vall>' + (VOPEN.kg && VOPEN.chg && VOPEN.det ? 'Collapse all' : 'Expand all') + '</button></div>' +
             (kg.length ? sec('kg', 'Knowledge Graph changes', kg.length, kgRows) : '') +
             sec('chg', 'Changes in this version', chg.length, (chg.length ? chRows : '<p class="sm muted" style="margin:0;padding:10px 12px">No itemised changes for this version.</p>') + '<a class="lnk xs vlog" href="#kb-' + k.id + '-versions" data-vlog>Open in change log</a>') +
             sec('det', 'Version details', null, '<dl class="dl" style="grid-template-columns:150px 1fr;padding:10px 12px"><dt>Changed components</dt><dd>' + comp.join(', ') + '</dd><dt>Processed</dt><dd>' + esc(vproc(comp)) + '</dd><dt>Published graph</dt><dd><span class="mono">' + gi(sel) + '</span></dd><dt>Used by</dt><dd>' + (cur ? 'Explorer, the APIs and Evaluation' : 'Not in use') + ' · read only</dd></dl>') +
