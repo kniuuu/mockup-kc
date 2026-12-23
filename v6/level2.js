@@ -102,11 +102,34 @@
         buttons: [{ label: 'Cancel' }, { label: 'Publish ' + next, cls: 'btn-p', fn: function (sc) { doPublish(sc.querySelector('#pb-n').value.trim() || 'Published ' + next + '.'); } }] });
       return;
     }
-    var from = first ? 'Draft' : k.ver, MAX = 500, G = pbGroups(k, ch);
+    var from = first ? 'Draft' : k.ver, MAX = 500, V = pbView(k, ch, from, next);
+    var note0 = ch.map(function (c) { return '• ' + (c.desc || c.obj + ' · ' + (c.title || c.target)); }).join('\n').slice(0, MAX);
+    U.modal({ wide: true, title: 'Publish Knowledge Base · ' + next, body:
+      '<div class="pbx">' + V.html +
+      '<label class="fld pbx-note"><span class="row"><span class="grow">' + I('msg') + ' Release note</span><span class="xs faint" data-pbc>' + note0.length + '/' + MAX + '</span></span><textarea class="ta" id="pb-n" maxlength="' + MAX + '" rows="3" placeholder="What changed?">' + esc(note0) + '</textarea></label></div>',
+      buttons: [{ label: 'Cancel' }, { label: 'Publish ' + next, cls: 'btn-p', fn: function (sc, close) {
+        var note = sc.querySelector('#pb-n').value.trim() || 'Published ' + ch.length + ' changes.';
+        U.confirm({ title: 'Publish ' + next + '?', text: 'Search, Q&amp;A and APIs switch to ' + next + ' right away.', ok: 'Publish ' + next, fn: function () { close(true); doPublish(note); } });
+        return false;
+      } }],
+      mount: function (sc) {
+        var mb = sc.querySelector('.pbx'), pub = sc.querySelector('.modal-f .btn-p');
+        pub.innerHTML = I('send') + esc(pub.textContent);
+        V.mount(mb);
+        mb.querySelector('#pb-n').addEventListener('input', function (e) { mb.querySelector('[data-pbc]').textContent = e.target.value.length + '/' + MAX; });
+      } });
+  };
+  /* review viewer shared by Publish and Compare versions: changes grouped by source document, text diff and Knowledge Graph objects.
+     o.vers(c) gives the version a change belongs to (Compare across several versions): each change is then diffed against the version before it. */
+  function pbView(k, ch, from, next, o) {
+    o = o || {};
+    var G = pbGroups(k, ch);
     var S = { tab: 'all', g: G[0].key, item: null, rt: 'text', mode: 'split', open: {}, kopen: {} };
     G.forEach(function (g) { S.open[g.key] = true; });
     var ndoc = G.filter(function (g) { return g.doc; }).length;
-    var note0 = ch.map(function (c) { return '• ' + (c.desc || c.obj + ' · ' + (c.title || c.target)); }).join('\n').slice(0, MAX);
+    function fr(c) { return o.vers ? o.prev(c) : from; }
+    function to(c) { return o.vers ? o.vers(c) : next; }
+    function vchip(c) { return o.vers ? '<span class="ver">' + o.vers(c) + '</span>' : ''; }
     function inTab(c) { return S.tab === 'all' || pbCat(c) === S.tab; }
     function grp() { return G.filter(function (g) { return g.key === S.g; })[0]; }
     function tabs() {
@@ -124,7 +147,7 @@
         return '<div class="pbg' + (on ? ' is-on' : '') + '"><div class="pbg-h" data-pbg="' + g.key + '"><button type="button" class="btn btn-g btn-i btn-sm" data-pbo="' + g.key + '" aria-expanded="' + !!op + '" aria-label="Show changes">' + I(op ? 'chevd' : 'chevr') + '</button><span class="ico-sq">' + I(g.doc ? 'file' : 'graph') + '</span><b class="grow">' + esc(g.doc || 'Standalone changes') + '</b><span class="cnt-chip">' + g.items.length + ' change' + (g.items.length > 1 ? 's' : '') + '</span></div>' +
           (op ? '<div class="pbg-l">' + g.items.filter(inTab).map(function (c) {
             var i = ch.indexOf(c);
-            return '<button type="button" class="pbg-it' + (S.item === i ? ' is-on' : '') + '" data-pbi="' + i + '"><span class="ico-sq">' + I(PBI[c.obj] || 'file') + '</span><span class="pbx-itb"><span class="pbx-itt"><b>' + esc(c.title || pbShort(c)) + '</b>' + badge(c) + '</span></span></button>';
+            return '<button type="button" class="pbg-it' + (S.item === i ? ' is-on' : '') + '" data-pbi="' + i + '"><span class="ico-sq">' + I(PBI[c.obj] || 'file') + '</span><span class="pbx-itb"><span class="pbx-itt"><b>' + esc(c.title || pbShort(c)) + '</b>' + vchip(c) + badge(c) + '</span></span></button>';
           }).join('') + '</div>' : '') + '</div>';
       }).join('');
     }
@@ -140,29 +163,20 @@
       if (S.rt === 'text') {
         body = txt.length ? txt.map(function (c) {
           var i = ch.indexOf(c), st = pbSt(c);
-          return '<section class="pbr-blk' + (S.item === i ? ' is-on' : '') + '" data-pbblk="' + i + '"><div class="pbr-bh"><span class="ico-sq">' + I(PBI[c.obj] || 'file') + '</span><b class="grow">' + esc(c.title || pbShort(c)) + '</b>' + badge(c) + '</div>' + pbBody(k, c, S.mode, from, next) + '</section>';
+          return '<section class="pbr-blk' + (S.item === i ? ' is-on' : '') + '" data-pbblk="' + i + '"><div class="pbr-bh"><span class="ico-sq">' + I(PBI[c.obj] || 'file') + '</span><b class="grow">' + esc(c.title || pbShort(c)) + '</b>' + vchip(c) + badge(c) + '</div>' + pbBody(k, c, S.mode, fr(c), to(c)) + '</section>';
         }).join('') : '<div class="pbd-fold">' + I('minus') + 'No content changes.</div>';
       } else {
         body = kg.length ? '<div class="pbk">' + kg.map(function (c) {
           var i = ch.indexOf(c), op = S.kopen[i], t = pbCat(c);
           return '<div class="pbk-it' + (op ? ' is-open' : '') + (S.item === i ? ' is-on' : '') + '" data-pbblk="' + i + '"><button type="button" class="pbk-h" data-pbk="' + i + '" aria-expanded="' + !!op + '"><span class="ico-sq is-' + (t === 'del' ? 'del' : t === 'mod' ? 'mod' : 'add') + '">' + I(PBI[c.obj] || 'graph') + '</span><span class="grow" style="min-width:0"><b>' + esc(c.title || pbShort(c)) + ' <span class="faint" style="font-weight:400">(' + c.obj + ')</span></b></span>' + badge(c) + I(op ? 'chevd' : 'chevr') + '</button>' +
-            (op ? '<div class="pbk-b">' + pbBody(k, c, 'split', from, next) + '</div>' : '') + '</div>';
+            (op ? '<div class="pbk-b">' + pbBody(k, c, 'split', fr(c), to(c)) + '</div>' : '') + '</div>';
         }).join('') + '</div>' : '<div class="pbd-fold">' + I('minus') + 'No graph changes.</div>';
       }
       return h + '<div class="pbx-rb" data-pbrb>' + body + '</div>';
     }
-    U.modal({ wide: true, title: 'Publish Knowledge Base · ' + next, body:
-      '<div class="pbx"><div class="pbx-bar">' + '<span class="grow sm"><b>' + ndoc + ' document' + (ndoc !== 1 ? 's' : '') + '</b> · <b>' + ch.length + ' change' + (ch.length > 1 ? 's' : '') + '</b></span><span class="ver">' + from + '</span>' + I('arrowr') + '<span class="ver is-to">' + next + '</span></div>' +
-      '<div class="pbx-main"><section class="pbx-l" aria-label="Documents with changes">' + tabs() + '<div class="pbx-list" data-pbl>' + groups() + '</div></section><section class="pbx-r" data-pbr aria-live="polite">' + detail() + '</section></div>' +
-      '<label class="fld pbx-note"><span class="row"><span class="grow">' + I('msg') + ' Release note</span><span class="xs faint" data-pbc>' + note0.length + '/' + MAX + '</span></span><textarea class="ta" id="pb-n" maxlength="' + MAX + '" rows="3" placeholder="What changed?">' + esc(note0) + '</textarea></label></div>',
-      buttons: [{ label: 'Cancel' }, { label: 'Publish ' + next, cls: 'btn-p', fn: function (sc, close) {
-        var note = sc.querySelector('#pb-n').value.trim() || 'Published ' + ch.length + ' changes.';
-        U.confirm({ title: 'Publish ' + next + '?', text: 'Search, Q&amp;A and APIs switch to ' + next + ' right away.', ok: 'Publish ' + next, fn: function () { close(true); doPublish(note); } });
-        return false;
-      } }],
-      mount: function (sc) {
-        var mb = sc.querySelector('.pbx'), pub = sc.querySelector('.modal-f .btn-p');
-        pub.innerHTML = I('send') + esc(pub.textContent);
+    return { html: '<div class="pbx-bar">' + '<span class="grow sm"><b>' + ndoc + ' document' + (ndoc !== 1 ? 's' : '') + '</b> · <b>' + ch.length + ' change' + (ch.length > 1 ? 's' : '') + '</b></span><span class="ver">' + from + '</span>' + I('arrowr') + '<span class="ver is-to">' + next + '</span></div>' +
+      '<div class="pbx-main"><section class="pbx-l" aria-label="Documents with changes">' + tabs() + '<div class="pbx-list" data-pbl>' + groups() + '</div></section><section class="pbx-r" data-pbr aria-live="polite">' + detail() + '</section></div>',
+      mount: function (mb) {
         function drawL() { mb.querySelector('.pbx-tabs').outerHTML = tabs(); var l = mb.querySelector('[data-pbl]'), t = l.scrollTop; l.innerHTML = groups(); l.scrollTop = t; }
         function drawR(scroll) {
           mb.querySelector('[data-pbr]').innerHTML = detail();
@@ -182,9 +196,8 @@
           if ((b = e.target.closest('[data-pbk]'))) { var j = +b.getAttribute('data-pbk'); S.kopen[j] = !S.kopen[j]; S.item = j; drawL(); drawR(); return; }
           if ((b = e.target.closest('[data-pbm]'))) { S.mode = b.getAttribute('data-pbm'); drawR(); }
         });
-        mb.querySelector('#pb-n').addEventListener('input', function (e) { mb.querySelector('[data-pbc]').textContent = e.target.value.length + '/' + MAX; });
-      } });
-  };
+      } };
+  }
 
   /* ---------- Overview ---------- */
   function overview(r) {
@@ -1035,12 +1048,16 @@
     else if (comp.indexOf('Semantic graph') !== -1) p.push('Semantic graph update (validate, resolve entities)');
     return p.length ? p.join(' › ') : 'No re-processing';
   }
-  function vcompare(a, b, gi, MAP) {
+  /* Compare two KB versions: every change made after the older version up to the newer one, shown with its diff in the publish review layout */
+  function vcompare(k, a, b, gi) {
     var vs = D.VERS, ia = vs.indexOf(a), ib = vs.indexOf(b), lo = Math.min(ia, ib), hi = Math.max(ia, ib), newer = vs[lo], older = vs[hi];
-    var rows = []; vs.slice(lo, hi).forEach(function (v) { (v.chg || D.CLOG.filter(function (c) { return c.v === v.v && c.obj !== 'Version'; }).map(function (c) { return [MAP[c.act] || 'Edit', c.target, c.obj]; })).forEach(function (c) { rows.push([v.v].concat(c)); }); });
-    var cnt = { Add: 0, Edit: 0, Delete: 0 }; rows.forEach(function (r) { cnt[r[1]] = (cnt[r[1]] || 0) + 1; });
-    U.modal({ wide: true, title: 'Compare ' + older.v + ' → ' + newer.v, sub: gi(older) + ' → ' + gi(newer) + ' · ' + rows.length + ' changes', body: '<div class="row wrap" style="gap:14px;margin-bottom:12px"><span style="color:var(--ok)">+' + cnt.Add + ' added</span><span style="color:var(--info)">~' + cnt.Edit + ' edited</span><span style="color:var(--err)">−' + cnt.Delete + ' deleted</span></div>' +
-      '<div class="tbl-wrap" style="border:1px solid var(--line);border-radius:10px"><table class="tbl"><thead><tr><th>Version</th><th>Change</th><th>Object</th><th>Type</th></tr></thead><tbody>' + rows.map(function (r) { return '<tr><td><span class="ver">' + r[0] + '</span></td><td><span class="pill ' + ({ Add: 'ok', Edit: 'info', Delete: 'err' }[r[1]] || '') + '">' + ({ Add: 'Added', Edit: 'Edited', Delete: 'Deleted' }[r[1]] || r[1]) + '</span></td><td class="sm">' + esc(r[2]) + '</td><td class="xs faint">' + esc(r[3]) + '</td></tr>'; }).join('') + '</tbody></table></div>' });
+    var ACT = { Add: 'Added', Edit: 'Edited', Delete: 'Deleted' }, ch = [];
+    vs.slice(lo, hi).reverse().forEach(function (v) {
+      (D.VDET[v.v] || (v.chg ? v.chg.map(function (t) { return { act: ACT[t[0]] || t[0], obj: t[2], target: t[1] }; }) : D.CLOG.filter(function (c) { return c.v === v.v && c.obj !== 'Version'; }))).forEach(function (c) { ch.push(Object.assign({ v: v.v }, c)); });
+    });
+    var V = pbView(k, ch, older.v, newer.v, { vers: function (c) { return c.v; }, prev: function (c) { var i = vs.map(function (v) { return v.v; }).indexOf(c.v); return vs[i + 1] ? vs[i + 1].v : 'v0'; } });
+    U.modal({ wide: true, title: 'Compare ' + older.v + ' → ' + newer.v, sub: gi(older) + ' → ' + gi(newer), body: '<div class="pbx">' + V.html + '</div>',
+      buttons: [{ label: 'Close' }], mount: function (sc) { V.mount(sc.querySelector('.pbx')); } });
   }
   function versions(r) {
     var k = r.kb, vs = k.id === 'credit' ? D.VERS : k.ver === 'v0' ? [] : [{ v: k.ver, at: k.updated, by: k.owner, st: 'Current', note: 'Current published version.', ch: { docs: '+' + k.docs, ents: '+' + k.ents, rels: '+' + k.rels } }];
@@ -1080,7 +1097,7 @@
             sec('det', 'Version details', null, '<dl class="dl" style="grid-template-columns:150px 1fr;padding:10px 12px"><dt>Changed components</dt><dd>' + comp.join(', ') + '</dd><dt>Processed</dt><dd>' + esc(vproc(comp)) + '</dd><dt>Published graph</dt><dd><span class="mono">' + gi(sel) + '</span></dd><dt>Used by</dt><dd>' + (cur ? 'Explorer, the APIs and Evaluation' : 'Not in use') + ' · read only</dd></dl>') +
             '</div></section></div>';
           body.querySelectorAll('[data-vsec]').forEach(function (d) { d.addEventListener('toggle', function () { VOPEN[d.getAttribute('data-vsec')] = d.open; var all = body.querySelector('[data-vall]'); if (all) all.textContent = VOPEN.kg && VOPEN.chg && VOPEN.det ? 'Collapse all' : 'Expand all'; }); });
-          var cs = body.querySelector('#kv-cmp'); if (cs) cs.onchange = function (e) { if (e.target.value) vcompare(sel, vs.filter(function (v) { return v.v === e.target.value; })[0], gi, MAP); e.target.value = ''; };
+          var cs = body.querySelector('#kv-cmp'); if (cs) cs.onchange = function (e) { if (e.target.value) vcompare(k, sel, vs.filter(function (v) { return v.v === e.target.value; })[0], gi); e.target.value = ''; };
         } else {
           var q = VF.q.toLowerCase(), list = D.CLOG.filter(function (c) { return k.id === 'credit' && (!q || c.target.toLowerCase().indexOf(q) !== -1) && (!VF.obj || c.obj === VF.obj) && (!VF.by || c.by === VF.by); });
           var objs = {}, bys = {}; D.CLOG.forEach(function (c) { objs[c.obj] = 1; bys[c.by] = 1; });

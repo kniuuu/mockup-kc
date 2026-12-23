@@ -918,6 +918,7 @@
 "Result only": "Chỉ kết quả",
 "With context": "Kèm ngữ cảnh",
 "Entity types": "Loại thực thể",
+"Relationship types": "Các loại quan hệ",
 "Show": "Hiện",
 "Hide": "Ẩn",
 "Used by the result": "Được kết quả sử dụng",

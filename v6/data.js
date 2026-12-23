@@ -190,6 +190,44 @@
     { v: 'v1.1', at: ago(126000), by: 'nl', st: 'Archived', note: 'Thêm Thông tư 39/2016/TT-NHNN.', chg: [['Add', 'Thông tư 39/2016/TT-NHNN', 'Document'], ['Add', 'Thông tư 39 — quy định → Cho vay', 'Relationship']], ch: { docs: '+1', ents: '+41', rels: '+22' } },
     { v: 'v1.0', at: ago(155000), by: 'nl', st: 'Archived', note: 'Phiên bản đầu tiên.', chg: [['Add', '15 tài liệu ban đầu', 'Document'], ['Add', '574 entities và 312 relationships', 'Graph']], ch: { docs: '+15', ents: '+574', rels: '+312' } }
   ];
+  /* what each published version of the credit KB changed, with before / after values: Versions › Compare shows these diffs */
+  var QD = 'Quy định cấp tín dụng đối với KHDN', HD = 'Hướng dẫn thẩm định hồ sơ vay vốn lưu động', QT = 'Quy trình phê duyệt tín dụng cấp Hội đồng', TT = 'Thông tư 39/2016/TT-NHNN';
+  var VDET = {
+    'v2.3': [
+      { act: 'Added', obj: 'Document', target: QT, diff: { kind: 'new', doc: { name: QT, type: 'PDF', size: '1,1 MB', pages: 18 }, meta: [['Số hiệu', 'QT-TD-021'], ['Loại văn bản', 'Quy trình'], ['Ngày hiệu lực', '01/12/2026'], ['Cơ quan ban hành', 'Khối Tín dụng']],
+        preview: [['Điều 1. Phạm vi', 'Quy trình áp dụng cho các khoản cấp tín dụng doanh nghiệp vượt thẩm quyền Giám đốc Vùng.'], ['Điều 4. Hội đồng tín dụng', 'Hội đồng tín dụng phê duyệt khoản vay trên 50 tỷ đồng; họp hằng tuần, tối thiểu 3/5 thành viên.']] } },
+      { act: 'Added', obj: 'Entity', target: 'Điều 15 – Hạn mức cấp tín dụng SME', diff: { kind: 'fields', rows: [['Name', '', 'Điều 15 – Hạn mức cấp tín dụng SME'], ['Entity type', '', 'Điều khoản'], ['Nội dung', '', 'Hạn mức cấp tín dụng cho một khách hàng SME tối đa 12% vốn tự có của MSB.'], ['Source document', '', QD]] } },
+      { act: 'Edited', obj: 'Relationship', title: 'Hồ sơ vay vốn', target: 'Hồ sơ vay vốn — thuộc → Quy trình thẩm định', diff: { kind: 'fields', rows: [['Source entity', 'Hồ sơ vay vốn', 'Hồ sơ vay vốn'], ['Relationship type', 'liên quan', 'thuộc'], ['Target entity', 'Quy trình thẩm định', 'Quy trình thẩm định'], ['Source document', HD, HD]] } },
+      { act: 'Added', obj: 'Relationship', title: 'Hội đồng tín dụng', target: 'Hội đồng tín dụng — phê duyệt → Khoản vay > 50 tỷ', diff: { kind: 'fields', rows: [['Source entity', '', 'Hội đồng tín dụng'], ['Relationship type', '', 'phê duyệt'], ['Target entity', '', 'Khoản vay > 50 tỷ'], ['Source document', '', QT]] } },
+      { act: 'Deleted', obj: 'Entity', target: 'Phụ lục 03 (bản cũ)', diff: { kind: 'fields', rows: [['Name', 'Phụ lục 03 (bản cũ)', ''], ['Entity type', 'Phụ lục', ''], ['Source document', QD, '']] } },
+      { act: 'Edited', obj: 'Entity', target: 'Tài sản bảo đảm', diff: { kind: 'fields', rows: [['Name', 'Tài sản bảo đảm', 'Tài sản bảo đảm'], ['Entity type', 'Khái niệm', 'Khái niệm'], ['Tỷ lệ cho vay', '', 'Tối đa 70% giá trị tài sản bảo đảm'], ['Source document', QD, QD]] } }
+    ],
+    'v2.2': [
+      { act: 'Updated', obj: 'Document', target: HD, diff: { kind: 'text', secs: [
+        ['Mục 2. Hồ sơ đề nghị vay vốn', 'Khách hàng nộp báo cáo tài chính 2 năm gần nhất và kế hoạch sử dụng vốn.', 'Khách hàng nộp báo cáo tài chính 2 năm gần nhất và kế hoạch sử dụng vốn.'],
+        ['Mục 3. Xác định nhu cầu vốn lưu động', 'Nhu cầu vốn lưu động bằng doanh thu kế hoạch chia số vòng quay vốn lưu động của năm trước.', 'Nhu cầu vốn lưu động bằng chi phí hoạt động kế hoạch chia số vòng quay vốn lưu động bình quân 2 năm gần nhất, trừ vốn tự có tham gia.'],
+        ['Mục 5. Thời hạn cho vay', 'Thời hạn mỗi khoản giải ngân tối đa 6 tháng.', 'Thời hạn mỗi khoản giải ngân tối đa 9 tháng, không vượt chu kỳ kinh doanh.']] } },
+      { act: 'Added', obj: 'Entity', target: 'Vòng quay vốn lưu động', diff: { kind: 'fields', rows: [['Name', '', 'Vòng quay vốn lưu động'], ['Entity type', '', 'Chỉ tiêu tài chính'], ['Công thức', '', 'Doanh thu thuần / Vốn lưu động bình quân'], ['Source document', '', HD]] } },
+      { act: 'Added', obj: 'Relationship', title: 'Vốn lưu động', target: 'Vốn lưu động — tính theo → Vòng quay vốn', diff: { kind: 'fields', rows: [['Source entity', '', 'Vốn lưu động'], ['Relationship type', '', 'tính theo'], ['Target entity', '', 'Vòng quay vốn'], ['Source document', '', HD]] } }
+    ],
+    'v2.1': [
+      { act: 'Edited', obj: 'Entity', target: 'Hạn mức tín dụng SME', diff: { kind: 'fields', rows: [['Name', 'Hạn mức tín dụng SME', 'Hạn mức tín dụng SME'], ['Entity type', 'Hạn mức', 'Hạn mức'], ['Giá trị', '15% vốn tự có', '12% vốn tự có'], ['Căn cứ', '', 'Điều 8, ' + QD], ['Source document', QD, QD]] } },
+      { act: 'Deleted', obj: 'Relationship', title: 'SME', target: 'SME — áp dụng → Hạn mức cũ', diff: { kind: 'fields', rows: [['Source entity', 'SME', ''], ['Relationship type', 'áp dụng', ''], ['Target entity', 'Hạn mức cũ', '']] } },
+      { act: 'Added', obj: 'Relationship', title: 'Điều 8', target: 'Điều 8 — quy định → Hạn mức SME', diff: { kind: 'fields', rows: [['Source entity', '', 'Điều 8'], ['Relationship type', '', 'quy định'], ['Target entity', '', 'Hạn mức tín dụng SME'], ['Source document', '', QD]] } }
+    ],
+    'v2.0': [
+      { act: 'Added', obj: 'Ontology', target: 'Ontology Tín dụng doanh nghiệp v2', diff: { kind: 'fields', rows: [['Entity types', '', 'Khoản vay, Hạn mức, Cấp phê duyệt, Chỉ tiêu tài chính, Tài sản bảo đảm'], ['Relationship types', '', 'phê duyệt, áp dụng cho, quy định, thay thế, căn cứ']] } },
+      { act: 'Added', obj: 'Document', target: 'Biểu mẫu đánh giá xếp hạng tín dụng nội bộ' },
+      { act: 'Added', obj: 'Document', target: 'Mẫu tờ trình đề xuất hạn mức' },
+      { act: 'Added', obj: 'Document', target: 'Đào tạo: Sản phẩm tín dụng SME 2024' },
+      { act: 'Edited', obj: 'Relationship', title: 'Thông tư 39', target: TT + ' — căn cứ → ' + QD, diff: { kind: 'fields', rows: [['Source entity', TT, TT], ['Relationship type', 'liên quan', 'căn cứ'], ['Target entity', QD, QD], ['Source document', QD, QD]] } }
+    ],
+    'v1.1': [
+      { act: 'Added', obj: 'Document', target: TT, diff: { kind: 'new', doc: { name: TT, type: 'PDF', size: '2,4 MB', pages: 36 }, meta: [['Số hiệu', '39/2016/TT-NHNN'], ['Loại văn bản', 'Thông tư'], ['Ngày hiệu lực', '15/03/2017'], ['Cơ quan ban hành', 'Ngân hàng Nhà nước Việt Nam']],
+        preview: [['Điều 1. Phạm vi điều chỉnh', 'Thông tư này quy định về hoạt động cho vay của tổ chức tín dụng đối với khách hàng.'], ['Điều 7. Điều kiện vay vốn', 'Khách hàng có năng lực pháp luật dân sự, nhu cầu vay vốn hợp pháp, phương án sử dụng vốn khả thi.']] } },
+      { act: 'Added', obj: 'Relationship', title: 'Thông tư 39', target: 'Thông tư 39 — quy định → Cho vay', diff: { kind: 'fields', rows: [['Source entity', '', 'Thông tư 39'], ['Relationship type', '', 'quy định'], ['Target entity', '', 'Cho vay'], ['Source document', '', TT]] } }
+    ]
+  };
   var CLOG = [
     { at: ago(60), by: 'nl', act: 'Edited', obj: 'Chunk', title: 'CH-006 · Điều 11. Phân cấp phê duyệt', target: 'Quy định cấp tín dụng đối với KHDN · CH-006', v: 'Unpublished', desc: 'Bổ sung cấp phê duyệt cho khoản vay trên 50 tỷ đồng.',
       diff: { kind: 'text', secs: [['CH-006 · Điều 11. Phân cấp phê duyệt', 'Khoản cấp tín dụng đến 50 tỷ đồng do Giám đốc Vùng phê duyệt. Với SME vừa có doanh thu từ 50 đến 200 tỷ đồng, khoản vượt hạn mức do Hội đồng tín dụng Vùng phê duyệt.', 'Khoản cấp tín dụng đến 50 tỷ đồng do Giám đốc Vùng phê duyệt; khoản trên 50 tỷ đồng trình Hội đồng tín dụng cấp cao. Với SME vừa có doanh thu từ 50 đến 200 tỷ đồng, khoản vượt hạn mức do Hội đồng tín dụng Vùng phê duyệt.']] } },
@@ -490,5 +528,5 @@
   var APIPASS = { generate: 80, hybrid: 80, entity: 90, explore: 70, rel: 75 };
   var MX = { 'Q-01': { lat: 0.9 }, 'Q-02': { lat: 1.8 }, 'Q-03': { lat: 3.1 }, 'Q-04': { lat: 2.6 }, 'Q-05': { lat: 4.6 }, 'Q-06': { attr: 0.5, lat: 0.4 }, 'Q-07': { attr: 1, lat: 0.3 }, 'Q-08': { relp: 1, efaith: 0.9 }, 'Q-09': { relp: 0.9, hop: 1 }, 'Q-10': { relp: 0.75, hop: 1 } };
   QS.forEach(function (q) { Object.assign(q.m, MX[q.id] || {}); });
-  window.ECP = { KB_DOMAINS: KB_DOMAINS, KBFIELDS: KBFIELDS, QUALITY: QUALITY, ISSUE_KB: ISSUE_KB, EVAL_KB: EVAL_KB, SERIES: SERIES, SLA: SLA, INFLIGHT: INFLIGHT, FEED: FEED, NOW: NOW, USERS: USERS, ME: 'nl', KBS: KBS, DOCS: DOCS, CHUNKS: CHUNKS, TYPES: TYPES, NODES: NODES, EDGES: EDGES, ONT: ONT, LONT: LONT, LNODES: LNODES, LEDGES: LEDGES, CAUD: CAUD, LTYPES: LTYPES, KG: KG, METRICS: METRICS, APIPASS: APIPASS, META: META, DOCMETA: DOCMETA, ISSUES: ISSUES, JOBS: JOBS, HIST: HIST, VERS: VERS, CLOG: CLOG, WS: WS, AGENT_REG: AGENT_REG, GRANTS: GRANTS, APIS: APIS, CRIT: CRIT, QS: QS, GOLDEN: GOLDEN, ACT: ACT, NOTI: NOTI, ago: ago };
+  window.ECP = { KB_DOMAINS: KB_DOMAINS, KBFIELDS: KBFIELDS, QUALITY: QUALITY, ISSUE_KB: ISSUE_KB, EVAL_KB: EVAL_KB, SERIES: SERIES, SLA: SLA, INFLIGHT: INFLIGHT, FEED: FEED, NOW: NOW, USERS: USERS, ME: 'nl', KBS: KBS, DOCS: DOCS, CHUNKS: CHUNKS, TYPES: TYPES, NODES: NODES, EDGES: EDGES, ONT: ONT, LONT: LONT, LNODES: LNODES, LEDGES: LEDGES, CAUD: CAUD, LTYPES: LTYPES, KG: KG, METRICS: METRICS, APIPASS: APIPASS, META: META, DOCMETA: DOCMETA, ISSUES: ISSUES, JOBS: JOBS, HIST: HIST, VERS: VERS, VDET: VDET, CLOG: CLOG, WS: WS, AGENT_REG: AGENT_REG, GRANTS: GRANTS, APIS: APIS, CRIT: CRIT, QS: QS, GOLDEN: GOLDEN, ACT: ACT, NOTI: NOTI, ago: ago };
 })();
