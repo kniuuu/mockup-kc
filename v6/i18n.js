@@ -1681,6 +1681,7 @@
 "The result was cancelled. Reprocess the document to start again.": "Kết quả đã bị hủy. Xử lý lại tài liệu để bắt đầu lại.",
 "The chunks from this processing run are dropped and the document is not indexed. Reprocess the document to start again.": "Các chunk của lần xử lý này bị loại bỏ và tài liệu không được lập chỉ mục. Xử lý lại tài liệu để bắt đầu lại.",
 "The result of the job is dropped. The graph stays at": "Kết quả của job bị loại bỏ. Đồ thị vẫn giữ ở",
+"The documents are cancelled; you can rerun them from their job.": "Các tài liệu bị hủy; bạn có thể chạy lại ngay trong job của chúng.",
 "Click a node or relationship to edit it": "Bấm vào node hoặc quan hệ để sửa",
 "Add agents": "Thêm agent",
 "Private": "Riêng tư",

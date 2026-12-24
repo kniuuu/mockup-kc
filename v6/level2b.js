@@ -497,7 +497,7 @@
         }
         if (e.target.closest('[data-cclex]')) { window.KCDOC(d.id, 'lex'); location.hash = 'kb-' + k.id + '-correction'; return; }
         if (e.target.closest('[data-cccancel]')) {
-          U.confirm({ title: 'Cancel this result?', text: 'The chunks from this processing run are dropped and the document is not indexed. You can rerun the file from its job in Construction.', ok: 'Cancel result', danger: true, fn: function () { var pj = L.pendJob(k, d); if (pj) d.gx = (d.gx || []).concat(pj.id); delete CDR[d.id]; d.status = 'Cancelled'; d.chunks = 0; d.cstage = ''; CSEL = null; U.toast('Result cancelled'); APP.refreshChrome(); draw(); } });
+          U.confirm({ title: 'Cancel this result?', text: 'The chunks from this processing run are dropped and the document is not indexed. You can rerun the file from its job in Construction.', ok: 'Cancel result', danger: true, fn: function () { var pj = L.pendJob(k, d); delete CDR[d.id]; d.status = 'Cancelled'; d.chunks = 0; d.cstage = ''; if (pj) L.dropRun(d, pj.id); CSEL = null; U.toast('Result cancelled'); APP.refreshChrome(); draw(); } });
           return;
         }
         if (e.target.closest('[data-ccconf]')) {

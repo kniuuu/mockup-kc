@@ -522,6 +522,21 @@
     docs(k).forEach(function (d) { if (ok.indexOf(d.name) !== -1 && d.status === 'Cancelled') { d.status = 'Processing'; d.repl = null; } });
     return ok;
   }
+  /* rerun from a job: a file whose chunk or graph result was cancelled starts again from step 1 (new ingest job); the others keep the old job's type */
+  function redoRun(k, j0, names) {
+    names = fresh(k, j0, names); if (!names.length) return 0;
+    var gate = names.filter(function (n) { var d = docs(k).filter(function (y) { return y.name === n; })[0]; return d && (d.gx || []).indexOf(j0.id) !== -1; }), rest = names.filter(function (n) { return gate.indexOf(n) === -1; });
+    docs(k).forEach(function (d) { if (gate.indexOf(d.name) !== -1 && d.status !== 'Processing') { d.ver = 'v' + ((parseInt(String(d.ver).replace(/\D/g, ''), 10) || 0) + 1); d.status = 'Processing'; } });
+    function go(ns, kind) { if (ns.length) startJob(k, 'Rerun · ' + ns.length + ' document' + (ns.length > 1 ? 's' : ''), ns, 'Manual', kind, kind === j0.kind ? { layer: j0.layer } : null); }
+    go(rest, j0.kind); go(gate, 'ingest');
+    return names.length;
+  }
+  /* a chunk or graph result is cancelled: the document counts as cancelled in that job. A new document becomes Cancelled; a document with an earlier version keeps that version */
+  function dropRun(d, jid) {
+    d.gx = (d.gx || []).concat(jid); d.cstage = '';
+    var v = parseInt(String(d.ver).replace(/\D/g, ''), 10) || 1;
+    if (v > 1) { d.ver = 'v' + (v - 1); d.status = 'Published'; } else { d.status = 'Cancelled'; d.chunks = 0; }
+  }
   function startJob(k, name, names, trig, kind, opt) {
     var j = { id: 'JOB-' + (1290 + D.JOBS.length + D.HIST.length - 9), name: name, trig: trig, by: D.ME, start: D.NOW.toISOString(), prog: 0, kb: k.id, kind: kind || 'ingest', docs: names.map(function (n) { return [n, 'Queued']; }) };
     if (opt) { j.layer = opt.layer; j.edit = opt.edit; }
@@ -796,7 +811,7 @@
     var s = D.NODES.filter(function (x) { return x.id === e.s; })[0], o = D.NODES.filter(function (x) { return x.id === e.o; })[0], c = D.CHUNKS.filter(function (x) { return x.id === e.ch; })[0];
     return '<aside class="panel sticky"><div class="panel-h"><div class="grow"><div class="xs faint">Relationship</div><b>' + esc(s.n) + ' → ' + esc(e.r) + ' → ' + esc(o.n) + '</b></div></div><div class="panel-b" style="display:flex;flex-direction:column;gap:12px"><dl class="dl" style="grid-template-columns:110px 1fr"><dt>Confidence</dt><dd>' + U.pct(e.conf) + '</dd><dt>Source</dt><dd><a style="color:var(--accent-ink)" href="#kb-' + k.id + '-doc-' + e.doc + '">' + esc(docName(e.doc)) + '</a></dd></dl>' + (c ? '<blockquote style="margin:0;padding:10px 12px;background:var(--sunken);border-radius:8px" class="sm">' + esc(c.t) + '</blockquote>' : '') + (extra || '') + '</div></aside>';
   }
-  window.L2U.legend = legend; window.L2U.detail = detail; window.L2U.docName = docName; window.L2U.startJob = startJob; window.L2U.viewer = viewer; window.L2U.docCode = docCode; window.L2U.release = release; window.L2U.KINDS = KINDS; window.L2U.pendJob = pendJob;
+  window.L2U.legend = legend; window.L2U.detail = detail; window.L2U.docName = docName; window.L2U.startJob = startJob; window.L2U.viewer = viewer; window.L2U.docCode = docCode; window.L2U.release = release; window.L2U.KINDS = KINDS; window.L2U.pendJob = pendJob; window.L2U.dropRun = dropRun;
 
   /* ---------- Construction: processing runs (jobs) and the files in each run ---------- */
   var CTAB = 'running', CF = { q: '', st: '', from: '', to: '' }, CEXP = {};
@@ -838,6 +853,10 @@
       else if (d.status === 'Processing' || d.cstage === 'running') { var nj = D.JOBS.filter(function (y) { return y.id === d.cjob; })[0]; p = 60 + (nj ? nj.prog : 0) * .4; f.ps = 'Processing'; }
       else p = 100;
     }
+    if (j.kind === 'index' && f.st === 'Completed' && d) {
+      if ((d.gx || []).indexOf(j.id) !== -1) f.ps = 'Cancelled';
+      else if (j.wait === 'lex' && docWaits('lex', d.name)) f.wait = 'lex';
+    }
     f.prog = Math.round(p);
   }
   /* is the review a finished job started still open for this document? */
@@ -854,6 +873,7 @@
       prog = Math.round(fs.reduce(function (a, f) { return a + (f.st === 'Failed' || f.st === 'Cancelled' || f.ps === 'Cancelled' ? 0 : f.prog); }, 0) / fs.length);
       if (!running && fs.some(function (f) { return f.wait; })) st = 'Review';
       else if (!running && j.st === 'Completed' && fs.some(function (f) { return f.ps === 'Processing'; })) st = 'Running';
+      else if (!running && fs.every(function (f) { return f.st === 'Cancelled' || f.ps === 'Cancelled'; })) st = 'Cancelled';
     }
     var mins = running ? Math.max(1, Math.round((D.NOW - new Date(j.start)) / 60000)) + ' min' : j.dur;
     return { j: j, fs: fs, done: done, failed: failed, st: st, prog: prog, dur: mins, trig: trigOf(j), running: running };
@@ -903,7 +923,7 @@
       APP.every(function () { if (CTAB === 'running' && root.isConnected) draw(); }, 1500);
       root.querySelector('#cj-q').addEventListener('input', function (e) { CF.q = e.target.value; draw(); });
       [['#cj-st', 'st'], ['#cj-from', 'from'], ['#cj-to', 'to']].forEach(function (x) { root.querySelector(x[0]).onchange = function (e) { CF[x[1]] = e.target.value; draw(); }; });
-      function rerun(names, label, j0) { names = fresh(k, j0, names); if (!names.length) return; startJob(k, 'Rerun · ' + names.length + ' document' + (names.length > 1 ? 's' : ''), names, 'Manual', j0 && j0.kind, j0 && { layer: j0.layer }); CTAB = 'running'; U.toast(label); draw(); }
+      function rerun(names, label, j0) { if (!redoRun(k, j0, names)) return; CTAB = 'running'; U.toast(label); draw(); }
       function findRow(id) { var Ls = lists(), j = Ls.run.filter(function (x) { return x.id === id; })[0]; return j ? jobRow(k, j, D.JOBS.indexOf(j) !== -1) : jobRow(k, Ls.hist.filter(function (x) { return x.id === id; })[0], false); }
       root.addEventListener('click', function (e) {
         var b;
@@ -1019,7 +1039,7 @@
         /* the review button sits next to Open document, shown while the review is still open */
         var lay = pending(x, y), rv = !ed || !lay ? '' : (lay === 'chunks' ? '<button type="button" class="btn" data-jvdrop="' + lay + '">Cancel</button>' : '') + (lay === 'chunks' ? '<button type="button" class="btn btn-p" data-jvchunks>' + I('check') + 'Review chunks</button>' : '<button type="button" class="btn btn-p" data-jvgraph="' + lay + '">' + I('graph') + 'Review graph</button>');
         side.innerHTML = '<div class="jv-sh"><span class="ftype">' + I('file') + '<b>' + esc(f.type) + '</b></span><div class="grow" style="min-width:0"><b class="jv-sn">' + esc(f.name) + '</b><div class="xs faint">' + (y.d ? '<span class="mono">' + docCode(y.d) + '</span> · ' + esc(y.d.size) + ' · ' : '') + f.chg + '</div></div><button type="button" class="btn btn-g btn-i btn-sm" data-jvx aria-label="Close panel">' + I('x') + '</button></div>' +
-          '<div class="jv-sb"><div class="row" style="gap:8px;margin-bottom:10px"><h3 class="sub grow">Pipeline · ' + K.n + '</h3>' + U.st(f.st) + '</div>' + pnote + '<ol class="pp">' + steps + '</ol></div>' +
+          '<div class="jv-sb"><div class="row" style="gap:8px;margin-bottom:10px"><h3 class="sub grow">Pipeline · ' + K.n + '</h3>' + (f.wait ? U.st('Review', 'Waiting for review') : U.st(f.ps || f.st)) + '</div>' + pnote + '<ol class="pp">' + steps + '</ol></div>' +
           '<div class="jv-sf">' + (ed && canRedo(x, f) ? redoBtn(f, 'data-jvretry="' + y.i + '"') : '') + '<span class="grow"></span>' + rv + (y.d ? '<a class="btn' + (rv ? '' : ' btn-p') + '" href="#' + kb + '-doc-' + y.d.id + '">Open document</a>' : '') + '</div>';
       }
       var last = '';
@@ -1033,7 +1053,7 @@
       }
       draw(true);
       APP.every(function () { if (root.isConnected) draw(); }, 1500);
-      function rerun(names) { var x1 = find(); names = fresh(k, x1.j, names); if (!names.length) return; startJob(k, 'Rerun · ' + names.length + ' document' + (names.length > 1 ? 's' : ''), names, 'Manual', x1.j.kind, { layer: x1.j.layer }); U.toast('Started a new run for ' + names.length + ' file' + (names.length > 1 ? 's' : '')); CTAB = 'running'; location.hash = 'kb-' + k.id + '-job-' + D.JOBS[0].id.replace('JOB-', ''); }
+      function rerun(names) { var x1 = find(), n = redoRun(k, x1.j, names); if (!n) return; names = names.slice(0, n); U.toast('Started a new run for ' + names.length + ' file' + (names.length > 1 ? 's' : '')); CTAB = 'running'; location.hash = 'kb-' + k.id + '-job-' + D.JOBS[0].id.replace('JOB-', ''); }
       root.querySelector('#jv-q').addEventListener('input', function (e) { JV.q = e.target.value; JV.p = 1; draw(); });
       root.querySelector('#jv-st').onchange = function (e) { JV.st = e.target.value; JV.p = 1; draw(); };
       root.addEventListener('click', function (e) {
@@ -1051,7 +1071,7 @@
           var dd = y.d;
           U.confirm({ title: 'Cancel this result?', text: 'The chunks from this run are dropped and steps 4–5 do not run. You can rerun the file from this job.', ok: 'Cancel result', danger: true, fn: function () {
             dd.status = 'Cancelled'; dd.chunks = 0; dd.cstage = '';
-            dd.gx = (dd.gx || []).concat(x.j.id);
+            dropRun(dd, x.j.id);
             U.toast('Result cancelled'); APP.refreshChrome(); draw(true); } });
           return;
         }
