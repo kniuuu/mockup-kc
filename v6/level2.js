@@ -6,12 +6,14 @@
      review confirmed. Before that (Processing / Queued / Waiting for chunk or graph review / Failed / Cancelled) it is tracked in
      Construction only, with a line on top of Sources linking there. Once listed it stays listed (new version keeps the previous one). */
   var FIRST_RUN = { Processing: 1, Queued: 1, Failed: 1, Review: 1, Cancelled: 1 };
-  function docs(k) { var a = D.DOCS[k.id] || (D.DOCS[k.id] = []); a.forEach(function (d) { if (!FIRST_RUN[d.status] && !graphWaits(d)) d.listed = true; }); return a; }
+  function docs(k) { var a = D.DOCS[k.id] || (D.DOCS[k.id] = []); a.forEach(function (d) { if (FIRST_RUN[d.status] || graphWaits(d)) return; d.listed = true;
+      /* an upload counts as an unpublished change only once its pipeline is done (chunk and graph reviews confirmed); a cancelled run logs nothing */
+      if (d.upLog) { D.CLOG.unshift({ at: D.NOW.toISOString(), by: d.by, kb: k.id, act: 'Uploaded', obj: 'Document', target: d.name + ' · ' + d.ver, v: 'Unpublished' }); delete d.upLog; } }); return a; }
   function graphWaits(d) { var G = D.KG.lex; return G.st === 'review' && !!G.docs && G.docs.indexOf(d.name) !== -1; }
   /* Workspace member (no direct grant) of a Workspace KB: edits only when the workspace permission is Can edit */
   function canEdit(k) { return k.role === 'Owner' || k.role === 'Collaborator' || (k.role === 'Workspace' && k.genPerm === 'edit'); }
   function head(t, p, acts) { return '<div class="page-h"><div><h1 style="font-size:19px">' + t + '</h1>' + (p ? '<p>' + p + '</p>' : '') + '</div>' + (acts ? '<div class="acts">' + acts + '</div>' : '') + '</div>'; }
-  function unpub(k) { return D.CLOG.filter(function (c) { return c.v === 'Unpublished' && (c.kb ? c.kb === k.id : k.id === 'credit'); }); }
+  function unpub(k) { docs(k); return D.CLOG.filter(function (c) { return c.v === 'Unpublished' && (c.kb ? c.kb === k.id : k.id === 'credit'); }); }
   function bump(v) { var m = /v(\d+)(?:\.(\d+))?/.exec(v || 'v0'); return +m[1] === 0 ? 'v1.0' : 'v' + m[1] + '.' + ((+m[2] || 0) + 1); }
   window.L2U = { unpub: unpub, upload: function (k) { upload(k); }, docs: docs, canEdit: canEdit, head: head, srcFilter: function (st) { SF.q = SF.st = SF.by = SF.from = SF.to = ''; SF.proc = st; PAGER.src = 1; }, cTab: function (t) { CTAB = t; } };
 
@@ -375,16 +377,14 @@
         ok.forEach(function (x, i) {
           var base = x.f.name.replace(/\.[^.]+$/, '');
           if (x.dup && x.mode === 'ver') {
-            var d = x.dup; d.ver = 'v' + ((parseInt(d.ver.replace(/\D/g, ''), 10) || 0) + 1); d.status = 'Processing'; d.updated = D.NOW.toISOString(); d.by = D.ME; names.push(d.name);
-            D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Uploaded', obj: 'Document', target: d.name + ' · ' + d.ver, v: 'Unpublished' });
+            var d = x.dup; d.ver = 'v' + ((parseInt(d.ver.replace(/\D/g, ''), 10) || 0) + 1); d.status = 'Processing'; d.updated = D.NOW.toISOString(); d.by = D.ME; d.upLog = true; names.push(d.name);
             return;
           }
-          var nd = { id: 'u' + Date.now() % 100000 + i, name: base, type: ext(x.f), pages: 1 + Math.round(x.f.size / 40000), src: 'Upload', status: 'Processing', ver: 'v1', updated: D.NOW.toISOString(), by: D.ME, chunks: 0, size: kb(x.f.size), active: true, fresh: true };
+          var nd = { id: 'u' + Date.now() % 100000 + i, name: base, type: ext(x.f), pages: 1 + Math.round(x.f.size / 40000), src: 'Upload', status: 'Processing', ver: 'v1', updated: D.NOW.toISOString(), by: D.ME, chunks: 0, size: kb(x.f.size), active: true, fresh: true, upLog: true };
           ds.unshift(nd); names.push(base);
           if (x.t) x.to.forEach(function (id) { ended += applyRel(k, nd, { t: x.t, to: id, art: x.t === 'amends' ? x.art : '' }); });
         });
         k.docs = ds.length; k.fresh = false;
-        D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Uploaded', obj: 'Document', target: ok.length + ' files', v: 'Unpublished' });
         var job = startJob(k, 'Manual Upload · ' + ok.length + ' document' + (ok.length > 1 ? 's' : ''), names, 'Manual Upload');
         U.toast(ok.length + ' files received for ' + k.name + '. Transformation Job #' + job.id + ' was created.' + (ended ? ' ' + ended + ' old document' + (ended > 1 ? 's' : '') + ' will expire when the Knowledge Base is published.' : ''), ['View progress', 'kb-' + k.id + '-construction']); APP.rerender();
       } }],
