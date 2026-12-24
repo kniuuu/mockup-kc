@@ -2,11 +2,11 @@
 (function () {
   var D = window.ECP, U = window.UI, I = U.I, esc = U.esc;
   var PAGER = window.PAGER;
-  /* Sources lists a document once its first processing reaches chunk review (or later); while the first run is
-     Processing / Queued / Failed it is tracked in Transformation Job only. Once listed it stays listed (reprocess, new version),
-     except a new document whose first-run chunk result is cancelled: it leaves the list. */
-  var FIRST_RUN = { Processing: 1, Queued: 1, Failed: 1, Cancelled: 1 };
-  function docs(k) { var a = D.DOCS[k.id] || (D.DOCS[k.id] = []); a.forEach(function (d) { if (!FIRST_RUN[d.status]) d.listed = true; }); return a; }
+  /* Sources lists a new document once its first-run chunks are confirmed (indexing started or later); before that
+     (Processing / Queued / Waiting for chunk review / Failed / Cancelled) it is tracked in Construction only, with a line on
+     top of Sources linking there. Once listed it stays listed (reprocess, new version). */
+  var FIRST_RUN = { Processing: 1, Queued: 1, Failed: 1, Review: 1, Cancelled: 1 };
+  function docs(k) { var a = D.DOCS[k.id] || (D.DOCS[k.id] = []); a.forEach(function (d) { if (!FIRST_RUN[d.status] || d.cstage === 'running') d.listed = true; }); return a; }
   /* Workspace member (no direct grant) of a Workspace KB: edits only when the workspace permission is Can edit */
   function canEdit(k) { return k.role === 'Owner' || k.role === 'Collaborator' || (k.role === 'Workspace' && k.genPerm === 'edit'); }
   function head(t, p, acts) { return '<div class="page-h"><div><h1 style="font-size:19px">' + t + '</h1>' + (p ? '<p>' + p + '</p>' : '') + '</div>' + (acts ? '<div class="acts">' + acts + '</div>' : '') + '</div>'; }
@@ -250,6 +250,8 @@
       '<select class="sel" id="sr-by" aria-label="Uploaded by"><option value="">Uploaded by: anyone</option>' + Object.keys(ups).map(function (u) { return '<option value="' + u + '"' + (SF.by === u ? ' selected' : '') + '>' + esc(U.user(u).name) + '</option>'; }).join('') + '</select>' +
       '<div class="drange" role="group" aria-label="Updated between"><span class="xs muted">Updated</span><input class="inp" type="date" id="sr-from" aria-label="Updated from" value="' + SF.from + '"><span class="faint">–</span><input class="inp" type="date" id="sr-to" aria-label="Updated to" value="' + SF.to + '"></div>' +
       '<span data-sr-proc></span><button type="button" class="btn btn-g btn-sm" data-srclear>Clear filters</button><span class="grow"></span><span class="muted sm" data-sr-n></span></div>' +
+      (function () { var w = docs(k).filter(function (d) { return !d.listed && d.status !== 'Cancelled'; }), c = function (st) { return w.filter(function (d) { return st.indexOf(d.status) !== -1; }).length; }, p = c(['Processing', 'Queued']), rv = c(['Review']), f = c(['Failed']);
+        return w.length ? '<div class="panel row sr-wait" style="padding:10px 14px;gap:10px;margin-bottom:12px">' + I('clock') + '<span class="sm grow"><b>' + w.length + '</b> ' + (w.length > 1 ? 'new documents are still in Construction:' : 'new document is still in Construction:') + ' ' + [p ? p + ' <span>still processing</span>' : '', rv ? rv + ' <span>waiting for chunk review</span>' : '', f ? f + ' <span>failed to process</span>' : ''].filter(Boolean).join(' · ') + '. <span class="muted">They appear here after the chunks are confirmed.</span></span><a class="btn btn-sm" href="#kb-' + k.id + '-construction">Open Construction</a></div>' : ''; })() +
       '<div class="bulk" data-bulk hidden></div><div class="panel" data-sr-res></div>';
     return { html: h, mount: function (root) {
       var box = root.querySelector('[data-sr-res]'), bulk = root.querySelector('[data-bulk]');
@@ -1007,7 +1009,7 @@
         if ((b = e.target.closest('[data-jvdrop]')) && y) {
           var dd = y.d;
           U.confirm({ title: 'Cancel this result?', text: 'The chunks from this run are dropped and steps 4–5 do not run. You can rerun the file from this job.', ok: 'Cancel result', danger: true, fn: function () {
-            dd.status = 'Cancelled'; dd.chunks = 0; dd.cstage = ''; if (dd.fresh) dd.listed = false;
+            dd.status = 'Cancelled'; dd.chunks = 0; dd.cstage = '';
             U.toast('Result cancelled'); APP.refreshChrome(); draw(true); } });
           return;
         }
