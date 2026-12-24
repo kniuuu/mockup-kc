@@ -1006,7 +1006,7 @@
         var y = JV.sel != null && files(x).filter(function (z) { return z.i === JV.sel; })[0];
         if ((b = e.target.closest('[data-jvdrop]')) && y) {
           var dd = y.d;
-          U.confirm({ title: 'Cancel this result?', text: 'The chunks from this run are dropped and steps 4–5 do not run. Reprocess the document to start again.', ok: 'Cancel result', danger: true, fn: function () {
+          U.confirm({ title: 'Cancel this result?', text: 'The chunks from this run are dropped and steps 4–5 do not run. You can rerun the file from this job.', ok: 'Cancel result', danger: true, fn: function () {
             dd.status = 'Cancelled'; dd.chunks = 0; dd.cstage = ''; if (dd.fresh) dd.listed = false;
             U.toast('Result cancelled'); APP.refreshChrome(); draw(true); } });
           return;

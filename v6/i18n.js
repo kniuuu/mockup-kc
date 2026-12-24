@@ -1825,7 +1825,7 @@
 "documents and": "văn bản và",
 "document and": "văn bản và",
 "are published together.": "được xuất bản cùng lúc.",
-"The chunks from this run are dropped and steps 4–5 do not run. Reprocess the document to start again.": "Các chunk của lần chạy này bị loại bỏ và bước 4–5 không chạy. Xử lý lại văn bản để bắt đầu lại.",
+"The chunks from this run are dropped and steps 4–5 do not run. You can rerun the file from this job.": "Các chunk của lần chạy này bị loại bỏ và bước 4–5 không chạy. Bạn có thể chạy lại tệp ngay trong job này.",
 "The lexical graph of this document is not approved. Chunk edits stay in the draft so you can change them and re-run.": "Lexical graph của văn bản này không được duyệt. Chỉnh sửa chunk vẫn nằm trong bản nháp để bạn sửa và chạy lại.",
 "document changed ·": "tài liệu có thay đổi ·",
 "chunks changed": "chunk thay đổi",
