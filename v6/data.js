@@ -167,7 +167,7 @@
   /* ---------- construction jobs ---------- */
   var JOBS = [
     { id: 'JOB-1288', name: 'Incremental sync · ECM /Tín dụng/KHDN', trig: 'Scheduled', by: 'sys', start: ago(14), prog: 64, docs: [['Biểu mẫu đánh giá xếp hạng tín dụng nội bộ', 'Extracting'], ['Quy định tài sản bảo đảm', 'Done'], ['Quy trình giải ngân khoản vay KHDN', 'Done'], ['Hướng dẫn tài trợ thương mại', 'Chunking'], ['Quy định bảo lãnh ngân hàng', 'Queued']] },
-    { id: 'JOB-1289', name: 'Re-extract knowledge · 2 documents', trig: 'Manual', by: 'nl', start: ago(4), prog: 0, docs: [['Quy trình phê duyệt tín dụng cấp Hội đồng', 'Queued'], ['Quy định cấp tín dụng đối với KHDN', 'Queued']] }
+    { id: 'JOB-1289', name: 'Re-extract knowledge · 2 documents', trig: 'Manual', by: 'nl', start: ago(4), prog: 28, docs: [['Quy trình phê duyệt tín dụng cấp Hội đồng', 'Extracting'], ['Quy định cấp tín dụng đối với KHDN', 'Queued']] }
   ];
   var HIST = [
     { id: 'JOB-1287', name: 'Upload · 1 document', st: 'Failed', n: 1, ok: 0, start: ago(95), dur: '0m 42s', by: 'nl', note: 'Quyết định sửa đổi hạn mức SME 2026: scanned PDF without a text layer.' },
@@ -334,7 +334,7 @@
   /* jobs not finished yet: minutes since queued, and since started (null = still waiting) */
   var INFLIGHT = [
     { kb: 'credit', id: 'JOB-1288', name: 'Incremental sync · ECM /Tín dụng/KHDN', queued: 16, started: 14 },
-    { kb: 'credit', id: 'JOB-1289', name: 'Re-extract knowledge · 2 documents', queued: 5, started: null },
+    { kb: 'credit', id: 'JOB-1289', name: 'Re-extract knowledge · 2 documents', queued: 5, started: 4 },
     { kb: 'credit', id: 'JOB-1290', name: 'Upload · 1 document', queued: 52, started: null },
     { kb: 'kyc', id: 'JOB-0417', name: 'Re-extract knowledge · 2 documents', queued: 158, started: 150 },
     { kb: 'kyc', id: 'JOB-0418', name: 'Upload · 3 documents', queued: 40, started: null },
@@ -451,6 +451,8 @@
   HIST.forEach(function (j) { j.kind = /extract/i.test(j.name) ? 'semantic' : /rebuild/i.test(j.name) ? 'index' : 'ingest'; if (j.kind === 'semantic') j.layer = 'sem'; });
   HIST.splice(1, 0, { id: 'JOB-1285', name: 'Indexing & lexical graph · 6 documents', kind: 'index', layer: 'lex', st: 'Completed', n: 6, ok: 6, start: ago(1400), dur: '3m 12s', by: 'nl' });
   DOCS.credit.forEach(function (d) { if (['d21', 'd22', 'd23', 'd24'].indexOf(d.id) !== -1) d.status = 'Review'; });
+  /* the upload whose 4 documents still wait for chunk review */
+  HIST.splice(1, 0, { id: 'JOB-1286', name: 'Manual Upload · 4 documents', kind: 'ingest', trig: 'Manual Upload', st: 'Completed', n: 4, ok: 4, start: ago(300), dur: '1m 52s', by: 'nl', wait: 'chunks', docs: DOCS.credit.filter(function (d) { return ['d21', 'd22', 'd23', 'd24'].indexOf(d.id) !== -1; }).map(function (d) { return [d.name, 'Done']; }) });
 
   /* ---------- evaluation metrics per API: a run passes when every required metric meets its threshold ---------- */
   var METRICS = {

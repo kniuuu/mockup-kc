@@ -140,9 +140,11 @@
           return;
         }
         if (e.target.closest('[data-kccancel]')) {
-          U.confirm({ title: 'Cancel this result?', text: 'The result of the job is dropped. The graph stays at ' + k.ver + '.', ok: 'Cancel result', danger: true, fn: function () {
+          U.confirm({ title: 'Cancel this result?', text: 'The result of the job is dropped. The graph stays at ' + k.ver + '.' + (l === 'lex' ? ' The documents are cancelled; you can rerun them from their job.' : ''), ok: 'Cancel result', danger: true, fn: function () {
             var g = G(l); if (K.snap) { g.nodes.splice.apply(g.nodes, [0, g.nodes.length].concat(K.snap.nodes)); g.edges.splice.apply(g.edges, [0, g.edges.length].concat(K.snap.edges)); }
             if (K.applied && K.applied.length) K.ont = K.applied.concat(K.ont);
+            /* each document waiting on the lexical layer is cancelled in its latest indexing job */
+            if (l === 'lex') (K.docs || []).forEach(function (n) { var h = D.HIST.filter(function (j) { return (j.kb || 'credit') === k.id && j.wait === 'lex' && (j.docs || []).some(function (x) { return x[0] === n; }); })[0], d = (D.DOCS[k.id] || []).filter(function (y) { return y.name === n; })[0]; if (h && d) L.dropRun(d, h.id); });
             for (var i = D.CLOG.length - 1; i >= 0; i--) if (D.CLOG[i].layer === l && D.CLOG[i].v === 'Unpublished' && D.CLOG[i].obj !== 'Ontology') D.CLOG.splice(i, 1);
             K.chg = []; K.snap = null; K.docs = null; K.applied = null; K.st = 'published'; KC.sel = null; window.KCISSUES(); APP.refreshChrome(); U.toast('Result cancelled'); draw(); } });
           return;

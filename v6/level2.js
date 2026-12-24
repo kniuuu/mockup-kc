@@ -351,7 +351,13 @@
       D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Updated', obj: 'Document', target: o.name + ': Hết hiệu lực', v: 'Unpublished' });
     });
   }
-  var SAMPLES = { credit: [['Quyết định sửa đổi Điều 8 Quy định cấp tín dụng đối với KHDN.pdf', 420000], ['Mẫu tờ trình đề xuất hạn mức 2027.docx', 180000], ['Quy định cấp tín dụng đối với KHDN.pdf', 2400000], ['Biên bản họp Hội đồng tín dụng tháng 11.pdf', 310000], ['Bảng tính hạn mức.xlsx', 95000]] };
+  var SAMPLES = { credit: [['Quyết định sửa đổi Điều 8 Quy định cấp tín dụng đối với KHDN.pdf', 420000], ['Mẫu tờ trình đề xuất hạn mức 2027.docx', 180000], ['Quy định cấp tín dụng đối với KHDN.pdf', 2400000], ['Biên bản họp Hội đồng tín dụng tháng 11.pdf', 310000], ['Bảng tính hạn mức.xlsx', 95000], ['Biểu phí dịch vụ tín dụng KHDN.pdf', 1760 * 1024], ['Mẫu hợp đồng tín dụng hạn mức.pdf', 2100000], ['Câu hỏi thường gặp về thẩm định SME.pdf', 2300000], ['Quy định bảo lãnh ngân hàng.pdf', 900000]] };
+  /* a matching document that is in a running or queued job: the new file can replace it there */
+  function busyJob(k, d) { return D.JOBS.filter(function (j) { return (j.kb || 'credit') === k.id && j.docs.some(function (x) { return x[0] === d.name; }); })[0]; }
+  /* the finished ingest job whose chunks for this document still wait for review */
+  function pendJob(k, d) { return D.HIST.filter(function (j) { return (j.kb || 'credit') === k.id && j.kind === 'ingest' && jobFiles(k, j, false).some(function (f) { return f.name === d.name && f.wait === 'chunks'; }); })[0]; }
+  /* mock: the real check compares a hash of the content; here the same size counts as the same content */
+  function sameContent(f, d) { return /KB$/.test(d.size) && Math.round(f.size / 1024) === parseInt(d.size, 10); }
   function upload(k) {
     var files = [], sid = 0, pop = null;
     function kb(n) { return n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
@@ -361,13 +367,20 @@
       '<label class="upz" for="up-f" data-drop><span class="upz-i">' + I('upload') + '</span><span class="upz-t"><b class="sm">Drag and drop files here</b></span><span class="btn btn-sm">Choose files</span></label><input type="file" id="up-f" multiple class="sr" accept=".pdf,.docx,.jpg,.jpeg,.png">' +
       '<div data-up-list></div>',
       buttons: [{ label: 'Cancel' }, { label: 'Upload', cls: 'btn-p', fn: function () {
-        var ok = files.filter(function (x) { return !x.err; }); /* x.err is set by check() each time the list renders */
+        var ok = files.filter(function (x) { return !x.err && !(x.pend && x.mode === 'skip'); }); /* x.err is set by check() each time the list renders */
         if (!ok.length) { U.toast('Choose at least one valid file'); return false; }
         var miss = ok.filter(function (x) { return x.t && !x.to.length && !(x.dup && x.mode === 'ver'); })[0];
         if (miss) { U.toast('Select related documents for ' + miss.f.name); return false; }
         var ds = docs(k), names = [], ended = 0;
+        var repl = [];
         ok.forEach(function (x, i) {
           var base = x.f.name.replace(/\.[^.]+$/, '');
+          if (x.pend) { /* replace the unfinished version (still processing, queued or waiting for chunk review): same version number, the old job shows it as replaced */
+            var dp = x.dup; dp.status = 'Processing'; dp.updated = D.NOW.toISOString(); dp.by = D.ME; dp.repl = { from: x.pend.id }; repl.push(dp); names.push(dp.name);
+            if (x.pend.busy) { var bjd = x.pend.busy.docs.filter(function (y) { return y[0] === dp.name; })[0]; if (bjd) bjd[1] = 'Cancelled'; }
+            D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Uploaded', obj: 'Document', target: dp.name + ' · ' + dp.ver + ' (replaces the unfinished version)', v: 'Unpublished' });
+            return;
+          }
           if (x.dup && x.mode === 'ver') {
             var d = x.dup; d.ver = 'v' + ((parseInt(d.ver.replace(/\D/g, ''), 10) || 0) + 1); d.status = 'Processing'; d.updated = D.NOW.toISOString(); d.by = D.ME; names.push(d.name);
             D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Uploaded', obj: 'Document', target: d.name + ' · ' + d.ver, v: 'Unpublished' });
@@ -380,10 +393,11 @@
         k.docs = ds.length; k.fresh = false;
         D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Uploaded', obj: 'Document', target: ok.length + ' files', v: 'Unpublished' });
         var job = startJob(k, 'Manual Upload · ' + ok.length + ' document' + (ok.length > 1 ? 's' : ''), names, 'Manual Upload');
+        repl.forEach(function (d) { d.repl.to = job.id; var bj = D.JOBS.filter(function (y) { return y.id === d.repl.from; })[0]; if (bj) bj.docs.forEach(function (y) { if (y[0] === d.name) y[2] = 'Replaced by Job #' + job.id.replace('JOB-', ''); }); });
         U.toast(ok.length + ' files received for ' + k.name + '. Transformation Job #' + job.id + ' was created.' + (ended ? ' ' + ended + ' old document' + (ended > 1 ? 's' : '') + ' will expire when the Knowledge Base is published.' : ''), ['View progress', 'kb-' + k.id + '-construction']); APP.rerender();
       } }],
 
-      mount: function (sc) {
+      mount: function (sc, close) {
         var inp = sc.querySelector('#up-f'), drop = sc.querySelector('[data-drop]'), box = sc.querySelector('[data-up-list]'), go = sc.querySelector('.modal-f .btn-p');
         if (SAMPLES[k.id]) drop.insertAdjacentHTML('afterend', '<div class="xs faint upz-s">Mock: <button type="button" class="lnk upf-lb" data-upsample>add sample files</button></div>');
         var ai = '<span class="upd-ai" title="Suggested by AI. Check before you upload.">' + I('spark') + '</span>';
@@ -401,6 +415,7 @@
         function cfg(x) {
           if (x.err) return '<div class="xs upf-n" style="color:var(--err)">' + I('alert') + '<span>' + esc(x.err) + '</span></div>';
           if (x.scan) return '<div class="upf-c"><span class="xs faint upf-scan">' + I('spark') + 'Reading the document…</span></div>';
+          if (x.pend) return '<div class="upf-c"><label class="upd"><select class="sel sel-sm" data-umode="' + x.id + '" aria-label="Upload as"><option value="rep"' + (x.mode === 'rep' ? ' selected' : '') + '>Replace with this file</option><option value="skip"' + (x.mode === 'skip' ? ' selected' : '') + '>Keep the current one, skip this file</option></select></label><span class="xs faint upf-n">' + I('alert') + '<span>' + (x.ident ? (x.pend.busy ? 'Identical to the version processing' : 'Identical to the version waiting for review') : x.pend.busy ? 'Processing' : 'Waiting for chunk review') + (x.pend.id ? ' in Job #' + x.pend.id.replace('JOB-', '') : '') + ' · <button type="button" class="lnk upf-lb" data-upgo="' + (x.pend.id && (x.pend.busy || !x.ident) ? 'job-' + x.pend.id.replace('JOB-', '') : 'content') + '">' + (x.pend.busy ? 'View job' : x.ident ? 'Go to review' : 'View pending version') + '</button></span></span></div>';
           var nx = x.dup ? 'v' + ((parseInt(x.dup.ver.replace(/\D/g, ''), 10) || 0) + 1) : '';
           var dup = x.dup ? '<div class="upf-c"><label class="upd"><select class="sel sel-sm" data-umode="' + x.id + '" aria-label="Upload as"><option value="ver"' + (x.mode === 'ver' ? ' selected' : '') + '>New version (' + nx + ')</option><option value="new"' + (x.mode === 'new' ? ' selected' : '') + '>Upload as new document</option></select></label><span class="xs faint upf-n">' + I('alert') + '<span>Matches ' + esc(x.dup.name) + ' ' + esc(x.dup.ver) + '</span></span></div>' : '';
           if (x.dup && x.mode === 'ver') return dup;
@@ -414,24 +429,27 @@
           files.forEach(function (x) {
             var e = ext(x.f), lim = UPMB[e];
             x.err = !lim ? 'Unsupported format. Only PDF, DOCX, JPG, JPEG and PNG are accepted' : !x.f.size ? 'Empty file (0 KB)' : x.f.size > lim * 1048576 ? 'Exceeds ' + lim + ' MB per file (' + kb(x.f.size) + ')' : '';
+            if (!x.err && x.block) x.err = x.block;
             if (x.err) return;
             if (n + 1 > UPMAXN) { x.err = 'Exceeds ' + UPMAXN + ' files per upload; this file won\'t be uploaded'; return; }
             if (tot + x.f.size > UPMAXMB * 1048576) { x.err = 'Exceeds ' + UPMAXMB + ' MB per upload; this file won\'t be uploaded'; return; }
             n++; tot += x.f.size;
           });
-          return n;
+          return files.filter(function (x) { return !x.err && !x.scan && !(x.pend && x.mode === 'skip'); }).length;
         }
         function list() {
           closePop(); var nOk = check();
-          box.innerHTML = files.length ? '<div class="upl-h"><b class="sm">Selected documents (' + files.length + ')</b><button type="button" class="lnk upf-lb sm" data-upclr>Clear all</button></div><div class="upl">' + files.map(function (x, i) {
+          var pd = files.filter(function (x) { return x.pend && !x.err; }), nRep = pd.filter(function (x) { return x.mode === 'rep'; }).length, pj = pd.length && pd.every(function (x) { return x.pend.id === pd[0].pend.id; }) ? pd[0].pend.id : '';
+          var sum = pd.length > 1 ? '<div class="upl-sum">' + I('alert') + '<span class="sm grow">' + pd.length + ' files are not finished yet' + (pj ? ' in Job #' + pj.replace('JOB-', '') : ' (processing or waiting for review)') + '</span><button type="button" class="btn btn-sm" data-upall="rep">Replace all</button><button type="button" class="btn btn-sm" data-upall="skip">Skip all</button></div>' : '';
+          box.innerHTML = files.length ? sum + '<div class="upl-h"><b class="sm">Selected documents (' + files.length + ')</b><button type="button" class="lnk upf-lb sm" data-upclr>Clear all</button></div><div class="upl">' + files.map(function (x, i) {
             return '<div class="upf"><div class="upf-r"><span class="ftype">' + I('file') + '<b>' + esc(ext(x.f)) + '</b></span><span class="grow" style="min-width:0"><span class="trunc sm upf-nm">' + esc(x.f.name) + '</span><span class="xs faint">' + kb(x.f.size) + ' · ' + esc(ext(x.f)) + '</span></span><button type="button" class="btn btn-g btn-i btn-sm" data-uprm="' + i + '" aria-label="Remove ' + esc(x.f.name) + '">' + I('x') + '</button></div>' + cfg(x) + '</div>';
-          }).join('') + '</div>' : '';
+          }).join('') + '</div>' + (nRep ? '<div class="xs muted upl-rep">' + nRep + ' file' + (nRep > 1 ? 's' : '') + ' will replace the unfinished version</div>' : '') : '';
           go.textContent = nOk ? 'Upload (' + nOk + ')' : 'Upload';
         }
         function add(fs) {
           fs.forEach(function (f) {
             var x = { id: ++sid, f: f, scan: true, t: '', to: [], mode: 'ver' }; files.push(x);
-            setTimeout(function () { var s = suggestRel(k, f.name.replace(/\.[^.]+$/, '')); x.scan = false; x.dup = s.dup; x.t = s.t; x.to = s.to; x.art = s.art; x.aiT = !!s.t; x.aiD = !!s.to.length; if (sc.isConnected) list(); }, 700);
+            setTimeout(function () { var s = suggestRel(k, f.name.replace(/\.[^.]+$/, '')); x.scan = false; x.dup = s.dup; if (s.dup) { var bj = busyJob(k, s.dup); if (bj) x.pend = { id: bj.id, busy: bj }; else if (s.dup.status === 'Review') x.pend = pendJob(k, s.dup) || { id: '' }; if (x.pend) { x.ident = sameContent(f, s.dup); x.mode = 'rep'; } } x.t = s.t; x.to = s.to; x.art = s.art; x.aiT = !!s.t; x.aiD = !!s.to.length; if (sc.isConnected) list(); }, 700);
           });
           list();
         }
@@ -476,6 +494,8 @@
           if (pop && pop.el.contains(e.target)) return;
           if (e.target.closest('[data-upsample]')) { add(SAMPLES[k.id].map(function (s) { return { name: s[0], size: s[1] }; })); return; }
           if (e.target.closest('[data-upclr]')) { files = []; list(); return; }
+          if ((b = e.target.closest('[data-upall]'))) { files.forEach(function (x) { if (x.pend) x.mode = b.getAttribute('data-upall'); }); list(); return; }
+          if ((b = e.target.closest('[data-upgo]'))) { close(); location.hash = 'kb-' + k.id + '-' + b.getAttribute('data-upgo'); return; }
           if ((b = e.target.closest('[data-uprm]'))) { files.splice(+b.getAttribute('data-uprm'), 1); list(); return; }
           if ((b = e.target.closest('[data-rdx]'))) { e.preventDefault(); p = b.getAttribute('data-rdx').split(':'); var x = byId(p[0]); x.to = x.to.filter(function (y) { return y !== p[1]; }); x.aiD = false; list(); return; }
           if ((b = e.target.closest('[data-rdocs]'))) { if (pop && pop.x.id === +b.getAttribute('data-rdocs')) closePop(); else openPop(b, byId(b.getAttribute('data-rdocs'))); return; }
@@ -495,17 +515,38 @@
   /* ---------- jobs ---------- */
   /* job kinds (see KINDS): ingest › user reviews chunks › index (indexing ∥ lexical graph) › user reviews lexical graph;
      semantic runs when an ontology is applied; graph re-runs after instance edits. opt: { layer, edit } */
+  /* checked again on click: files whose document already has a newer job are left out; a cancelled document goes back to processing */
+  function fresh(k, j0, names) {
+    var ok = names.filter(function (n) { return !j0 || !newerJob(k, j0, n); });
+    if (ok.length < names.length) U.toast((names.length - ok.length) + ' file' + (names.length - ok.length > 1 ? 's' : '') + ' already in a newer job, not started again');
+    docs(k).forEach(function (d) { if (ok.indexOf(d.name) !== -1 && d.status === 'Cancelled') { d.status = 'Processing'; d.repl = null; } });
+    return ok;
+  }
+  /* rerun from a job: a file whose chunk or graph result was cancelled starts again from step 1 (new ingest job); the others keep the old job's type */
+  function redoRun(k, j0, names) {
+    names = fresh(k, j0, names); if (!names.length) return 0;
+    var gate = names.filter(function (n) { var d = docs(k).filter(function (y) { return y.name === n; })[0]; return d && (d.gx || []).indexOf(j0.id) !== -1; }), rest = names.filter(function (n) { return gate.indexOf(n) === -1; });
+    docs(k).forEach(function (d) { if (gate.indexOf(d.name) !== -1 && d.status !== 'Processing') { d.ver = 'v' + ((parseInt(String(d.ver).replace(/\D/g, ''), 10) || 0) + 1); d.status = 'Processing'; } });
+    function go(ns, kind) { if (ns.length) startJob(k, 'Rerun · ' + ns.length + ' document' + (ns.length > 1 ? 's' : ''), ns, 'Manual', kind, kind === j0.kind ? { layer: j0.layer } : null); }
+    go(rest, j0.kind); go(gate, 'ingest');
+    return names.length;
+  }
+  /* a chunk or graph result is cancelled: the document counts as cancelled in that job. A new document becomes Cancelled; a document with an earlier version keeps that version */
+  function dropRun(d, jid) {
+    d.gx = (d.gx || []).concat(jid); d.cstage = '';
+    var v = parseInt(String(d.ver).replace(/\D/g, ''), 10) || 1;
+    if (v > 1) { d.ver = 'v' + (v - 1); d.status = 'Published'; } else { d.status = 'Cancelled'; d.chunks = 0; }
+  }
   function startJob(k, name, names, trig, kind, opt) {
     var j = { id: 'JOB-' + (1290 + D.JOBS.length + D.HIST.length - 9), name: name, trig: trig, by: D.ME, start: D.NOW.toISOString(), prog: 0, kb: k.id, kind: kind || 'ingest', docs: names.map(function (n) { return [n, 'Queued']; }) };
     if (opt) { j.layer = opt.layer; j.edit = opt.edit; }
     D.JOBS.unshift(j); return j;
   }
   var STEPS = ['Queued', 'Parsing', 'Chunking', 'Extracting', 'Done'];
-  /* jobs of one KB run one at a time, first created first run; jobs of different KBs run in parallel. 0 = running, N = Nth in the queue */
-  function qPos(j) { var kb = j.kb || 'credit'; return D.JOBS.filter(function (x) { return (x.kb || 'credit') === kb; }).sort(function (a, b) { return new Date(a.start) - new Date(b.start) || (a.id < b.id ? -1 : 1); }).indexOf(j); }
+  /* jobs run in parallel, also jobs of the same KB */
   /* what happens when a job finishes: the next step waits for the user */
   function finish(j) {
-    var kid = j.kb || 'credit', names = j.docs.map(function (x) { return x[0]; }), n = names.length, G = D.KG;
+    var kid = j.kb || 'credit', names = j.docs.filter(function (x) { return x[1] !== 'Cancelled'; }).map(function (x) { return x[0]; }), n = names.length, G = D.KG;
     function each(fn) { (D.DOCS[kid] || []).forEach(function (d) { if (names.indexOf(d.name) !== -1) fn(d); }); }
     var noti = { id: Date.now(), at: D.NOW.toISOString(), type: 'processing', ic: 'ok', unread: true, kb: kid };
     if (j.kind === 'ingest') {
@@ -525,10 +566,9 @@
   }
   setInterval(function () {
     D.JOBS.slice().forEach(function (j) {
-      if (qPos(j) > 0) return;
       j.prog = Math.min(100, j.prog + 4);
       var n = j.docs.length;
-      j.docs.forEach(function (d, i) { var p = j.prog / 100 * n - i; d[1] = p >= 1 ? 'Done' : p > .66 ? 'Extracting' : p > .33 ? 'Chunking' : p > 0 ? 'Parsing' : 'Queued'; });
+      j.docs.forEach(function (d, i) { if (d[1] === 'Cancelled') return; var p = j.prog / 100 * n - i; d[1] = p >= 1 ? 'Done' : p > .66 ? 'Extracting' : p > .33 ? 'Chunking' : p > 0 ? 'Parsing' : 'Queued'; });
       if (j.prog >= 100) {
         D.JOBS.splice(D.JOBS.indexOf(j), 1);
         D.HIST.unshift({ id: j.id, kb: j.kb, name: j.name, kind: j.kind, layer: j.layer, edit: j.edit, wait: j.kind === 'ingest' ? 'chunks' : j.kind === 'index' ? 'lex' : j.layer || 'sem', st: 'Completed', n: n, ok: n, start: j.start, dur: Math.round(n * 0.8) + 'm ' + (10 + n * 7) % 60 + 's', by: j.by, docs: j.docs });
@@ -771,32 +811,51 @@
     var s = D.NODES.filter(function (x) { return x.id === e.s; })[0], o = D.NODES.filter(function (x) { return x.id === e.o; })[0], c = D.CHUNKS.filter(function (x) { return x.id === e.ch; })[0];
     return '<aside class="panel sticky"><div class="panel-h"><div class="grow"><div class="xs faint">Relationship</div><b>' + esc(s.n) + ' → ' + esc(e.r) + ' → ' + esc(o.n) + '</b></div></div><div class="panel-b" style="display:flex;flex-direction:column;gap:12px"><dl class="dl" style="grid-template-columns:110px 1fr"><dt>Confidence</dt><dd>' + U.pct(e.conf) + '</dd><dt>Source</dt><dd><a style="color:var(--accent-ink)" href="#kb-' + k.id + '-doc-' + e.doc + '">' + esc(docName(e.doc)) + '</a></dd></dl>' + (c ? '<blockquote style="margin:0;padding:10px 12px;background:var(--sunken);border-radius:8px" class="sm">' + esc(c.t) + '</blockquote>' : '') + (extra || '') + '</div></aside>';
   }
-  window.L2U.legend = legend; window.L2U.detail = detail; window.L2U.docName = docName; window.L2U.startJob = startJob; window.L2U.viewer = viewer; window.L2U.docCode = docCode; window.L2U.release = release; window.L2U.KINDS = KINDS;
+  window.L2U.legend = legend; window.L2U.detail = detail; window.L2U.docName = docName; window.L2U.startJob = startJob; window.L2U.viewer = viewer; window.L2U.docCode = docCode; window.L2U.release = release; window.L2U.KINDS = KINDS; window.L2U.pendJob = pendJob; window.L2U.dropRun = dropRun;
 
   /* ---------- Construction: processing runs (jobs) and the files in each run ---------- */
   var CTAB = 'running', CF = { q: '', st: '', from: '', to: '' }, CEXP = {};
   var CERR = ['Timed out while creating embeddings', 'OCR failed: blurry scan', 'File is corrupted', 'File is larger than 50 MB'];
-  var CST = { Queued: 'Queued to run', Review: 'Waiting for review', Completed: 'Completed', Failed: 'Failed', Partial: 'Partially failed', Cancelled: 'Cancelled', Running: 'Running' };
-  function trigOf(j) { var n = j.name.toLowerCase(); return n.indexOf('sync') !== -1 ? 'Sync' : n.indexOf('upload') !== -1 ? 'Upload' : n.indexOf('reprocess') !== -1 || n.indexOf('re-extract') !== -1 ? 'Reprocess' : j.trig || 'Manual'; }
+  var CST = { Review: 'Waiting for review', Completed: 'Completed', Failed: 'Failed', Partial: 'Partially failed', Cancelled: 'Cancelled', Running: 'Running' };
+  function trigOf(j) { var n = j.name.toLowerCase(); return n.indexOf('sync') !== -1 ? 'Sync' : n.indexOf('upload') !== -1 ? 'Upload' : n.indexOf('reprocess') !== -1 || n.indexOf('re-extract') !== -1 ? 'Manual' : j.trig || 'Manual'; }
   function jobFiles(k, j, running) {
     var ds = docs(k), list = j.docs || ds.slice(0, j.n).map(function (d, i) { return [d.name, i < j.ok ? 'Done' : j.st === 'Cancelled' ? 'Cancelled' : 'Failed']; });
     return list.map(function (x, i) {
       var d = ds.filter(function (y) { return y.name === x[0]; })[0], si = STEPS.indexOf(x[1]);
       var st = x[1] === 'Done' ? 'Completed' : x[1] === 'Failed' ? 'Failed' : x[1] === 'Cancelled' ? 'Cancelled' : x[1] === 'Queued' ? 'Queued' : 'Processing';
-      var f = { name: x[0], step: x[1], type: d ? d.type : 'PDF', chg: i % 3 === 1 ? 'Modified' : 'New', st: st, err: st === 'Failed' ? (j.note && list.length === 1 ? j.note.split(': ').pop() : CERR[i % CERR.length]) : '', prog: st === 'Completed' ? 100 : st === 'Failed' ? 35 + (i * 17) % 40 : si > 0 ? Math.round(si / 4 * 100) : 0, wait: '' };
+      var f = { name: x[0], step: x[1], type: d ? d.type : 'PDF', chg: i % 3 === 1 ? 'Modified' : 'New', st: st, err: st === 'Failed' ? (j.note && list.length === 1 ? j.note.split(': ').pop() : CERR[i % CERR.length]) : '', prog: st === 'Completed' ? 100 : st === 'Failed' ? 35 + (i * 17) % 40 : si > 0 ? Math.round(si / 4 * 100) : 0, wait: '', note: x[2] || '' };
       pipePct(j, f, d);
+      if (redo(f)) f.newer = newerJob(k, j, f.name);
       return f;
     });
+  }
+  /* a failed or cancelled file can run again from its job, unless a newer job of the KB already has the document */
+  function redo(f) { return f.st === 'Failed' || f.st === 'Cancelled' || f.ps === 'Cancelled'; }
+  function newerJob(k, j, name) {
+    return D.JOBS.concat(D.HIST).filter(function (y) { return y.id !== j.id && (y.kb || 'credit') === k.id && new Date(y.start) >= new Date(j.start) && (y.docs || []).some(function (x) { return x[0] === name; }); })[0] || null;
+  }
+  function canRedo(x, f) { return !x.running && redo(f) && !f.newer; }
+  function redoNames(x) { return x.fs.filter(function (f) { return canRedo(x, f); }).map(function (f) { return f.name; }); }
+  function redoBtn(f, attr, sm) { return '<button type="button" class="btn' + (sm ? ' btn-sm' : '') + '" ' + attr + '>' + I('refresh') + (f.st === 'Failed' ? 'Retry' : 'Run again') + '</button>'; }
+  function fnote(k, f) {
+    if (f.note) return '<div class="xs faint">' + esc(f.note) + '</div>';
+    return f.newer ? '<div class="xs faint">Re-run in <a class="lnk" href="#kb-' + k.id + '-job-' + f.newer.id.replace('JOB-', '') + '">Job #' + f.newer.id.replace('JOB-', '') + '</a></div>' : '';
   }
   /* progress over the whole 5-step pipeline: an ingest covers steps 1–3 (60%), then waits for chunk review; 100% only after step 5 */
   function pipePct(j, f, d) {
     var K = KINDS[j.kind] || KINDS.ingest; if (!K.run || f.st === 'Failed') return;
     var fr = f.prog / 100, p = (K.run[0] + fr * (K.run[1] - K.run[0])) / 5 * 100;
     if (j.kind === 'ingest' && f.st === 'Completed' && d) {
-      if (d.status === 'Review') { p = 60; f.wait = 'chunks'; }
+      if ((d.gx || []).indexOf(j.id) !== -1) { p = 60; f.ps = 'Cancelled'; }
+      else if (d.repl && d.repl.from === j.id) { p = 60; f.ps = 'Cancelled'; f.note = 'Replaced by Job #' + String(d.repl.to || '').replace('JOB-', ''); }
+      else if (d.status === 'Review') { p = 60; f.wait = 'chunks'; }
       else if (d.status === 'Cancelled') { p = 60; f.ps = 'Cancelled'; }
       else if (d.status === 'Processing' || d.cstage === 'running') { var nj = D.JOBS.filter(function (y) { return y.id === d.cjob; })[0]; p = 60 + (nj ? nj.prog : 0) * .4; f.ps = 'Processing'; }
       else p = 100;
+    }
+    if (j.kind === 'index' && f.st === 'Completed' && d) {
+      if ((d.gx || []).indexOf(j.id) !== -1) f.ps = 'Cancelled';
+      else if (j.wait === 'lex' && docWaits('lex', d.name)) f.wait = 'lex';
     }
     f.prog = Math.round(p);
   }
@@ -812,19 +871,19 @@
     var st = running ? 'Running' : j.st, prog = running ? j.prog : 100, K = KINDS[j.kind] || KINDS.ingest;
     if (K.run && fs.length) {
       prog = Math.round(fs.reduce(function (a, f) { return a + (f.st === 'Failed' || f.st === 'Cancelled' || f.ps === 'Cancelled' ? 0 : f.prog); }, 0) / fs.length);
-      if (fs.some(function (f) { return f.wait; })) st = 'Review';
+      if (!running && fs.some(function (f) { return f.wait; })) st = 'Review';
       else if (!running && j.st === 'Completed' && fs.some(function (f) { return f.ps === 'Processing'; })) st = 'Running';
+      else if (!running && fs.every(function (f) { return f.st === 'Cancelled' || f.ps === 'Cancelled'; })) st = 'Cancelled';
     }
-    var qp = running ? qPos(j) : 0; if (qp > 0) { st = 'Queued'; prog = 0; }
     var mins = running ? Math.max(1, Math.round((D.NOW - new Date(j.start)) / 60000)) + ' min' : j.dur;
-    return { j: j, fs: fs, done: done, failed: failed, st: st, prog: prog, dur: mins, trig: trigOf(j), running: running, qp: qp };
+    return { j: j, fs: fs, done: done, failed: failed, st: st, prog: prog, dur: mins, trig: trigOf(j), running: running };
   }
   function fileRows(k, x, ed) {
     return x.fs.map(function (f) {
       return '<div class="jf"><span class="ftype">' + I('file') + '<b>' + esc(f.type) + '</b></span><span class="jf-n trunc" title="' + esc(f.name) + '">' + esc(f.name) + '</span><span class="xs muted jf-c">' + f.chg + '</span>' +
         '<div class="bar ' + (f.st === 'Failed' ? 'err' : f.wait ? 'warn' : f.prog === 100 ? 'ok' : 'info') + ' jf-b"><i style="width:' + f.prog + '%"></i></div>' +
-        '<div class="jf-s">' + U.st(f.st) + (f.err ? '<div class="xs" style="color:var(--err)">' + esc(f.err) + '</div>' : '') + '</div>' +
-        '<div class="jf-a">' + (ed && f.st === 'Failed' ? '<button type="button" class="btn btn-sm" data-jretry="' + esc(f.name) + '">' + I('refresh') + 'Retry</button>' : '') + '</div></div>';
+        '<div class="jf-s">' + U.st(f.ps === 'Cancelled' ? 'Cancelled' : f.st) + fnote(k, f) + (f.err ? '<div class="xs" style="color:var(--err)">' + esc(f.err) + '</div>' : '') + '</div>' +
+        '<div class="jf-a">' + (ed && canRedo(x, f) ? redoBtn(f, 'data-jretry="' + esc(f.name) + '" data-jid="' + x.j.id + '"', true) : '') + '</div></div>';
     }).join('');
   }
   function construction(r) {
@@ -835,7 +894,7 @@
     var h = head('Construction', 'Each run parses, chunks and extracts knowledge from documents. Follow running jobs and review past runs.') +
       '<section class="panel"><div class="tabs" role="tablist" style="padding:0 18px"><button type="button" role="tab" data-ct="running" aria-selected="' + (CTAB === 'running') + '">Running <span class="cnt-chip" data-crn>' + L0.run.length + '</span></button><button type="button" role="tab" data-ct="history" aria-selected="' + (CTAB === 'history') + '">History <span class="cnt-chip" data-chn>' + L0.hist.length + '</span></button></div>' +
       '<div class="toolbar" style="padding:12px 18px"><label class="search"><span class="sr">Job ID</span>' + I('search') + '<input class="inp" id="cj-q" placeholder="Search by Job ID" value="' + esc(CF.q) + '"></label>' +
-      '<select class="sel" id="cj-st" aria-label="Status"><option value="">All statuses</option>' + ['Queued', 'Running', 'Completed', 'Partial', 'Failed', 'Cancelled'].map(function (s) { return '<option value="' + s + '"' + (CF.st === s ? ' selected' : '') + '>' + CST[s] + '</option>'; }).join('') + '</select>' +
+      '<select class="sel" id="cj-st" aria-label="Status"><option value="">All statuses</option>' + ['Running', 'Completed', 'Partial', 'Failed', 'Cancelled'].map(function (s) { return '<option value="' + s + '"' + (CF.st === s ? ' selected' : '') + '>' + CST[s] + '</option>'; }).join('') + '</select>' +
       '<div class="drange" role="group" aria-label="Run time"><span class="xs muted">Run time</span><input class="inp" type="date" id="cj-from" aria-label="Started from" value="' + CF.from + '"><span class="faint">–</span><input class="inp" type="date" id="cj-to" aria-label="Started to" value="' + CF.to + '"></div>' +
       '<button type="button" class="btn btn-g btn-sm" data-cjclear>Clear filters</button></div><div data-cbody></div></section>';
     return { html: h, mount: function (root) {
@@ -854,9 +913,9 @@
           return '<tr class="jrow click' + (open ? ' is-open' : '') + '" data-jgo="' + x.j.id.replace('JOB-', '') + '"><td style="white-space:nowrap"><button type="button" class="btn btn-g btn-i btn-sm" data-jx="' + x.j.id + '" aria-expanded="' + !!open + '" aria-label="Show files of ' + x.j.id + '">' + I(open ? 'chevd' : 'chevr') + '</button><a class="lnk mono" href="#kb-' + k.id + '-job-' + x.j.id.replace('JOB-', '') + '">#' + x.j.id.replace('JOB-', '') + '</a></td>' +
             '<td><div>' + (KINDS[x.j.kind] || KINDS.ingest).n + ' <span class="xs faint">· ' + x.trig + '</span></div><div class="xs faint trunc" style="max-width:240px">' + esc(x.j.name) + '</div></td>' +
             '<td><div class="bar ' + (x.st === 'Review' ? 'warn' : x.running || x.st === 'Running' ? 'info' : x.failed ? 'err' : 'ok') + '"><i style="width:' + x.prog + '%"></i></div></td>' +
-            '<td>' + U.st(x.st, CST[x.st]) + (x.qp ? '<div class="xs faint" style="margin-top:2px">Position ' + x.qp + ' in queue</div>' : '') + (x.failed ? '<div class="xs" style="color:var(--err);margin-top:2px">' + x.failed + ' file' + (x.failed > 1 ? 's' : '') + ' failed</div>' : '') + '</td>' +
+            '<td>' + U.st(x.st, CST[x.st]) + (x.failed ? '<div class="xs" style="color:var(--err);margin-top:2px">' + x.failed + ' file' + (x.failed > 1 ? 's' : '') + ' failed</div>' : '') + '</td>' +
             '<td class="tnum">' + x.done + ' / ' + x.fs.length + ' files</td><td class="tnum" style="white-space:nowrap"><div>' + window.UPF(x.j.start) + '</div><div class="xs faint">' + x.dur + '</div></td>' +
-            '<td class="act">' + (ed && x.running ? '<button type="button" class="btn btn-sm" data-jcancel="' + x.j.id + '">' + I('x') + 'Cancel</button>' : ed && x.failed ? '<button type="button" class="btn btn-sm" data-jrerun="' + x.j.id + '">' + I('refresh') + 'Rerun</button>' : '') + '</td></tr>' +
+            '<td class="act">' + (ed && x.running ? '<button type="button" class="btn btn-sm" data-jcancel="' + x.j.id + '">' + I('x') + 'Cancel</button>' : ed && redoNames(x).length ? '<button type="button" class="btn btn-sm" data-jrerun="' + x.j.id + '">' + I('refresh') + 'Rerun</button>' : '') + '</td></tr>' +
             (open ? '<tr class="jsub"><td colspan="7"><div class="jfiles">' + fileRows(k, x, ed) + '</div></td></tr>' : '');
         }).join('') + '</tbody></table></div>';
       }
@@ -864,15 +923,15 @@
       APP.every(function () { if (CTAB === 'running' && root.isConnected) draw(); }, 1500);
       root.querySelector('#cj-q').addEventListener('input', function (e) { CF.q = e.target.value; draw(); });
       [['#cj-st', 'st'], ['#cj-from', 'from'], ['#cj-to', 'to']].forEach(function (x) { root.querySelector(x[0]).onchange = function (e) { CF[x[1]] = e.target.value; draw(); }; });
-      function rerun(names, label, j0) { startJob(k, 'Rerun · ' + names.length + ' document' + (names.length > 1 ? 's' : ''), names, 'Manual', j0 && j0.kind, j0 && { layer: j0.layer }); CTAB = 'running'; U.toast(label); draw(); }
+      function rerun(names, label, j0) { if (!redoRun(k, j0, names)) return; CTAB = 'running'; U.toast(label); draw(); }
       function findRow(id) { var Ls = lists(), j = Ls.run.filter(function (x) { return x.id === id; })[0]; return j ? jobRow(k, j, D.JOBS.indexOf(j) !== -1) : jobRow(k, Ls.hist.filter(function (x) { return x.id === id; })[0], false); }
       root.addEventListener('click', function (e) {
         var b;
         if ((b = e.target.closest('[data-ct]'))) { CTAB = b.getAttribute('data-ct'); draw(); return; }
         if (e.target.closest('[data-cjclear]')) { CF = { q: '', st: '', from: '', to: '' }; APP.rerender(); return; }
         if ((b = e.target.closest('[data-jx]'))) { var id = b.getAttribute('data-jx'); CEXP[id] = !CEXP[id]; draw(); return; }
-        if ((b = e.target.closest('[data-jretry]'))) { rerun([b.getAttribute('data-jretry')], 'Retry started for 1 file'); return; }
-        if ((b = e.target.closest('[data-jrerun]'))) { var x = findRow(b.getAttribute('data-jrerun')), names = x.fs.filter(function (f) { return f.st === 'Failed'; }).map(function (f) { return f.name; }); rerun(names, 'Rerun started for ' + names.length + ' failed file' + (names.length > 1 ? 's' : ''), x.j); return; }
+        if ((b = e.target.closest('[data-jretry]'))) { rerun([b.getAttribute('data-jretry')], 'Started a new run for 1 file', findRow(b.getAttribute('data-jid')).j); return; }
+        if ((b = e.target.closest('[data-jrerun]'))) { var x = findRow(b.getAttribute('data-jrerun')), names = redoNames(x); rerun(names, 'Started a new run for ' + names.length + ' file' + (names.length > 1 ? 's' : ''), x.j); return; }
         if ((b = e.target.closest('[data-jcancel]'))) {
           var j = D.JOBS.filter(function (x) { return x.id === b.getAttribute('data-jcancel'); })[0];
           U.confirm({ title: 'Cancel job?', text: 'Documents already processed are kept. The others go back to their previous version.', ok: 'Cancel job', danger: true, fn: function () { if (D.JOBS.indexOf(j) < 0) return; D.JOBS.splice(D.JOBS.indexOf(j), 1); var ok = j.docs.filter(function (d) { return d[1] === 'Done'; }).length; D.HIST.unshift({ id: j.id, kb: j.kb, name: j.name, kind: j.kind, layer: j.layer, st: 'Cancelled', n: j.docs.length, ok: ok, start: j.start, dur: Math.max(1, Math.round((D.NOW - new Date(j.start)) / 60000)) + ' min', by: j.by, docs: j.docs.map(function (d) { return [d[0], d[1] === 'Done' ? 'Done' : 'Cancelled']; }) }); U.toast('Job cancelled'); draw(); } });
@@ -929,10 +988,10 @@
       }
       function head2(x) {
         hd.innerHTML = '<div class="page-h"><div><h1 style="font-size:19px">Job #' + x.j.id.replace('JOB-', '') + '</h1><p>' + esc(x.j.name) + '</p></div><div class="acts">' +
-          (ed && x.running ? '<button type="button" class="btn" data-jvcancel>' + I('x') + 'Cancel job</button>' : '') + (ed && x.failed && !x.running ? '<button type="button" class="btn btn-p" data-jvrerun>' + I('refresh') + 'Rerun ' + x.failed + ' failed file' + (x.failed > 1 ? 's' : '') + '</button>' : '') + '</div></div>' +
+          (ed && x.running ? '<button type="button" class="btn" data-jvcancel>' + I('x') + 'Cancel job</button>' : '') + (ed && redoNames(x).length ? '<button type="button" class="btn btn-p" data-jvrerun>' + I('refresh') + 'Run again · ' + redoNames(x).length + ' file' + (redoNames(x).length > 1 ? 's' : '') + '</button>' : '') + '</div></div>' +
           '<section class="panel jsum"><div><span class="xs faint">Job ID</span><b class="mono">' + x.j.id + '</b></div><div><span class="xs faint">Pipeline</span><b>' + (KINDS[x.j.kind] || KINDS.ingest).n + '</b><span class="xs faint">' + x.trig + '</span></div><div><span class="xs faint">Knowledge Base</span><b class="trunc">' + esc(k.name) + '</b></div><div><span class="xs faint">Start</span><b class="tnum">' + window.UPF(x.j.start) + '</b><span class="xs faint">' + esc(U.user(x.j.by).name) + ' · ' + x.dur + '</span></div>' +
           '<div class="jsum-p"><span class="xs faint">Progress</span><div class="row" style="gap:10px"><div class="bar ' + (x.st === 'Review' ? 'warn' : x.running || x.st === 'Running' ? 'info' : x.failed ? 'err' : 'ok') + ' grow"><i style="width:' + x.prog + '%"></i></div><b class="tnum sm">' + x.done + ' / ' + x.fs.length + ' files</b></div></div>' +
-          '<div><span class="xs faint">Status</span>' + U.st(x.st, CST[x.st]) + (x.qp ? '<span class="xs faint">Position ' + x.qp + ' in queue</span>' : '') + (x.failed ? '<span class="xs" style="color:var(--err)">' + x.failed + ' file' + (x.failed > 1 ? 's' : '') + ' failed</span>' : '') + '</div></section>' +
+          '<div><span class="xs faint">Status</span>' + U.st(x.st, CST[x.st]) + (x.failed ? '<span class="xs" style="color:var(--err)">' + x.failed + ' file' + (x.failed > 1 ? 's' : '') + ' failed</span>' : '') + '</div></section>' +
           (x.j.note ? '<div class="panel row" style="padding:10px 14px;background:var(--warn-soft);border-color:transparent;color:var(--warn)">' + I('alert') + '<span class="sm grow" style="color:var(--fg)">' + esc(x.j.note) + '</span></div>' : '');
       }
       function table(x, all) {
@@ -944,9 +1003,9 @@
           var f = y.f, pr = f.st === 'Failed' ? Math.round(y.pa.fr * 100) : f.prog;
           return '<tr class="click' + (JV.sel === y.i ? ' is-sel' : '') + '" data-jvf="' + y.i + '"><td><div class="row" style="gap:10px;flex-wrap:nowrap"><span class="ftype">' + I('file') + '<b>' + esc(f.type) + '</b></span><div style="min-width:0"><div class="trunc jvt-n" title="' + esc(f.name) + '">' + esc(f.name) + '</div><div class="xs faint mono">' + (y.d ? docCode(y.d) : '—') + '</div></div></div></td>' +
             '<td><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="bar ' + (f.st === 'Failed' ? 'err' : f.wait ? 'warn' : f.prog === 100 ? 'ok' : 'info') + ' grow"><i style="width:' + pr + '%"></i></div><span class="xs tnum muted">' + pr + '%</span></div></td>' +
-            '<td>' + (f.wait ? U.st('Review', 'Waiting for review') : U.st(f.ps || f.st)) + (f.err ? '<div class="xs trunc" style="color:var(--err);max-width:220px" title="' + esc(f.err) + '">' + esc(f.err) + '</div>' : '') + '</td>' +
+            '<td>' + (f.wait ? U.st('Review', 'Waiting for review') : U.st(f.ps || f.st)) + fnote(k, f) + (f.err ? '<div class="xs trunc" style="color:var(--err);max-width:220px" title="' + esc(f.err) + '">' + esc(f.err) + '</div>' : '') + '</td>' +
             '<td class="tnum jv-c" style="white-space:nowrap">' + (y.pa.s === 'wait' ? '<span class="faint">—</span>' : window.UPF(y.start)) + '</td><td class="tnum">' + (y.spent ? secs(y.spent) : '<span class="faint">—</span>') + '</td>' +
-            '<td class="act">' + (ed && f.st === 'Failed' && !x.running ? '<button type="button" class="btn btn-sm" data-jvretry="' + y.i + '">' + I('refresh') + 'Retry</button>' : '') + '</td></tr>';
+            '<td class="act">' + (ed && canRedo(x, f) ? redoBtn(f, 'data-jvretry="' + y.i + '"', true) : '') + '</td></tr>';
         }).join('') + '</tbody></table></div>' + (pages > 1 || list.length > 5 ? U.pager(list.length, JV.p, size, 'jv') : '');
       }
       function panel(x, all) {
@@ -980,8 +1039,8 @@
         /* the review button sits next to Open document, shown while the review is still open */
         var lay = pending(x, y), rv = !ed || !lay ? '' : (lay === 'chunks' ? '<button type="button" class="btn" data-jvdrop="' + lay + '">Cancel</button>' : '') + (lay === 'chunks' ? '<button type="button" class="btn btn-p" data-jvchunks>' + I('check') + 'Review chunks</button>' : '<button type="button" class="btn btn-p" data-jvgraph="' + lay + '">' + I('graph') + 'Review graph</button>');
         side.innerHTML = '<div class="jv-sh"><span class="ftype">' + I('file') + '<b>' + esc(f.type) + '</b></span><div class="grow" style="min-width:0"><b class="jv-sn">' + esc(f.name) + '</b><div class="xs faint">' + (y.d ? '<span class="mono">' + docCode(y.d) + '</span> · ' + esc(y.d.size) + ' · ' : '') + f.chg + '</div></div><button type="button" class="btn btn-g btn-i btn-sm" data-jvx aria-label="Close panel">' + I('x') + '</button></div>' +
-          '<div class="jv-sb"><div class="row" style="gap:8px;margin-bottom:10px"><h3 class="sub grow">Pipeline · ' + K.n + '</h3>' + U.st(f.st) + '</div>' + pnote + '<ol class="pp">' + steps + '</ol></div>' +
-          '<div class="jv-sf">' + (ed && f.st === 'Failed' && !x.running ? '<button type="button" class="btn" data-jvretry="' + y.i + '">' + I('refresh') + 'Retry</button>' : '') + '<span class="grow"></span>' + rv + (y.d ? '<a class="btn' + (rv ? '' : ' btn-p') + '" href="#' + kb + '-doc-' + y.d.id + '">Open document</a>' : '') + '</div>';
+          '<div class="jv-sb"><div class="row" style="gap:8px;margin-bottom:10px"><h3 class="sub grow">Pipeline · ' + K.n + '</h3>' + (f.wait ? U.st('Review', 'Waiting for review') : U.st(f.ps || f.st)) + '</div>' + pnote + '<ol class="pp">' + steps + '</ol></div>' +
+          '<div class="jv-sf">' + (ed && canRedo(x, f) ? redoBtn(f, 'data-jvretry="' + y.i + '"') : '') + '<span class="grow"></span>' + rv + (y.d ? '<a class="btn' + (rv ? '' : ' btn-p') + '" href="#' + kb + '-doc-' + y.d.id + '">Open document</a>' : '') + '</div>';
       }
       var last = '';
       function draw(force) {
@@ -994,14 +1053,14 @@
       }
       draw(true);
       APP.every(function () { if (root.isConnected) draw(); }, 1500);
-      function rerun(names) { var x1 = find(); startJob(k, 'Rerun · ' + names.length + ' document' + (names.length > 1 ? 's' : ''), names, 'Manual', x1.j.kind, { layer: x1.j.layer }); U.toast('Started a new run for ' + names.length + ' file' + (names.length > 1 ? 's' : '')); CTAB = 'running'; location.hash = 'kb-' + k.id + '-job-' + D.JOBS[0].id.replace('JOB-', ''); }
+      function rerun(names) { var x1 = find(), n = redoRun(k, x1.j, names); if (!n) return; names = names.slice(0, n); U.toast('Started a new run for ' + names.length + ' file' + (names.length > 1 ? 's' : '')); CTAB = 'running'; location.hash = 'kb-' + k.id + '-job-' + D.JOBS[0].id.replace('JOB-', ''); }
       root.querySelector('#jv-q').addEventListener('input', function (e) { JV.q = e.target.value; JV.p = 1; draw(); });
       root.querySelector('#jv-st').onchange = function (e) { JV.st = e.target.value; JV.p = 1; draw(); };
       root.addEventListener('click', function (e) {
         var b, x = find();
         if ((b = e.target.closest('[data-pg^="jv:"]'))) { e.stopPropagation(); JV.p = +b.getAttribute('data-pg').split(':')[1]; draw(); return; }
         if ((b = e.target.closest('[data-jvretry]'))) { rerun([x.fs[+b.getAttribute('data-jvretry')].name]); return; }
-        if (e.target.closest('[data-jvrerun]')) { rerun(x.fs.filter(function (f) { return f.st === 'Failed'; }).map(function (f) { return f.name; })); return; }
+        if (e.target.closest('[data-jvrerun]')) { rerun(redoNames(x)); return; }
         if (e.target.closest('[data-jvcancel]')) {
           U.confirm({ title: 'Cancel job?', text: 'Documents already processed are kept. The others go back to their previous version.', ok: 'Cancel job', danger: true, fn: function () { var j = x.j; if (D.JOBS.indexOf(j) < 0) return; D.JOBS.splice(D.JOBS.indexOf(j), 1); D.HIST.unshift({ id: j.id, kb: j.kb, name: j.name, kind: j.kind, layer: j.layer, st: 'Cancelled', n: j.docs.length, ok: j.docs.filter(function (d) { return d[1] === 'Done'; }).length, start: j.start, dur: Math.max(1, Math.round((D.NOW - new Date(j.start)) / 60000)) + ' min', by: j.by, docs: j.docs.map(function (d) { return [d[0], d[1] === 'Done' ? 'Done' : 'Cancelled']; }) }); U.toast('Job cancelled'); draw(true); } });
           return;
@@ -1010,8 +1069,9 @@
         var y = JV.sel != null && files(x).filter(function (z) { return z.i === JV.sel; })[0];
         if ((b = e.target.closest('[data-jvdrop]')) && y) {
           var dd = y.d;
-          U.confirm({ title: 'Cancel this result?', text: 'The chunks from this run are dropped and steps 4–5 do not run. Reprocess the document to start again.', ok: 'Cancel result', danger: true, fn: function () {
+          U.confirm({ title: 'Cancel this result?', text: 'The chunks from this run are dropped and steps 4–5 do not run. You can rerun the file from this job.', ok: 'Cancel result', danger: true, fn: function () {
             dd.status = 'Cancelled'; dd.chunks = 0; dd.cstage = '';
+            dropRun(dd, x.j.id);
             U.toast('Result cancelled'); APP.refreshChrome(); draw(true); } });
           return;
         }
