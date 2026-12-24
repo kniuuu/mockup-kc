@@ -767,6 +767,8 @@
 "Open Construction": "Mở Xây dựng tri thức",
 "Running indexing and lexical graph": "Đang chạy indexing và lexical graph",
 "Editing is paused until the job finishes.": "Tạm khóa chỉnh sửa cho tới khi job chạy xong.",
+"Chunks are view only until the lexical graph is approved.": "Chunk chỉ xem cho tới khi duyệt xong đồ thị văn bản.",
+"Chunks are approved and view only until the lexical graph is approved: you cannot edit, add, delete or reorder them.": "Chunk đã được duyệt và chỉ xem cho tới khi duyệt xong đồ thị văn bản: không sửa, thêm, xóa hoặc đổi vị trí chunk.",
 "Re-run finished": "Chạy lại xong",
 "is indexed and the lexical graph is updated ·": "đã được index và lexical graph đã cập nhật ·",
 "is in use until you confirm": "đang được dùng cho tới khi bạn xác nhận",

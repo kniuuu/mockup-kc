@@ -264,16 +264,18 @@
         el.addEventListener('click', function (e) { var b = e.target.closest('[data-cd]'); if (!b) return; ccPopClose(); CDOC = b.getAttribute('data-cd'); CSEL = null; PEDIT = null; CV = { q: '', i: 0, z: 100, p: 1 }; draw(); });
         CCPOP = el; el.querySelector('#ccp-q').focus();
       }
+      /* chunks are view only from Approve chunks (or Save & re-run) until the lexical graph is approved */
+      function locked(d) { return d.cstage === 'running' || d.cstage === 'ready' || D.KG.lex.st === 'review' && (D.KG.lex.docs || []).indexOf(d.name) !== -1; }
       /* ----- doc head, tabs, note and the version bar ----- */
       function frame(d) {
-        edit = L.canEdit(k) && d.cstage !== 'running';
+        edit = L.canEdit(k) && !locked(d);
         var pubV = d.ver, dr = CDR[d.id], ncl = D.CLOG.filter(function (c) { return c.v === 'Unpublished' && (c.kb || 'credit') === k.id && c.obj === 'Chunk' && (c.target || '').indexOf(d.name + ' · ') === 0; }).length, nch = Math.max(dr ? dr.log.length : d.draft ? 1 : 0, ncl);
-        var notes = { chunks: 'Chunks are what search and the APIs retrieve. Edit, add, delete or drag to reorder. Changes stay in a draft: save and re-run indexing and the lexical graph, then review the graph. Publish the Knowledge Base to create a new version.', ent: 'Entities and relationships extracted from this document. Correct them in Knowledge Correction.' };
+        var notes = { chunks: 'Chunks are what search and the APIs retrieve. Edit, add, delete or drag to reorder. Changes stay in a draft: save and re-run indexing and the lexical graph, then review the graph. Publish the Knowledge Base to create a new version.', lock: 'Chunks are approved and view only until the lexical graph is approved: you cannot edit, add, delete or reorder them.', ent: 'Entities and relationships extracted from this document. Correct them in Knowledge Correction.' };
         main.innerHTML = '<section class="panel cc-head"><div class="cc-hr"><span class="ftype lg">' + I('file') + '<b>' + esc(d.type) + '</b></span><div class="grow" style="min-width:0"><div class="row wrap" style="gap:8px"><button type="button" class="cc-sw" data-ccsw aria-haspopup="dialog" title="Switch document"><h2 class="cc-t">' + esc(d.name) + '</h2>' + I('chevd') + '</button><span class="ver">' + esc(d.ver) + '</span></div>' +
           '<div class="xs faint cc-meta"><span class="mono">' + L.docCode(d) + '</span><span>Source: ' + esc(d.src) + '</span><span>Updated by ' + esc(U.user(d.by).name) + ' · ' + window.UPF(d.updated) + '</span></div></div>' +
           '<div class="cc-st">' + (d.draft ? U.st('Draft', 'Draft') : d.status === 'Published' ? U.st('Published', pubV + ' In use') : U.st(d.status, d.status === 'Review' ? 'Review chunks' : d.status)) + '<a class="btn btn-sm" href="#kb-' + k.id + '-doc-' + d.id + '">' + I('ext') + 'Open document</a></div></div>' +
           '</section>' +
-          (d.chunks ? ('<div class="cc-note">' + I('alert') + '<span class="sm">' + notes[CT] + '</span></div>') + '<div data-ctab></div>' : '<div class="panel empty"><b>' + (d.status === 'Failed' ? 'Processing failed' : d.status === 'Cancelled' ? 'Processing cancelled' : 'Not processed yet') + '</b><span class="sm">' + (d.status === 'Failed' ? 'There is no content to check. Reprocess the document first.' : d.status === 'Cancelled' ? 'The result was cancelled. Reprocess the document to start again.' : 'Parsed content and chunks appear when processing finishes.') + '</span><a class="btn btn-sm" href="#kb-' + k.id + '-construction">Open Construction</a></div>') +
+          (d.chunks ? ('<div class="cc-note">' + I(locked(d) ? 'lock' : 'alert') + '<span class="sm">' + notes[locked(d) ? 'lock' : CT] + '</span></div>') + '<div data-ctab></div>' : '<div class="panel empty"><b>' + (d.status === 'Failed' ? 'Processing failed' : d.status === 'Cancelled' ? 'Processing cancelled' : 'Not processed yet') + '</b><span class="sm">' + (d.status === 'Failed' ? 'There is no content to check. Reprocess the document first.' : d.status === 'Cancelled' ? 'The result was cancelled. Reprocess the document to start again.' : 'Parsed content and chunks appear when processing finishes.') + '</span><a class="btn btn-sm" href="#kb-' + k.id + '-construction">Open Construction</a></div>') +
           (d.chunks ? bar(d, pubV, nch) : '');
         if (d.chunks) tab(d);
       }
@@ -284,7 +286,7 @@
         var ico, txt, btns = '';
         if (d.cstage === 'running') {
           ico = '<span class="ico-sq info">' + I('refresh') + '</span>';
-          txt = '<b>Running steps 4–5: indexing and lexical graph</b> · ' + (j ? j.id + ' · ' + j.prog + '%' : 'finishing') + ' · <span class="muted">Editing is paused until the job finishes.</span>';
+          txt = '<b>Running steps 4–5: indexing and lexical graph</b> · ' + (j ? j.id + ' · ' + j.prog + '%' : 'finishing') + ' · <span class="muted">Chunks are view only until the lexical graph is approved.</span>';
           btns = j ? '<a class="btn btn-sm" href="#kb-' + k.id + '-job-' + j.id.replace('JOB-', '') + '">' + I('ext') + 'Open job</a>' : '';
         } else if (d.cstage === 'ready') {
           ico = '<span class="ico-sq ok">' + I('check') + '</span>';
