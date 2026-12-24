@@ -145,6 +145,13 @@
       var lid = {}; g.nodes.forEach(function (n) { lid[n.id] = 1; });
       for (var i = g.edges.length - 1; i >= 0; i--) if (!lid[g.edges[i].s] || !lid[g.edges[i].o]) g.edges.splice(i, 1);
       KC.sel = null; if (ids[KC.doc]) KC.doc = '';
+      /* a cancelled graph review cancels the document in its latest index job (it leaves Sources unless an earlier version exists) */
+      var drop = L.dropRun || function (d) { d.cstage = ''; var v = parseInt(String(d.ver).replace(/\D/g, ''), 10) || 1; if (v > 1) { d.ver = 'v' + (v - 1); d.status = 'Published'; } else { d.status = 'Cancelled'; d.chunks = 0; } };
+      ds.forEach(function (d) {
+        if (!d.id) return;
+        var j = D.HIST.filter(function (h) { return h.kind === 'index' && (h.docs || []).some(function (x) { return x[0] === d.name; }); })[0];
+        drop(d, j ? j.id : '');
+      });
     }
     K.docs = (K.docs || []).filter(function (n) { return !names[n]; });
     if (!K.docs.length) { K.st = 'published'; K.chg = []; K.snap = null; K.docs = null; K.applied = null; }
