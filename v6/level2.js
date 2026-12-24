@@ -259,7 +259,7 @@
         var p = picked(), one = p.length === 1, tip = 'Select one document to use this action';
         function btn(key, icon, label, single, danger) { var off = single && !one; return '<span' + (off ? ' class="tipw" data-tip="' + (key === 'edit' ? 'Select one document to edit' : tip) + '" tabindex="0"' : '') + '><button type="button" class="btn btn-sm' + (danger ? ' btn-g btn-d' : '') + '" data-ba="' + key + '"' + (off ? ' disabled' : '') + '>' + I(icon) + label + '</button></span>'; }
         bulk.hidden = !p.length;
-        bulk.innerHTML = '<b class="sm">' + p.length + ' selected</b>' + (ed ? btn('edit', 'edit', 'Edit', true) : '') + btn('history', 'clock', 'View history', true) + btn('share', 'share', 'Share', true) + (ed ? btn('reprocess', 'refresh', 'Reprocess') + btn('remove', 'trash', 'Remove from KB', false, true) : '') + '<span class="grow"></span><button type="button" class="btn btn-g btn-sm" data-ba="none">Clear selection</button>';
+        bulk.innerHTML = '<b class="sm">' + p.length + ' selected</b>' + (ed ? btn('edit', 'edit', 'Edit', true) : '') + btn('history', 'clock', 'View history', true) + btn('share', 'share', 'Share', true) + (ed ? btn('remove', 'trash', 'Remove from KB', false, true) : '') + '<span class="grow"></span><button type="button" class="btn btn-g btn-sm" data-ba="none">Clear selection</button>';
       }
       function draw() {
         var list = filtered(), pg = PAGER.src || 1, size = 10; if ((pg - 1) * size >= list.length) pg = 1;
@@ -304,7 +304,6 @@
           if (a === 'edit') { if (window.CCDOC) window.CCDOC(d0.id); location.hash = 'kb-' + k.id + '-content'; return; }
           if (a === 'history') return go(d0, 'history');
           if (a === 'share') return KBACT.shareDoc(k, d0);
-          if (a === 'reprocess') { p.forEach(function (d) { d.status = 'Processing'; }); startJob(k, 'Reprocess · ' + p.length + ' document' + (p.length > 1 ? 's' : ''), p.map(function (d) { return d.name; }), 'Manual'); U.toast('Reprocessing ' + p.length + ' document' + (p.length > 1 ? 's' : '')); sel = {}; draw(); return; }
           if (a === 'remove') { U.confirm({ title: 'Remove ' + (p.length > 1 ? p.length + ' documents' : 'document') + '?', text: (p.length > 1 ? 'These documents' : '"' + esc(d0.name) + '"') + ' and the knowledge extracted from ' + (p.length > 1 ? 'them' : 'it') + ' will be removed when you publish the next version.', ok: 'Remove', danger: true, fn: function () { p.forEach(function (d) { ds.splice(ds.indexOf(d), 1); D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Removed', obj: 'Document', target: d.name, v: 'Unpublished' }); }); k.docs = ds.length; sel = {}; U.toast(p.length > 1 ? p.length + ' documents removed' : 'Document removed'); draw(); } }); return; }
         }
         if (e.target.closest('.dlink')) { e.preventDefault(); }
