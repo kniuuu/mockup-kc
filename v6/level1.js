@@ -816,7 +816,7 @@
   ];
   var FAQ = [
     ['Who can see a Knowledge Base I create?', 'Only you, until you share it. People you share a KB or a document with can edit or only view it, as you choose. Agents can only retrieve content. Manage people and agents in Access management.'],
-    ['Why is my document stuck in Processing?', 'Large or scanned files take longer. Check Construction › Running for its current step. Scanned PDFs without a text layer fail at extraction: use Retry on the file in its job to run OCR.'],
+    ['Why is my document stuck in Processing?', 'Large or scanned files take longer. Check Construction › Running for its current step. Scanned PDFs without a text layer fail and need OCR before reprocessing.'],
     ['What is the difference between a draft and a published version?', 'Edits to documents or knowledge are saved as a draft. Search, Q&A and APIs only use published versions, so your changes reach users when you publish.'],
     ['Can I restore an older version of a KB?', 'Yes. Open Versions, choose a version in the timeline and select Restore. ECP publishes it as a new version, so nothing is lost.'],
     ['What is the difference between Instance and Ontology?', 'Ontology defines the types (Entity Types, Relationship Types and their properties). Instances are the concrete entities and relationships extracted from your documents.'],
