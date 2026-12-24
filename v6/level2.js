@@ -3,8 +3,9 @@
   var D = window.ECP, U = window.UI, I = U.I, esc = U.esc;
   var PAGER = window.PAGER;
   /* Sources lists a document once its first processing reaches chunk review (or later); while the first run is
-     Processing / Queued / Failed it is tracked in Transformation Job only. Once listed it stays listed (reprocess, new version). */
-  var FIRST_RUN = { Processing: 1, Queued: 1, Failed: 1 };
+     Processing / Queued / Failed it is tracked in Transformation Job only. Once listed it stays listed (reprocess, new version),
+     except a new document whose first-run chunk result is cancelled: it leaves the list. */
+  var FIRST_RUN = { Processing: 1, Queued: 1, Failed: 1, Cancelled: 1 };
   function docs(k) { var a = D.DOCS[k.id] || (D.DOCS[k.id] = []); a.forEach(function (d) { if (!FIRST_RUN[d.status]) d.listed = true; }); return a; }
   /* Workspace member (no direct grant) of a Workspace KB: edits only when the workspace permission is Can edit */
   function canEdit(k) { return k.role === 'Owner' || k.role === 'Collaborator' || (k.role === 'Workspace' && k.genPerm === 'edit'); }
@@ -375,7 +376,7 @@
             D.CLOG.unshift({ at: D.NOW.toISOString(), by: D.ME, kb: k.id, act: 'Uploaded', obj: 'Document', target: d.name + ' · ' + d.ver, v: 'Unpublished' });
             return;
           }
-          var nd = { id: 'u' + Date.now() % 100000 + i, name: base, type: ext(x.f), pages: 1 + Math.round(x.f.size / 40000), src: 'Upload', status: 'Processing', ver: 'v1', updated: D.NOW.toISOString(), by: D.ME, chunks: 0, size: kb(x.f.size), active: true };
+          var nd = { id: 'u' + Date.now() % 100000 + i, name: base, type: ext(x.f), pages: 1 + Math.round(x.f.size / 40000), src: 'Upload', status: 'Processing', ver: 'v1', updated: D.NOW.toISOString(), by: D.ME, chunks: 0, size: kb(x.f.size), active: true, fresh: true };
           ds.unshift(nd); names.push(base);
           if (x.t) x.to.forEach(function (id) { ended += applyRel(k, nd, { t: x.t, to: id, art: x.t === 'amends' ? x.art : '' }); });
         });
@@ -514,7 +515,7 @@
       each(function (d) { if (d.status === 'Processing' || d.status === 'Queued' || d.status === 'Published') { d.status = 'Review'; d.chunks = d.chunks || 20 + d.pages * 6; } });
       noti.t = 'Chunks ready for review: ' + j.name; noti.d = 'Steps 1–3 finished. Review the chunks in Content & Chunks, then confirm to run indexing and the lexical graph.'; noti.go = 'content';
     } else if (j.kind === 'index') {
-      each(function (d) { if (d.cstage === 'running') d.cstage = j.edit ? 'ready' : ''; if (d.status === 'Processing') d.status = 'Published'; if (!j.edit && window.KCLEX) window.KCLEX(d); });
+      each(function (d) { if (d.cstage === 'running') d.cstage = j.edit ? 'ready' : ''; if (d.status === 'Processing') { d.status = 'Published'; delete d.fresh; } if (!j.edit && window.KCLEX) window.KCLEX(d); });
       G.lex.docs = (G.lex.st === 'review' && G.lex.docs ? G.lex.docs : []).concat(names.filter(function (x) { return !G.lex.docs || G.lex.docs.indexOf(x) === -1; })); G.lex.st = 'review';
       noti.t = 'Lexical graph ready for review'; noti.d = n + ' document' + (n > 1 ? 's' : '') + (j.edit ? ' re-indexed after a chunk edit' : ' indexed') + '. Review the Lexical layer in Knowledge Correction and approve it.'; noti.go = 'correction';
     } else {
@@ -1006,7 +1007,7 @@
         if ((b = e.target.closest('[data-jvdrop]')) && y) {
           var dd = y.d;
           U.confirm({ title: 'Cancel this result?', text: 'The chunks from this run are dropped and steps 4–5 do not run. Reprocess the document to start again.', ok: 'Cancel result', danger: true, fn: function () {
-            dd.status = 'Cancelled'; dd.chunks = 0; dd.cstage = '';
+            dd.status = 'Cancelled'; dd.chunks = 0; dd.cstage = ''; if (dd.fresh) dd.listed = false;
             U.toast('Result cancelled'); APP.refreshChrome(); draw(true); } });
           return;
         }
