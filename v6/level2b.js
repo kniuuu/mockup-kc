@@ -169,7 +169,7 @@
 
   /* =================== Quality › Content & Chunks =================== */
   /* CPUB/PPUB: published chunks / parse-result edits per document (the sample chunks by default); CDR: the open draft per document */
-  var CDOC = 'd1', CSEL = null, CT = 'parsed', CHQ = '', CPQ = '', CV = { q: '', i: 0, z: 100, p: 1 }, PEDIT = null;
+  var CDOC = 'd1', CSEL = null, CT = 'chunks', CLV = 'orig', CHQ = '', CPQ = '', CV = { q: '', i: 0, z: 100, p: 1 }, PEDIT = null;
   var CPUB = {}, PPUB = {}, CDR = {};
   var DPAGE_IDS = ['CH-001', 'CH-002', 'CH-003', 'CH-004', 'CH-005', 'CH-006', 'CH-007', 'CH-008'];
   /* the lexical graph of a re-run document was approved: its draft chunks become the working version (no version bump) */
@@ -264,17 +264,18 @@
         el.addEventListener('click', function (e) { var b = e.target.closest('[data-cd]'); if (!b) return; ccPopClose(); CDOC = b.getAttribute('data-cd'); CSEL = null; PEDIT = null; CV = { q: '', i: 0, z: 100, p: 1 }; draw(); });
         CCPOP = el; el.querySelector('#ccp-q').focus();
       }
+      /* chunks are view only from Approve chunks (or Save & re-run) until the lexical graph is approved */
+      function locked(d) { return d.cstage === 'running' || d.cstage === 'ready' || D.KG.lex.st === 'review' && (D.KG.lex.docs || []).indexOf(d.name) !== -1; }
       /* ----- doc head, tabs, note and the version bar ----- */
       function frame(d) {
-        edit = L.canEdit(k) && d.cstage !== 'running';
-        var ch = chunksOf(d);
+        edit = L.canEdit(k) && !locked(d);
         var pubV = d.ver, dr = CDR[d.id], ncl = D.CLOG.filter(function (c) { return c.v === 'Unpublished' && (c.kb || 'credit') === k.id && c.obj === 'Chunk' && (c.target || '').indexOf(d.name + ' · ') === 0; }).length, nch = Math.max(dr ? dr.log.length : d.draft ? 1 : 0, ncl);
-        var notes = { parsed: 'The parse result is the text read from the original file after OCR. It is view only. To change what search and the APIs use, edit the chunks.', chunks: 'Chunks are what search and the APIs retrieve. Edit, add, delete or drag to reorder. Changes stay in a draft: save and re-run indexing and the lexical graph, then review the graph. Publish the Knowledge Base to create a new version.', ent: 'Entities and relationships extracted from this document. Correct them in Knowledge Correction.' };
+        var notes = { chunks: 'Chunks are what search and the APIs retrieve. Edit, add, delete or drag to reorder. Changes stay in a draft: save and re-run indexing and the lexical graph, then review the graph. Publish the Knowledge Base to create a new version.', lock: 'Chunks are approved and view only until the lexical graph is approved: you cannot edit, add, delete or reorder them.', ent: 'Entities and relationships extracted from this document. Correct them in Knowledge Correction.' };
         main.innerHTML = '<section class="panel cc-head"><div class="cc-hr"><span class="ftype lg">' + I('file') + '<b>' + esc(d.type) + '</b></span><div class="grow" style="min-width:0"><div class="row wrap" style="gap:8px"><button type="button" class="cc-sw" data-ccsw aria-haspopup="dialog" title="Switch document"><h2 class="cc-t">' + esc(d.name) + '</h2>' + I('chevd') + '</button><span class="ver">' + esc(d.ver) + '</span></div>' +
           '<div class="xs faint cc-meta"><span class="mono">' + L.docCode(d) + '</span><span>Source: ' + esc(d.src) + '</span><span>Updated by ' + esc(U.user(d.by).name) + ' · ' + window.UPF(d.updated) + '</span></div></div>' +
           '<div class="cc-st">' + (d.draft ? U.st('Draft', 'Draft') : d.status === 'Published' ? U.st('Published', pubV + ' In use') : U.st(d.status, d.status === 'Review' ? 'Review chunks' : d.status)) + '<a class="btn btn-sm" href="#kb-' + k.id + '-doc-' + d.id + '">' + I('ext') + 'Open document</a></div></div>' +
-          '<div class="tabs" role="tablist">' + [['parsed', 'Parsed content', ''], ['chunks', 'Chunks', d.chunks ? ch.length : '']].map(function (t) { return '<button type="button" role="tab" data-ctb="' + t[0] + '" aria-selected="' + (CT === t[0]) + '">' + t[1] + (t[2] !== '' ? ' <span class="cnt-chip">' + t[2] + '</span>' : '') + '</button>'; }).join('') + '</div></section>' +
-          (d.chunks ? (CT === 'parsed' ? '' : '<div class="cc-note">' + I('alert') + '<span class="sm">' + notes[CT] + '</span></div>') + '<div data-ctab></div>' : '<div class="panel empty"><b>' + (d.status === 'Failed' ? 'Processing failed' : d.status === 'Cancelled' ? 'Processing cancelled' : 'Not processed yet') + '</b><span class="sm">' + (d.status === 'Failed' ? 'There is no content to check. Reprocess the document first.' : d.status === 'Cancelled' ? 'The result was cancelled. Reprocess the document to start again.' : 'Parsed content and chunks appear when processing finishes.') + '</span><a class="btn btn-sm" href="#kb-' + k.id + '-construction">Open Construction</a></div>') +
+          '</section>' +
+          (d.chunks ? ('<div class="cc-note">' + I(locked(d) ? 'lock' : 'alert') + '<span class="sm">' + notes[locked(d) ? 'lock' : CT] + '</span></div>') + '<div data-ctab></div>' : '<div class="panel empty"><b>' + (d.status === 'Failed' ? 'Processing failed' : d.status === 'Cancelled' ? 'Processing cancelled' : 'Not processed yet') + '</b><span class="sm">' + (d.status === 'Failed' ? 'There is no content to check. Reprocess the document first.' : d.status === 'Cancelled' ? 'The result was cancelled. Reprocess the document to start again.' : 'Parsed content and chunks appear when processing finishes.') + '</span><a class="btn btn-sm" href="#kb-' + k.id + '-construction">Open Construction</a></div>') +
           (d.chunks ? bar(d, pubV, nch) : '');
         if (d.chunks) tab(d);
       }
@@ -285,7 +286,7 @@
         var ico, txt, btns = '';
         if (d.cstage === 'running') {
           ico = '<span class="ico-sq info">' + I('refresh') + '</span>';
-          txt = '<b>Running steps 4–5: indexing and lexical graph</b> · ' + (j ? j.id + ' · ' + j.prog + '%' : 'finishing') + ' · <span class="muted">Editing is paused until the job finishes.</span>';
+          txt = '<b>Running steps 4–5: indexing and lexical graph</b> · ' + (j ? j.id + ' · ' + j.prog + '%' : 'finishing') + ' · <span class="muted">Chunks are view only until the lexical graph is approved.</span>';
           btns = j ? '<a class="btn btn-sm" href="#kb-' + k.id + '-job-' + j.id.replace('JOB-', '') + '">' + I('ext') + 'Open job</a>' : '';
         } else if (d.cstage === 'ready') {
           ico = '<span class="ico-sq ok">' + I('check') + '</span>';
@@ -309,17 +310,13 @@
       }
       function tab(d) {
         var host = main.querySelector('[data-ctab]');
-        if (CT === 'parsed') {
-          var bs = blocks(d), ne = bs.filter(function (b) { return b.ed; }).length;
-          host.innerHTML = '<div class="cc-2"><div data-ccv></div><section class="panel cc-pane"><div class="cc-ph"><b class="grow">OCR document' + (ne ? ' <span class="pill warn">Edited</span>' : '') + '</b><label class="search"><span class="sr">Search parse result</span>' + I('search') + '<input class="inp inp-sm" id="cc-pq" placeholder="Search" value="' + esc(CPQ) + '"></label></div><div class="cc-box ocr" data-pbox>' + pblocks(d, bs) + '</div></section></div>';
-          L.viewer(d, CV, host.querySelector('[data-ccv]'), { box: true, noSearch: true });
-          /* keep the header lines of Original document and OCR document level */
-          var ccv = host.querySelector('[data-ccv]'), ph = host.querySelector('.cc-ph');
-          new ResizeObserver(function () { var bar = ccv.querySelector('.dv-bar'); if (bar) ph.style.minHeight = bar.offsetHeight + 'px'; }).observe(ccv);
-        } else if (CT === 'chunks') {
-          host.innerHTML = '<div class="cc-2"><section class="panel cc-pane"><div class="cc-ph"><b class="grow">Parsed content</b><label class="search"><span class="sr">Search parsed content</span>' + I('search') + '<input class="inp inp-sm" id="cc-pq" placeholder="Search" value="' + esc(CPQ) + '"></label></div><div class="cc-box" data-sbox></div></section>' +
+        if (CT === 'chunks') {
+          /* left pane: parsed content (chunk segments) or the original document, switched in the pane header */
+          var lv = '<div class="seg seg-sm" role="group" aria-label="Content view">' + [['orig', 'Original document'], ['parsed', 'OCR content']].map(function (v) { return '<button type="button" data-ccl="' + v[0] + '" aria-pressed="' + (CLV === v[0]) + '">' + v[1] + '</button>'; }).join('') + '</div>';
+          host.innerHTML = '<div class="cc-2">' + (CLV === 'orig' ? '<div class="cc-lv" data-ccv></div>' : '<section class="panel cc-pane"><div class="cc-ph">' + lv + '<span class="grow"></span><label class="search"><span class="sr">Search OCR content</span>' + I('search') + '<input class="inp inp-sm" id="cc-pq" placeholder="Search" value="' + esc(CPQ) + '"></label></div><div class="cc-box" data-sbox></div></section>') +
             '<section class="panel cc-pane"><div class="cc-ph"><b class="grow">Chunks <span class="cnt-chip" data-ckn></span></b><label class="search"><span class="sr">Search chunks</span>' + I('search') + '<input class="inp inp-sm" id="cc-cq" placeholder="Chunk ID or content" value="' + esc(CHQ) + '"></label>' + '<button type="button" class="btn btn-g btn-i btn-sm" data-ckhist aria-label="Chunk change history" title="Change history">' + I('clock') + '</button>' + (edit ? '<button type="button" class="btn btn-sm" data-ckadd>' + I('plus') + 'Add chunk</button>' : '') + '</div><div class="cc-box cc-cards" data-cbox></div></section></div>';
-          segs(d); cards(d);
+          if (CLV === 'orig') L.viewer(d, CV, host.querySelector('[data-ccv]'), { box: true, noSearch: true, title: lv }); else segs(d);
+          cards(d);
         } else {
           var ns = D.NODES.filter(function (n) { return n.doc === d.id; }), es = D.EDGES.filter(function (e) { return e.doc === d.id; });
           if (!ns.length && !es.length) { host.innerHTML = '<div class="panel empty"><b>No entities extracted yet</b><span class="sm">Entities appear after enrichment finishes for this document.</span></div>'; return; }
@@ -459,13 +456,14 @@
       APP.every(function () { var d = cur(); if (!root.isConnected || !d || !d.cjob) return; var sig = d.id + d.status + d.cstage; if (SIG && sig !== SIG) { SIG = sig; draw(); return; } SIG = sig; var bb = main.querySelector('.cc-bar'); if (bb && d.cstage === 'running') bb.outerHTML = bar(d, d.ver, 0); }, 1500);
       root.addEventListener('input', function (e) {
         var id = e.target.id, d = cur(), pos = e.target.selectionStart;
-        if (id === 'cc-pq') { CPQ = e.target.value; if (CT === 'parsed') main.querySelector('[data-pbox]').innerHTML = pblocks(d, blocks(d)); else segs(d); }
+        if (id === 'cc-pq') { CPQ = e.target.value; segs(d); }
         if (id === 'cc-cq') { CHQ = e.target.value; cards(d); }
         if (id === 'cc-pq' || id === 'cc-cq') { var n = document.getElementById(id); n.focus(); n.setSelectionRange(pos, pos); }
       });
       root.addEventListener('click', function (e) {
         var b, d = cur();
         if ((b = e.target.closest('[data-ccsw]'))) return docPop(b);
+        if ((b = e.target.closest('[data-ccl]'))) { CLV = b.getAttribute('data-ccl'); tab(d); return; }
         if ((b = e.target.closest('[data-ctb]'))) { CT = b.getAttribute('data-ctb'); PEDIT = null; frame(d); return; }
         if (e.target.closest('[data-cccmp]')) return compareDlg(d);
         if (e.target.closest('[data-ccchg]')) return changesDlg(d);

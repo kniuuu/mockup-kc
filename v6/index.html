@@ -568,6 +568,7 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 2px; border-radi
 .cc-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .cc-head { padding: 0 18px; }
 .cc-hr { display: flex; gap: 12px; align-items: flex-start; padding: 16px 0 12px; }
+.cc-hr:last-child { padding-bottom: 16px; }
 .ftype.lg { width: 34px; height: 38px; }
 .cc-t { font-size: 16px; font-weight: 600; margin: 0; }
 .cc-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; }
@@ -595,6 +596,8 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 2px; border-radi
 .dv.is-box .dv-q { width: auto; flex: 1 1 120px; }
 /* view-only box (Content & Chunks): one row, page and zoom controls sit beside Download */
 .dv.is-box.no-q .dv-bar { flex-wrap: nowrap; } .dv.is-box.no-q .dv-bar > * { order: 0; } .dv.is-box.no-q .dv-bar > b, .dv.is-box.no-q .dv-bar .tnum { white-space: nowrap; }
+.cc-lv .dv-bar > .ftype { display: none; }
+@media (max-width: 1365px) { .cc-lv .dv.is-box.no-q .dv-bar { flex-wrap: wrap; row-gap: 6px; } .cc-lv .dv-bar > .grow { flex-basis: 100%; height: 0; } } /* Content & Chunks: file type is already in the doc head; room for the view switch */
 .pblk { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); }
 /* OCR document: the text read from the file, one continuous flow with page breaks */
 .cc-box.ocr { gap: 0; padding: 16px 20px; font-size: 13.5px; line-height: 1.7; color: var(--fg); }
