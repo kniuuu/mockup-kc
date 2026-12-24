@@ -515,6 +515,13 @@
   /* ---------- jobs ---------- */
   /* job kinds (see KINDS): ingest › user reviews chunks › index (indexing ∥ lexical graph) › user reviews lexical graph;
      semantic runs when an ontology is applied; graph re-runs after instance edits. opt: { layer, edit } */
+  /* checked again on click: files whose document already has a newer job are left out; a cancelled document goes back to processing */
+  function fresh(k, j0, names) {
+    var ok = names.filter(function (n) { return !j0 || !newerJob(k, j0, n); });
+    if (ok.length < names.length) U.toast((names.length - ok.length) + ' file' + (names.length - ok.length > 1 ? 's' : '') + ' already in a newer job, not started again');
+    docs(k).forEach(function (d) { if (ok.indexOf(d.name) !== -1 && d.status === 'Cancelled') { d.status = 'Processing'; d.repl = null; } });
+    return ok;
+  }
   function startJob(k, name, names, trig, kind, opt) {
     var j = { id: 'JOB-' + (1290 + D.JOBS.length + D.HIST.length - 9), name: name, trig: trig, by: D.ME, start: D.NOW.toISOString(), prog: 0, kb: k.id, kind: kind || 'ingest', docs: names.map(function (n) { return [n, 'Queued']; }) };
     if (opt) { j.layer = opt.layer; j.edit = opt.edit; }
@@ -789,7 +796,7 @@
     var s = D.NODES.filter(function (x) { return x.id === e.s; })[0], o = D.NODES.filter(function (x) { return x.id === e.o; })[0], c = D.CHUNKS.filter(function (x) { return x.id === e.ch; })[0];
     return '<aside class="panel sticky"><div class="panel-h"><div class="grow"><div class="xs faint">Relationship</div><b>' + esc(s.n) + ' → ' + esc(e.r) + ' → ' + esc(o.n) + '</b></div></div><div class="panel-b" style="display:flex;flex-direction:column;gap:12px"><dl class="dl" style="grid-template-columns:110px 1fr"><dt>Confidence</dt><dd>' + U.pct(e.conf) + '</dd><dt>Source</dt><dd><a style="color:var(--accent-ink)" href="#kb-' + k.id + '-doc-' + e.doc + '">' + esc(docName(e.doc)) + '</a></dd></dl>' + (c ? '<blockquote style="margin:0;padding:10px 12px;background:var(--sunken);border-radius:8px" class="sm">' + esc(c.t) + '</blockquote>' : '') + (extra || '') + '</div></aside>';
   }
-  window.L2U.legend = legend; window.L2U.detail = detail; window.L2U.docName = docName; window.L2U.startJob = startJob; window.L2U.viewer = viewer; window.L2U.docCode = docCode; window.L2U.release = release; window.L2U.KINDS = KINDS;
+  window.L2U.legend = legend; window.L2U.detail = detail; window.L2U.docName = docName; window.L2U.startJob = startJob; window.L2U.viewer = viewer; window.L2U.docCode = docCode; window.L2U.release = release; window.L2U.KINDS = KINDS; window.L2U.pendJob = pendJob;
 
   /* ---------- Construction: processing runs (jobs) and the files in each run ---------- */
   var CTAB = 'running', CF = { q: '', st: '', from: '', to: '' }, CEXP = {};
@@ -803,15 +810,29 @@
       var st = x[1] === 'Done' ? 'Completed' : x[1] === 'Failed' ? 'Failed' : x[1] === 'Cancelled' ? 'Cancelled' : x[1] === 'Queued' ? 'Queued' : 'Processing';
       var f = { name: x[0], step: x[1], type: d ? d.type : 'PDF', chg: i % 3 === 1 ? 'Modified' : 'New', st: st, err: st === 'Failed' ? (j.note && list.length === 1 ? j.note.split(': ').pop() : CERR[i % CERR.length]) : '', prog: st === 'Completed' ? 100 : st === 'Failed' ? 35 + (i * 17) % 40 : si > 0 ? Math.round(si / 4 * 100) : 0, wait: '', note: x[2] || '' };
       pipePct(j, f, d);
+      if (redo(f)) f.newer = newerJob(k, j, f.name);
       return f;
     });
+  }
+  /* a failed or cancelled file can run again from its job, unless a newer job of the KB already has the document */
+  function redo(f) { return f.st === 'Failed' || f.st === 'Cancelled' || f.ps === 'Cancelled'; }
+  function newerJob(k, j, name) {
+    return D.JOBS.concat(D.HIST).filter(function (y) { return y.id !== j.id && (y.kb || 'credit') === k.id && new Date(y.start) >= new Date(j.start) && (y.docs || []).some(function (x) { return x[0] === name; }); })[0] || null;
+  }
+  function canRedo(x, f) { return !x.running && redo(f) && !f.newer; }
+  function redoNames(x) { return x.fs.filter(function (f) { return canRedo(x, f); }).map(function (f) { return f.name; }); }
+  function redoBtn(f, attr, sm) { return '<button type="button" class="btn' + (sm ? ' btn-sm' : '') + '" ' + attr + '>' + I('refresh') + (f.st === 'Failed' ? 'Retry' : 'Run again') + '</button>'; }
+  function fnote(k, f) {
+    if (f.note) return '<div class="xs faint">' + esc(f.note) + '</div>';
+    return f.newer ? '<div class="xs faint">Re-run in <a class="lnk" href="#kb-' + k.id + '-job-' + f.newer.id.replace('JOB-', '') + '">Job #' + f.newer.id.replace('JOB-', '') + '</a></div>' : '';
   }
   /* progress over the whole 5-step pipeline: an ingest covers steps 1–3 (60%), then waits for chunk review; 100% only after step 5 */
   function pipePct(j, f, d) {
     var K = KINDS[j.kind] || KINDS.ingest; if (!K.run || f.st === 'Failed') return;
     var fr = f.prog / 100, p = (K.run[0] + fr * (K.run[1] - K.run[0])) / 5 * 100;
     if (j.kind === 'ingest' && f.st === 'Completed' && d) {
-      if (d.repl && d.repl.from === j.id) { p = 60; f.ps = 'Cancelled'; f.note = 'Replaced by Job #' + String(d.repl.to || '').replace('JOB-', ''); }
+      if ((d.gx || []).indexOf(j.id) !== -1) { p = 60; f.ps = 'Cancelled'; }
+      else if (d.repl && d.repl.from === j.id) { p = 60; f.ps = 'Cancelled'; f.note = 'Replaced by Job #' + String(d.repl.to || '').replace('JOB-', ''); }
       else if (d.status === 'Review') { p = 60; f.wait = 'chunks'; }
       else if (d.status === 'Cancelled') { p = 60; f.ps = 'Cancelled'; }
       else if (d.status === 'Processing' || d.cstage === 'running') { var nj = D.JOBS.filter(function (y) { return y.id === d.cjob; })[0]; p = 60 + (nj ? nj.prog : 0) * .4; f.ps = 'Processing'; }
@@ -841,8 +862,8 @@
     return x.fs.map(function (f) {
       return '<div class="jf"><span class="ftype">' + I('file') + '<b>' + esc(f.type) + '</b></span><span class="jf-n trunc" title="' + esc(f.name) + '">' + esc(f.name) + '</span><span class="xs muted jf-c">' + f.chg + '</span>' +
         '<div class="bar ' + (f.st === 'Failed' ? 'err' : f.wait ? 'warn' : f.prog === 100 ? 'ok' : 'info') + ' jf-b"><i style="width:' + f.prog + '%"></i></div>' +
-        '<div class="jf-s">' + U.st(f.ps === 'Cancelled' ? 'Cancelled' : f.st) + (f.note ? '<div class="xs faint">' + esc(f.note) + '</div>' : '') + (f.err ? '<div class="xs" style="color:var(--err)">' + esc(f.err) + '</div>' : '') + '</div>' +
-        '<div class="jf-a">' + (ed && f.st === 'Failed' ? '<button type="button" class="btn btn-sm" data-jretry="' + esc(f.name) + '">' + I('refresh') + 'Retry</button>' : '') + '</div></div>';
+        '<div class="jf-s">' + U.st(f.ps === 'Cancelled' ? 'Cancelled' : f.st) + fnote(k, f) + (f.err ? '<div class="xs" style="color:var(--err)">' + esc(f.err) + '</div>' : '') + '</div>' +
+        '<div class="jf-a">' + (ed && canRedo(x, f) ? redoBtn(f, 'data-jretry="' + esc(f.name) + '" data-jid="' + x.j.id + '"', true) : '') + '</div></div>';
     }).join('');
   }
   function construction(r) {
@@ -874,7 +895,7 @@
             '<td><div class="bar ' + (x.st === 'Review' ? 'warn' : x.running || x.st === 'Running' ? 'info' : x.failed ? 'err' : 'ok') + '"><i style="width:' + x.prog + '%"></i></div></td>' +
             '<td>' + U.st(x.st, CST[x.st]) + (x.failed ? '<div class="xs" style="color:var(--err);margin-top:2px">' + x.failed + ' file' + (x.failed > 1 ? 's' : '') + ' failed</div>' : '') + '</td>' +
             '<td class="tnum">' + x.done + ' / ' + x.fs.length + ' files</td><td class="tnum" style="white-space:nowrap"><div>' + window.UPF(x.j.start) + '</div><div class="xs faint">' + x.dur + '</div></td>' +
-            '<td class="act">' + (ed && x.running ? '<button type="button" class="btn btn-sm" data-jcancel="' + x.j.id + '">' + I('x') + 'Cancel</button>' : ed && x.failed ? '<button type="button" class="btn btn-sm" data-jrerun="' + x.j.id + '">' + I('refresh') + 'Rerun</button>' : '') + '</td></tr>' +
+            '<td class="act">' + (ed && x.running ? '<button type="button" class="btn btn-sm" data-jcancel="' + x.j.id + '">' + I('x') + 'Cancel</button>' : ed && redoNames(x).length ? '<button type="button" class="btn btn-sm" data-jrerun="' + x.j.id + '">' + I('refresh') + 'Rerun</button>' : '') + '</td></tr>' +
             (open ? '<tr class="jsub"><td colspan="7"><div class="jfiles">' + fileRows(k, x, ed) + '</div></td></tr>' : '');
         }).join('') + '</tbody></table></div>';
       }
@@ -882,15 +903,15 @@
       APP.every(function () { if (CTAB === 'running' && root.isConnected) draw(); }, 1500);
       root.querySelector('#cj-q').addEventListener('input', function (e) { CF.q = e.target.value; draw(); });
       [['#cj-st', 'st'], ['#cj-from', 'from'], ['#cj-to', 'to']].forEach(function (x) { root.querySelector(x[0]).onchange = function (e) { CF[x[1]] = e.target.value; draw(); }; });
-      function rerun(names, label, j0) { startJob(k, 'Rerun · ' + names.length + ' document' + (names.length > 1 ? 's' : ''), names, 'Manual', j0 && j0.kind, j0 && { layer: j0.layer }); CTAB = 'running'; U.toast(label); draw(); }
+      function rerun(names, label, j0) { names = fresh(k, j0, names); if (!names.length) return; startJob(k, 'Rerun · ' + names.length + ' document' + (names.length > 1 ? 's' : ''), names, 'Manual', j0 && j0.kind, j0 && { layer: j0.layer }); CTAB = 'running'; U.toast(label); draw(); }
       function findRow(id) { var Ls = lists(), j = Ls.run.filter(function (x) { return x.id === id; })[0]; return j ? jobRow(k, j, D.JOBS.indexOf(j) !== -1) : jobRow(k, Ls.hist.filter(function (x) { return x.id === id; })[0], false); }
       root.addEventListener('click', function (e) {
         var b;
         if ((b = e.target.closest('[data-ct]'))) { CTAB = b.getAttribute('data-ct'); draw(); return; }
         if (e.target.closest('[data-cjclear]')) { CF = { q: '', st: '', from: '', to: '' }; APP.rerender(); return; }
         if ((b = e.target.closest('[data-jx]'))) { var id = b.getAttribute('data-jx'); CEXP[id] = !CEXP[id]; draw(); return; }
-        if ((b = e.target.closest('[data-jretry]'))) { rerun([b.getAttribute('data-jretry')], 'Retry started for 1 file'); return; }
-        if ((b = e.target.closest('[data-jrerun]'))) { var x = findRow(b.getAttribute('data-jrerun')), names = x.fs.filter(function (f) { return f.st === 'Failed'; }).map(function (f) { return f.name; }); rerun(names, 'Rerun started for ' + names.length + ' failed file' + (names.length > 1 ? 's' : ''), x.j); return; }
+        if ((b = e.target.closest('[data-jretry]'))) { rerun([b.getAttribute('data-jretry')], 'Started a new run for 1 file', findRow(b.getAttribute('data-jid')).j); return; }
+        if ((b = e.target.closest('[data-jrerun]'))) { var x = findRow(b.getAttribute('data-jrerun')), names = redoNames(x); rerun(names, 'Started a new run for ' + names.length + ' file' + (names.length > 1 ? 's' : ''), x.j); return; }
         if ((b = e.target.closest('[data-jcancel]'))) {
           var j = D.JOBS.filter(function (x) { return x.id === b.getAttribute('data-jcancel'); })[0];
           U.confirm({ title: 'Cancel job?', text: 'Documents already processed are kept. The others go back to their previous version.', ok: 'Cancel job', danger: true, fn: function () { if (D.JOBS.indexOf(j) < 0) return; D.JOBS.splice(D.JOBS.indexOf(j), 1); var ok = j.docs.filter(function (d) { return d[1] === 'Done'; }).length; D.HIST.unshift({ id: j.id, kb: j.kb, name: j.name, kind: j.kind, layer: j.layer, st: 'Cancelled', n: j.docs.length, ok: ok, start: j.start, dur: Math.max(1, Math.round((D.NOW - new Date(j.start)) / 60000)) + ' min', by: j.by, docs: j.docs.map(function (d) { return [d[0], d[1] === 'Done' ? 'Done' : 'Cancelled']; }) }); U.toast('Job cancelled'); draw(); } });
@@ -947,7 +968,7 @@
       }
       function head2(x) {
         hd.innerHTML = '<div class="page-h"><div><h1 style="font-size:19px">Job #' + x.j.id.replace('JOB-', '') + '</h1><p>' + esc(x.j.name) + '</p></div><div class="acts">' +
-          (ed && x.running ? '<button type="button" class="btn" data-jvcancel>' + I('x') + 'Cancel job</button>' : '') + (ed && x.failed && !x.running ? '<button type="button" class="btn btn-p" data-jvrerun>' + I('refresh') + 'Rerun ' + x.failed + ' failed file' + (x.failed > 1 ? 's' : '') + '</button>' : '') + '</div></div>' +
+          (ed && x.running ? '<button type="button" class="btn" data-jvcancel>' + I('x') + 'Cancel job</button>' : '') + (ed && redoNames(x).length ? '<button type="button" class="btn btn-p" data-jvrerun>' + I('refresh') + 'Run again · ' + redoNames(x).length + ' file' + (redoNames(x).length > 1 ? 's' : '') + '</button>' : '') + '</div></div>' +
           '<section class="panel jsum"><div><span class="xs faint">Job ID</span><b class="mono">' + x.j.id + '</b></div><div><span class="xs faint">Pipeline</span><b>' + (KINDS[x.j.kind] || KINDS.ingest).n + '</b><span class="xs faint">' + x.trig + '</span></div><div><span class="xs faint">Knowledge Base</span><b class="trunc">' + esc(k.name) + '</b></div><div><span class="xs faint">Start</span><b class="tnum">' + window.UPF(x.j.start) + '</b><span class="xs faint">' + esc(U.user(x.j.by).name) + ' · ' + x.dur + '</span></div>' +
           '<div class="jsum-p"><span class="xs faint">Progress</span><div class="row" style="gap:10px"><div class="bar ' + (x.st === 'Review' ? 'warn' : x.running || x.st === 'Running' ? 'info' : x.failed ? 'err' : 'ok') + ' grow"><i style="width:' + x.prog + '%"></i></div><b class="tnum sm">' + x.done + ' / ' + x.fs.length + ' files</b></div></div>' +
           '<div><span class="xs faint">Status</span>' + U.st(x.st, CST[x.st]) + (x.failed ? '<span class="xs" style="color:var(--err)">' + x.failed + ' file' + (x.failed > 1 ? 's' : '') + ' failed</span>' : '') + '</div></section>' +
@@ -962,9 +983,9 @@
           var f = y.f, pr = f.st === 'Failed' ? Math.round(y.pa.fr * 100) : f.prog;
           return '<tr class="click' + (JV.sel === y.i ? ' is-sel' : '') + '" data-jvf="' + y.i + '"><td><div class="row" style="gap:10px;flex-wrap:nowrap"><span class="ftype">' + I('file') + '<b>' + esc(f.type) + '</b></span><div style="min-width:0"><div class="trunc jvt-n" title="' + esc(f.name) + '">' + esc(f.name) + '</div><div class="xs faint mono">' + (y.d ? docCode(y.d) : '—') + '</div></div></div></td>' +
             '<td><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="bar ' + (f.st === 'Failed' ? 'err' : f.wait ? 'warn' : f.prog === 100 ? 'ok' : 'info') + ' grow"><i style="width:' + pr + '%"></i></div><span class="xs tnum muted">' + pr + '%</span></div></td>' +
-            '<td>' + (f.wait ? U.st('Review', 'Waiting for review') : U.st(f.ps || f.st)) + (f.note ? '<div class="xs faint">' + esc(f.note) + '</div>' : '') + (f.err ? '<div class="xs trunc" style="color:var(--err);max-width:220px" title="' + esc(f.err) + '">' + esc(f.err) + '</div>' : '') + '</td>' +
+            '<td>' + (f.wait ? U.st('Review', 'Waiting for review') : U.st(f.ps || f.st)) + fnote(k, f) + (f.err ? '<div class="xs trunc" style="color:var(--err);max-width:220px" title="' + esc(f.err) + '">' + esc(f.err) + '</div>' : '') + '</td>' +
             '<td class="tnum jv-c" style="white-space:nowrap">' + (y.pa.s === 'wait' ? '<span class="faint">—</span>' : window.UPF(y.start)) + '</td><td class="tnum">' + (y.spent ? secs(y.spent) : '<span class="faint">—</span>') + '</td>' +
-            '<td class="act">' + (ed && f.st === 'Failed' && !x.running ? '<button type="button" class="btn btn-sm" data-jvretry="' + y.i + '">' + I('refresh') + 'Retry</button>' : '') + '</td></tr>';
+            '<td class="act">' + (ed && canRedo(x, f) ? redoBtn(f, 'data-jvretry="' + y.i + '"', true) : '') + '</td></tr>';
         }).join('') + '</tbody></table></div>' + (pages > 1 || list.length > 5 ? U.pager(list.length, JV.p, size, 'jv') : '');
       }
       function panel(x, all) {
@@ -999,7 +1020,7 @@
         var lay = pending(x, y), rv = !ed || !lay ? '' : (lay === 'chunks' ? '<button type="button" class="btn" data-jvdrop="' + lay + '">Cancel</button>' : '') + (lay === 'chunks' ? '<button type="button" class="btn btn-p" data-jvchunks>' + I('check') + 'Review chunks</button>' : '<button type="button" class="btn btn-p" data-jvgraph="' + lay + '">' + I('graph') + 'Review graph</button>');
         side.innerHTML = '<div class="jv-sh"><span class="ftype">' + I('file') + '<b>' + esc(f.type) + '</b></span><div class="grow" style="min-width:0"><b class="jv-sn">' + esc(f.name) + '</b><div class="xs faint">' + (y.d ? '<span class="mono">' + docCode(y.d) + '</span> · ' + esc(y.d.size) + ' · ' : '') + f.chg + '</div></div><button type="button" class="btn btn-g btn-i btn-sm" data-jvx aria-label="Close panel">' + I('x') + '</button></div>' +
           '<div class="jv-sb"><div class="row" style="gap:8px;margin-bottom:10px"><h3 class="sub grow">Pipeline · ' + K.n + '</h3>' + U.st(f.st) + '</div>' + pnote + '<ol class="pp">' + steps + '</ol></div>' +
-          '<div class="jv-sf">' + (ed && f.st === 'Failed' && !x.running ? '<button type="button" class="btn" data-jvretry="' + y.i + '">' + I('refresh') + 'Retry</button>' : '') + '<span class="grow"></span>' + rv + (y.d ? '<a class="btn' + (rv ? '' : ' btn-p') + '" href="#' + kb + '-doc-' + y.d.id + '">Open document</a>' : '') + '</div>';
+          '<div class="jv-sf">' + (ed && canRedo(x, f) ? redoBtn(f, 'data-jvretry="' + y.i + '"') : '') + '<span class="grow"></span>' + rv + (y.d ? '<a class="btn' + (rv ? '' : ' btn-p') + '" href="#' + kb + '-doc-' + y.d.id + '">Open document</a>' : '') + '</div>';
       }
       var last = '';
       function draw(force) {
@@ -1012,14 +1033,14 @@
       }
       draw(true);
       APP.every(function () { if (root.isConnected) draw(); }, 1500);
-      function rerun(names) { var x1 = find(); startJob(k, 'Rerun · ' + names.length + ' document' + (names.length > 1 ? 's' : ''), names, 'Manual', x1.j.kind, { layer: x1.j.layer }); U.toast('Started a new run for ' + names.length + ' file' + (names.length > 1 ? 's' : '')); CTAB = 'running'; location.hash = 'kb-' + k.id + '-job-' + D.JOBS[0].id.replace('JOB-', ''); }
+      function rerun(names) { var x1 = find(); names = fresh(k, x1.j, names); if (!names.length) return; startJob(k, 'Rerun · ' + names.length + ' document' + (names.length > 1 ? 's' : ''), names, 'Manual', x1.j.kind, { layer: x1.j.layer }); U.toast('Started a new run for ' + names.length + ' file' + (names.length > 1 ? 's' : '')); CTAB = 'running'; location.hash = 'kb-' + k.id + '-job-' + D.JOBS[0].id.replace('JOB-', ''); }
       root.querySelector('#jv-q').addEventListener('input', function (e) { JV.q = e.target.value; JV.p = 1; draw(); });
       root.querySelector('#jv-st').onchange = function (e) { JV.st = e.target.value; JV.p = 1; draw(); };
       root.addEventListener('click', function (e) {
         var b, x = find();
         if ((b = e.target.closest('[data-pg^="jv:"]'))) { e.stopPropagation(); JV.p = +b.getAttribute('data-pg').split(':')[1]; draw(); return; }
         if ((b = e.target.closest('[data-jvretry]'))) { rerun([x.fs[+b.getAttribute('data-jvretry')].name]); return; }
-        if (e.target.closest('[data-jvrerun]')) { rerun(x.fs.filter(function (f) { return f.st === 'Failed'; }).map(function (f) { return f.name; })); return; }
+        if (e.target.closest('[data-jvrerun]')) { rerun(redoNames(x)); return; }
         if (e.target.closest('[data-jvcancel]')) {
           U.confirm({ title: 'Cancel job?', text: 'Documents already processed are kept. The others go back to their previous version.', ok: 'Cancel job', danger: true, fn: function () { var j = x.j; if (D.JOBS.indexOf(j) < 0) return; D.JOBS.splice(D.JOBS.indexOf(j), 1); D.HIST.unshift({ id: j.id, kb: j.kb, name: j.name, kind: j.kind, layer: j.layer, st: 'Cancelled', n: j.docs.length, ok: j.docs.filter(function (d) { return d[1] === 'Done'; }).length, start: j.start, dur: Math.max(1, Math.round((D.NOW - new Date(j.start)) / 60000)) + ' min', by: j.by, docs: j.docs.map(function (d) { return [d[0], d[1] === 'Done' ? 'Done' : 'Cancelled']; }) }); U.toast('Job cancelled'); draw(true); } });
           return;
@@ -1028,8 +1049,9 @@
         var y = JV.sel != null && files(x).filter(function (z) { return z.i === JV.sel; })[0];
         if ((b = e.target.closest('[data-jvdrop]')) && y) {
           var dd = y.d;
-          U.confirm({ title: 'Cancel this result?', text: 'The chunks from this run are dropped and steps 4–5 do not run. Reprocess the document to start again.', ok: 'Cancel result', danger: true, fn: function () {
+          U.confirm({ title: 'Cancel this result?', text: 'The chunks from this run are dropped and steps 4–5 do not run. You can rerun the file from this job.', ok: 'Cancel result', danger: true, fn: function () {
             dd.status = 'Cancelled'; dd.chunks = 0; dd.cstage = '';
+            dd.gx = (dd.gx || []).concat(x.j.id);
             U.toast('Result cancelled'); APP.refreshChrome(); draw(true); } });
           return;
         }

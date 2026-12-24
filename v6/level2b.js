@@ -274,7 +274,7 @@
           '<div class="xs faint cc-meta"><span class="mono">' + L.docCode(d) + '</span><span>Source: ' + esc(d.src) + '</span><span>Updated by ' + esc(U.user(d.by).name) + ' · ' + window.UPF(d.updated) + '</span></div></div>' +
           '<div class="cc-st">' + (d.draft ? U.st('Draft', 'Draft') : d.status === 'Published' ? U.st('Published', pubV + ' In use') : U.st(d.status, d.status === 'Review' ? 'Review chunks' : d.status)) + '<a class="btn btn-sm" href="#kb-' + k.id + '-doc-' + d.id + '">' + I('ext') + 'Open document</a></div></div>' +
           '<div class="tabs" role="tablist">' + [['parsed', 'Parsed content', ''], ['chunks', 'Chunks', d.chunks ? ch.length : '']].map(function (t) { return '<button type="button" role="tab" data-ctb="' + t[0] + '" aria-selected="' + (CT === t[0]) + '">' + t[1] + (t[2] !== '' ? ' <span class="cnt-chip">' + t[2] + '</span>' : '') + '</button>'; }).join('') + '</div></section>' +
-          (d.chunks ? (CT === 'parsed' ? '' : '<div class="cc-note">' + I('alert') + '<span class="sm">' + notes[CT] + '</span></div>') + '<div data-ctab></div>' : '<div class="panel empty"><b>' + (d.status === 'Failed' ? 'Processing failed' : d.status === 'Cancelled' ? 'Processing cancelled' : 'Not processed yet') + '</b><span class="sm">' + (d.status === 'Failed' ? 'There is no content to check. Reprocess the document first.' : d.status === 'Cancelled' ? 'The result was cancelled. Reprocess the document to start again.' : 'Parsed content and chunks appear when processing finishes.') + '</span><a class="btn btn-sm" href="#kb-' + k.id + '-construction">Open Construction</a></div>') +
+          (d.chunks ? (CT === 'parsed' ? '' : '<div class="cc-note">' + I('alert') + '<span class="sm">' + notes[CT] + '</span></div>') + '<div data-ctab></div>' : '<div class="panel empty"><b>' + (d.status === 'Failed' ? 'Processing failed' : d.status === 'Cancelled' ? 'Processing cancelled' : 'Not processed yet') + '</b><span class="sm">' + (d.status === 'Failed' ? 'There is no content to check. Reprocess the document first.' : d.status === 'Cancelled' ? 'The result was cancelled. You can rerun the file from its job in Construction.' : 'Parsed content and chunks appear when processing finishes.') + '</span><a class="btn btn-sm" href="#kb-' + k.id + '-construction">Open Construction</a></div>') +
           (d.chunks ? bar(d, pubV, nch) : '');
         if (d.chunks) tab(d);
       }
@@ -497,7 +497,7 @@
         }
         if (e.target.closest('[data-cclex]')) { window.KCDOC(d.id, 'lex'); location.hash = 'kb-' + k.id + '-correction'; return; }
         if (e.target.closest('[data-cccancel]')) {
-          U.confirm({ title: 'Cancel this result?', text: 'The chunks from this processing run are dropped and the document is not indexed. Reprocess the document to start again.', ok: 'Cancel result', danger: true, fn: function () { delete CDR[d.id]; d.status = 'Cancelled'; d.chunks = 0; d.cstage = ''; CSEL = null; U.toast('Result cancelled'); APP.refreshChrome(); draw(); } });
+          U.confirm({ title: 'Cancel this result?', text: 'The chunks from this processing run are dropped and the document is not indexed. You can rerun the file from its job in Construction.', ok: 'Cancel result', danger: true, fn: function () { var pj = L.pendJob(k, d); if (pj) d.gx = (d.gx || []).concat(pj.id); delete CDR[d.id]; d.status = 'Cancelled'; d.chunks = 0; d.cstage = ''; CSEL = null; U.toast('Result cancelled'); APP.refreshChrome(); draw(); } });
           return;
         }
         if (e.target.closest('[data-ccconf]')) {
