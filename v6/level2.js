@@ -14,7 +14,7 @@
   window.L2U = { unpub: unpub, upload: function (k) { upload(k); }, docs: docs, canEdit: canEdit, head: head, srcFilter: function (st) { SF.q = SF.st = SF.by = SF.from = SF.to = ''; SF.proc = st; PAGER.src = 1; }, cTab: function (t) { CTAB = t; } };
 
   /* ---------- publish (header action): every unpublished change with its diff, then the release note ---------- */
-  var PBI = { Relationship: 'link', Document: 'file', Chunk: 'layers', Entity: 'graph', Metadata: 'tag', Ontology: 'branch', Chunks: 'layers', Version: 'cal' };
+  var PBI = { 'Document link': 'link', Relationship: 'link', Document: 'file', Chunk: 'layers', Entity: 'graph', Metadata: 'tag', Ontology: 'branch', Chunks: 'layers', Version: 'cal' };
   var PBCAT = [['all', 'All'], ['mod', 'Edited'], ['add', 'Added'], ['del', 'Deleted'], ['up', 'Uploads']];
   function pbCat(c) { return c.act === 'Uploaded' ? 'up' : c.act === 'Added' ? 'add' : c.act === 'Deleted' || c.act === 'Removed' ? 'del' : 'mod'; }
   function pbSt(c) { var t = pbCat(c); return t === 'up' || t === 'add' ? 'Added' : t === 'del' ? 'Deleted' : 'Modified'; }
@@ -71,6 +71,7 @@
   /* ----- document-centric grouping: each change belongs to its source document, or to the standalone group ----- */
   function pbDocOf(k, c) {
     var names = docs(k).map(function (d) { return d.name; }), t = c.target || '', first = t.split(' · ')[0];
+    if (c.kbm) return KBMETA;
     if (c.doc) return c.doc;
     if (c.obj === 'Document') return t;
     if (/^(Lexical|Semantic) graph of /.test(t)) return t.replace(/^(Lexical|Semantic) graph of /, '');
@@ -80,10 +81,13 @@
     if (sd) return sd[2] || sd[1];
     return '';
   }
+  /* KB-level metadata changes form their own group, listed first */
+  var KBMETA = 'Knowledge Base metadata';
   function pbGroups(k, ch) {
     var by = {}, out = [];
     ch.forEach(function (c) { var d = pbDocOf(k, c); if (!by[d]) { by[d] = { key: 'g' + out.length, doc: d, items: [] }; out.push(by[d]); } by[d].items.push(c); });
-    return out.filter(function (g) { return g.doc; }).concat(out.filter(function (g) { return !g.doc; }));
+    out.forEach(function (g) { g.kbm = g.doc === KBMETA; });
+    return out.filter(function (g) { return g.kbm; }).concat(out.filter(function (g) { return g.doc && !g.kbm; }), out.filter(function (g) { return !g.doc; }));
   }
   /* changes shown under Document content: chunks, document text, metadata and uploads; the rest are Knowledge Graph objects */
   function pbIsText(c) { return c.obj === 'Document' || c.obj === 'Metadata' || (c.obj === 'Chunk' && !!c.diff && c.diff.kind === 'text'); }
@@ -102,11 +106,36 @@
         buttons: [{ label: 'Cancel' }, { label: 'Publish ' + next, cls: 'btn-p', fn: function (sc) { doPublish(sc.querySelector('#pb-n').value.trim() || 'Published ' + next + '.'); } }] });
       return;
     }
-    var from = first ? 'Draft' : k.ver, MAX = 500, G = pbGroups(k, ch);
+    var from = first ? 'Draft' : k.ver, MAX = 500, V = pbView(k, ch, from, next);
+    var note0 = ch.map(function (c) { return '• ' + (c.desc || c.obj + ' · ' + (c.title || c.target)); }).join('\n').slice(0, MAX);
+    U.modal({ wide: true, title: 'Publish Knowledge Base · ' + next, body:
+      '<div class="pbx">' + V.html +
+      '<label class="fld pbx-note"><span class="row"><span class="grow">' + I('msg') + ' Release note</span><span class="xs faint" data-pbc>' + note0.length + '/' + MAX + '</span></span><textarea class="ta" id="pb-n" maxlength="' + MAX + '" rows="3" placeholder="What changed?">' + esc(note0) + '</textarea></label></div>',
+      buttons: [{ label: 'Cancel' }, { label: 'Publish ' + next, cls: 'btn-p', fn: function (sc, close) {
+        var note = sc.querySelector('#pb-n').value.trim() || 'Published ' + ch.length + ' changes.';
+        U.confirm({ title: 'Publish ' + next + '?', text: 'Search, Q&amp;A and APIs switch to ' + next + ' right away.', ok: 'Publish ' + next, fn: function () { close(true); doPublish(note); } });
+        return false;
+      } }],
+      mount: function (sc) {
+        var mb = sc.querySelector('.pbx'), pub = sc.querySelector('.modal-f .btn-p');
+        pub.innerHTML = I('send') + esc(pub.textContent);
+        V.mount(mb);
+        mb.querySelector('#pb-n').addEventListener('input', function (e) { mb.querySelector('[data-pbc]').textContent = e.target.value.length + '/' + MAX; });
+      } });
+  };
+  /* review viewer shared by Publish and Compare versions: changes grouped by source document, text diff and Knowledge Graph objects.
+     o.vers(c) gives the version a change belongs to (Compare across several versions): each change is then diffed against the version before it. */
+  function pbView(k, ch, from, next, o) {
+    o = o || {};
+    var G = pbGroups(k, ch);
     var S = { tab: 'all', g: G[0].key, item: null, rt: 'text', mode: 'split', open: {}, kopen: {} };
     G.forEach(function (g) { S.open[g.key] = true; });
-    var ndoc = G.filter(function (g) { return g.doc; }).length;
-    var note0 = ch.map(function (c) { return '• ' + (c.desc || c.obj + ' · ' + (c.title || c.target)); }).join('\n').slice(0, MAX);
+    if (o.focus != null && ch[o.focus]) { var fc = ch[o.focus]; S.item = o.focus; S.g = G.filter(function (g) { return g.items.indexOf(fc) !== -1; })[0].key; S.rt = pbIsText(fc) ? 'text' : 'kg'; if (!pbIsText(fc)) S.kopen[o.focus] = true; }
+    var ndoc = G.filter(function (g) { return g.doc && !g.kbm; }).length;
+    function gico(g) { return g.kbm ? 'tag' : g.doc ? 'file' : 'graph'; }
+    function fr(c) { return o.vers ? o.prev(c) : from; }
+    function to(c) { return o.vers ? o.vers(c) : next; }
+    function vchip(c) { return o.vers ? '<span class="ver">' + o.vers(c) + '</span>' : ''; }
     function inTab(c) { return S.tab === 'all' || pbCat(c) === S.tab; }
     function grp() { return G.filter(function (g) { return g.key === S.g; })[0]; }
     function tabs() {
@@ -121,48 +150,40 @@
       if (!vis.length) return '<div class="empty sm"><b>No changes of this kind</b></div>';
       return vis.map(function (g) {
         var op = S.open[g.key], on = g.key === S.g;
-        return '<div class="pbg' + (on ? ' is-on' : '') + '"><div class="pbg-h" data-pbg="' + g.key + '"><button type="button" class="btn btn-g btn-i btn-sm" data-pbo="' + g.key + '" aria-expanded="' + !!op + '" aria-label="Show changes">' + I(op ? 'chevd' : 'chevr') + '</button><span class="ico-sq">' + I(g.doc ? 'file' : 'graph') + '</span><b class="grow">' + esc(g.doc || 'Standalone changes') + '</b><span class="cnt-chip">' + g.items.length + ' change' + (g.items.length > 1 ? 's' : '') + '</span></div>' +
+        return '<div class="pbg' + (on ? ' is-on' : '') + '"><div class="pbg-h" data-pbg="' + g.key + '"><button type="button" class="btn btn-g btn-i btn-sm" data-pbo="' + g.key + '" aria-expanded="' + !!op + '" aria-label="Show changes">' + I(op ? 'chevd' : 'chevr') + '</button><span class="ico-sq">' + I(gico(g)) + '</span><b class="grow">' + esc(g.doc || 'Standalone changes') + '</b><span class="cnt-chip">' + g.items.length + ' change' + (g.items.length > 1 ? 's' : '') + '</span></div>' +
           (op ? '<div class="pbg-l">' + g.items.filter(inTab).map(function (c) {
             var i = ch.indexOf(c);
-            return '<button type="button" class="pbg-it' + (S.item === i ? ' is-on' : '') + '" data-pbi="' + i + '"><span class="ico-sq">' + I(PBI[c.obj] || 'file') + '</span><span class="pbx-itb"><span class="pbx-itt"><b>' + esc(c.title || pbShort(c)) + '</b>' + badge(c) + '</span></span></button>';
+            return '<button type="button" class="pbg-it' + (S.item === i ? ' is-on' : '') + '" data-pbi="' + i + '"><span class="ico-sq">' + I(PBI[c.obj] || 'file') + '</span><span class="pbx-itb"><span class="pbx-itt"><b>' + esc(c.title || pbShort(c)) + '</b>' + vchip(c) + badge(c) + '</span></span></button>';
           }).join('') + '</div>' : '') + '</div>';
       }).join('');
     }
     /* right column: the selected document, its text diff and the Knowledge Graph objects it touches */
     function detail() {
       var g = grp(), txt = g.items.filter(pbIsText), kg = g.items.filter(function (c) { return !pbIsText(c); });
-      if (!g.doc) S.rt = 'kg'; else if (!txt.length && S.rt === 'text' && kg.length && S.item != null && !pbIsText(ch[S.item])) S.rt = 'kg';
+      if (g.kbm) S.rt = 'text'; else if (!g.doc) S.rt = 'kg'; else if (!txt.length && S.rt === 'text' && kg.length && S.item != null && !pbIsText(ch[S.item])) S.rt = 'kg';
       var hasMode = g.doc && S.rt === 'text' && txt.some(function (c) { return pbSt(c) === 'Modified'; });
-      var h = '<div class="pbx-rh"><span class="ico-sq">' + I(g.doc ? 'file' : 'graph') + '</span><div class="grow" style="min-width:0"><b class="trunc" style="display:block">' + esc(g.doc || 'Standalone changes') + '</b></div>' +
+      var h = '<div class="pbx-rh"><span class="ico-sq">' + I(gico(g)) + '</span><div class="grow" style="min-width:0"><b class="trunc" style="display:block">' + esc(g.doc || 'Standalone changes') + '</b></div>' +
         (hasMode ? '<div class="seg seg-sm" role="group" aria-label="Diff view"><button type="button" data-pbm="split" aria-pressed="' + (S.mode === 'split') + '">' + I('compare') + 'Split</button><button type="button" data-pbm="unified" aria-pressed="' + (S.mode === 'unified') + '">' + I('listv') + 'Unified</button></div>' : '') + '</div>' +
-        (g.doc ? '<div class="tabs pbr-tabs" role="tablist"><button type="button" role="tab" data-pbrt="text" aria-selected="' + (S.rt === 'text') + '">Document content</button><button type="button" role="tab" data-pbrt="kg" aria-selected="' + (S.rt === 'kg') + '">Knowledge Graph <span class="cnt-chip">' + kg.length + '</span></button></div>' : '');
+        (g.doc && !g.kbm ? '<div class="tabs pbr-tabs" role="tablist"><button type="button" role="tab" data-pbrt="text" aria-selected="' + (S.rt === 'text') + '">Document content</button><button type="button" role="tab" data-pbrt="kg" aria-selected="' + (S.rt === 'kg') + '">Knowledge Graph <span class="cnt-chip">' + kg.length + '</span></button></div>' : '');
       var body;
       if (S.rt === 'text') {
         body = txt.length ? txt.map(function (c) {
           var i = ch.indexOf(c), st = pbSt(c);
-          return '<section class="pbr-blk' + (S.item === i ? ' is-on' : '') + '" data-pbblk="' + i + '"><div class="pbr-bh"><span class="ico-sq">' + I(PBI[c.obj] || 'file') + '</span><b class="grow">' + esc(c.title || pbShort(c)) + '</b>' + badge(c) + '</div>' + pbBody(k, c, S.mode, from, next) + '</section>';
+          return '<section class="pbr-blk' + (S.item === i ? ' is-on' : '') + '" data-pbblk="' + i + '"><div class="pbr-bh"><span class="ico-sq">' + I(PBI[c.obj] || 'file') + '</span><b class="grow">' + esc(c.title || pbShort(c)) + '</b>' + vchip(c) + badge(c) + '</div>' + pbBody(k, c, S.mode, fr(c), to(c)) + '</section>';
         }).join('') : '<div class="pbd-fold">' + I('minus') + 'No content changes.</div>';
       } else {
         body = kg.length ? '<div class="pbk">' + kg.map(function (c) {
           var i = ch.indexOf(c), op = S.kopen[i], t = pbCat(c);
           return '<div class="pbk-it' + (op ? ' is-open' : '') + (S.item === i ? ' is-on' : '') + '" data-pbblk="' + i + '"><button type="button" class="pbk-h" data-pbk="' + i + '" aria-expanded="' + !!op + '"><span class="ico-sq is-' + (t === 'del' ? 'del' : t === 'mod' ? 'mod' : 'add') + '">' + I(PBI[c.obj] || 'graph') + '</span><span class="grow" style="min-width:0"><b>' + esc(c.title || pbShort(c)) + ' <span class="faint" style="font-weight:400">(' + c.obj + ')</span></b></span>' + badge(c) + I(op ? 'chevd' : 'chevr') + '</button>' +
-            (op ? '<div class="pbk-b">' + pbBody(k, c, 'split', from, next) + '</div>' : '') + '</div>';
+            (op ? '<div class="pbk-b">' + pbBody(k, c, 'split', fr(c), to(c)) + '</div>' : '') + '</div>';
         }).join('') + '</div>' : '<div class="pbd-fold">' + I('minus') + 'No graph changes.</div>';
       }
       return h + '<div class="pbx-rb" data-pbrb>' + body + '</div>';
     }
-    U.modal({ wide: true, title: 'Publish Knowledge Base · ' + next, body:
-      '<div class="pbx"><div class="pbx-bar">' + '<span class="grow sm"><b>' + ndoc + ' document' + (ndoc !== 1 ? 's' : '') + '</b> · <b>' + ch.length + ' change' + (ch.length > 1 ? 's' : '') + '</b></span><span class="ver">' + from + '</span>' + I('arrowr') + '<span class="ver is-to">' + next + '</span></div>' +
-      '<div class="pbx-main"><section class="pbx-l" aria-label="Documents with changes">' + tabs() + '<div class="pbx-list" data-pbl>' + groups() + '</div></section><section class="pbx-r" data-pbr aria-live="polite">' + detail() + '</section></div>' +
-      '<label class="fld pbx-note"><span class="row"><span class="grow">' + I('msg') + ' Release note</span><span class="xs faint" data-pbc>' + note0.length + '/' + MAX + '</span></span><textarea class="ta" id="pb-n" maxlength="' + MAX + '" rows="3" placeholder="What changed?">' + esc(note0) + '</textarea></label></div>',
-      buttons: [{ label: 'Cancel' }, { label: 'Publish ' + next, cls: 'btn-p', fn: function (sc, close) {
-        var note = sc.querySelector('#pb-n').value.trim() || 'Published ' + ch.length + ' changes.';
-        U.confirm({ title: 'Publish ' + next + '?', text: 'Search, Q&amp;A and APIs switch to ' + next + ' right away.', ok: 'Publish ' + next, fn: function () { close(true); doPublish(note); } });
-        return false;
-      } }],
-      mount: function (sc) {
-        var mb = sc.querySelector('.pbx'), pub = sc.querySelector('.modal-f .btn-p');
-        pub.innerHTML = I('send') + esc(pub.textContent);
+    return { html: '<div class="pbx-bar">' + '<span class="grow sm"><b>' + ndoc + ' document' + (ndoc !== 1 ? 's' : '') + '</b> · <b>' + ch.length + ' change' + (ch.length > 1 ? 's' : '') + '</b></span><span class="ver">' + from + '</span>' + I('arrowr') + '<span class="ver is-to">' + next + '</span></div>' +
+      '<div class="pbx-main"><section class="pbx-l" aria-label="Documents with changes">' + tabs() + '<div class="pbx-list" data-pbl>' + groups() + '</div></section><section class="pbx-r" data-pbr aria-live="polite">' + detail() + '</section></div>',
+      mount: function (mb) {
+        if (S.item != null) setTimeout(function () { var el = mb.querySelector('[data-pbblk="' + S.item + '"]'), rb = mb.querySelector('[data-pbrb]'), it = mb.querySelector('[data-pbi="' + S.item + '"]'); if (el && rb) rb.scrollTop = el.offsetTop - rb.offsetTop - 8; if (it) it.scrollIntoView({ block: 'nearest' }); }, 0);
         function drawL() { mb.querySelector('.pbx-tabs').outerHTML = tabs(); var l = mb.querySelector('[data-pbl]'), t = l.scrollTop; l.innerHTML = groups(); l.scrollTop = t; }
         function drawR(scroll) {
           mb.querySelector('[data-pbr]').innerHTML = detail();
@@ -182,9 +203,8 @@
           if ((b = e.target.closest('[data-pbk]'))) { var j = +b.getAttribute('data-pbk'); S.kopen[j] = !S.kopen[j]; S.item = j; drawL(); drawR(); return; }
           if ((b = e.target.closest('[data-pbm]'))) { S.mode = b.getAttribute('data-pbm'); drawR(); }
         });
-        mb.querySelector('#pb-n').addEventListener('input', function (e) { mb.querySelector('[data-pbc]').textContent = e.target.value.length + '/' + MAX; });
-      } });
-  };
+      } };
+  }
 
   /* ---------- Overview ---------- */
   function overview(r) {
@@ -1021,10 +1041,10 @@
   /* ---------- Versions ---------- */
   var VTAB = 'timeline', VSEL = null, VF = { q: '', obj: '', by: '' }, VOPEN = { kg: true, chg: true, det: false };
   /* ----- KB version helpers: components, processing and compare, in the same format as the document history ----- */
-  var KGOBJ = { Entity: 1, Relationship: 1, Triple: 1, 'Entity type': 1, 'Relationship type': 1, Graph: 1, Ontology: 1 };
+  var KGOBJ = { 'Document link': 1, Entity: 1, Relationship: 1, Triple: 1, 'Entity type': 1, 'Relationship type': 1, Graph: 1, Ontology: 1 };
   function vcomp(v, chg) {
     if (v.comp && v.comp.length) return v.comp;
-    var o = {}; chg.forEach(function (c) { o[{ Document: 'Documents', Chunk: 'Chunks', Entity: 'Semantic graph', Relationship: 'Semantic graph', Triple: 'Semantic graph', Graph: 'Lexical graph', Ontology: 'Ontology', 'Entity type': 'Ontology', 'Relationship type': 'Ontology', Metadata: 'Metadata' }[c[2]] || c[2]] = 1; });
+    var o = {}; chg.forEach(function (c) { o[{ Document: 'Documents', Chunk: 'Chunks', Entity: 'Semantic graph', Relationship: 'Semantic graph', Triple: 'Semantic graph', Graph: 'Lexical graph', 'Document link': 'Lexical graph', Ontology: 'Ontology', 'Entity type': 'Ontology', 'Relationship type': 'Ontology', Metadata: 'Metadata' }[c[2]] || c[2]] = 1; });
     return Object.keys(o).length ? Object.keys(o) : ['Restored content'];
   }
   function vproc(comp) {
@@ -1035,12 +1055,17 @@
     else if (comp.indexOf('Semantic graph') !== -1) p.push('Semantic graph update (validate, resolve entities)');
     return p.length ? p.join(' › ') : 'No re-processing';
   }
-  function vcompare(a, b, gi, MAP) {
-    var vs = D.VERS, ia = vs.indexOf(a), ib = vs.indexOf(b), lo = Math.min(ia, ib), hi = Math.max(ia, ib), newer = vs[lo], older = vs[hi];
-    var rows = []; vs.slice(lo, hi).forEach(function (v) { (v.chg || D.CLOG.filter(function (c) { return c.v === v.v && c.obj !== 'Version'; }).map(function (c) { return [MAP[c.act] || 'Edit', c.target, c.obj]; })).forEach(function (c) { rows.push([v.v].concat(c)); }); });
-    var cnt = { Add: 0, Edit: 0, Delete: 0 }; rows.forEach(function (r) { cnt[r[1]] = (cnt[r[1]] || 0) + 1; });
-    U.modal({ wide: true, title: 'Compare ' + older.v + ' → ' + newer.v, sub: gi(older) + ' → ' + gi(newer) + ' · ' + rows.length + ' changes', body: '<div class="row wrap" style="gap:14px;margin-bottom:12px"><span style="color:var(--ok)">+' + cnt.Add + ' added</span><span style="color:var(--info)">~' + cnt.Edit + ' edited</span><span style="color:var(--err)">−' + cnt.Delete + ' deleted</span></div>' +
-      '<div class="tbl-wrap" style="border:1px solid var(--line);border-radius:10px"><table class="tbl"><thead><tr><th>Version</th><th>Change</th><th>Object</th><th>Type</th></tr></thead><tbody>' + rows.map(function (r) { return '<tr><td><span class="ver">' + r[0] + '</span></td><td><span class="pill ' + ({ Add: 'ok', Edit: 'info', Delete: 'err' }[r[1]] || '') + '">' + ({ Add: 'Added', Edit: 'Edited', Delete: 'Deleted' }[r[1]] || r[1]) + '</span></td><td class="sm">' + esc(r[2]) + '</td><td class="xs faint">' + esc(r[3]) + '</td></tr>'; }).join('') + '</tbody></table></div>' });
+  /* Compare two KB versions: every change made after the older version up to the newer one, shown with its diff in the publish review layout */
+  function vcompare(k, a, b, gi, focus) {
+    var vs = D.VERS, ia = vs.indexOf(a), ib = vs.indexOf(b), lo = Math.min(ia, ib), hi = Math.max(ia, ib, lo + 1), newer = vs[lo], older = vs[hi] || { v: 'v0' };
+    var ACT = { Add: 'Added', Edit: 'Edited', Delete: 'Deleted' }, ch = [];
+    vs.slice(lo, hi).reverse().forEach(function (v) {
+      (D.VDET[v.v] || (v.chg ? v.chg.map(function (t) { return { act: ACT[t[0]] || t[0], obj: t[2], target: t[1] }; }) : D.CLOG.filter(function (c) { return c.v === v.v && c.obj !== 'Version'; }))).forEach(function (c) { ch.push(Object.assign({ v: v.v }, c)); });
+    });
+    var V = pbView(k, ch, older.v, newer.v, { vers: function (c) { return c.v; }, prev: function (c) { var i = vs.map(function (v) { return v.v; }).indexOf(c.v); return vs[i + 1] ? vs[i + 1].v : 'v0'; }, focus: focus });
+    var one = focus != null && hi - lo === 1;
+    U.modal({ wide: true, title: one ? 'Changes in ' + newer.v : 'Compare ' + older.v + ' → ' + newer.v, sub: (vs[hi] ? gi(older) + ' → ' : '') + gi(newer), body: '<div class="pbx">' + V.html + '</div>',
+      buttons: [{ label: 'Close' }], mount: function (sc) { V.mount(sc.querySelector('.pbx')); } });
   }
   function versions(r) {
     var k = r.kb, vs = k.id === 'credit' ? D.VERS : k.ver === 'v0' ? [] : [{ v: k.ver, at: k.updated, by: k.owner, st: 'Current', note: 'Current published version.', ch: { docs: '+' + k.docs, ents: '+' + k.ents, rels: '+' + k.rels } }];
@@ -1063,24 +1088,33 @@
           var ACT = { Add: 'Added', Edit: 'Edited', Delete: 'Deleted' }, PILL = { Add: 'ok', Edit: '', Delete: 'err' };
           function sec(key, title, n, inner) { return '<details class="vsec" data-vsec="' + key + '"' + (VOPEN[key] ? ' open' : '') + '><summary><span class="vsec-c">' + I('chevr') + '</span><span class="vsec-t">' + title + '</span>' + (n != null ? '<span class="cnt-chip">' + n + '</span>' : '') + '</summary><div class="vsec-b">' + inner + '</div></details>'; }
           var stat = function (lbl, v) { return '<span class="vstat"><b>' + esc(v) + '</b> ' + lbl + '</span>'; };
+          // '+24 / ~1 / −1' chunks → '24 new chunks · 1 updated chunks · 1 removed chunks'
+          var vcounts = function (ch) {
+            var K = { '+': 'new', '~': 'updated', '−': 'removed' }, out = [];
+            [['documents', ch.docs], ['chunks', ch.chunks]].forEach(function (p) {
+              String(p[1] || '').split('/').forEach(function (t) { t = t.trim(); if (K[t[0]]) out.push(stat(K[t[0]] + ' ' + p[0], t.slice(1))); });
+            });
+            return out.join('');
+          };
           var kgRows = kg.map(function (c) {
+            var ci = chg.indexOf(c);
             var ba = /^(.*?):\s*(.+?)\s*→\s*(.+)$/.exec(c[1]);
-            return '<div class="vrow"><span class="pill ' + (PILL[c[0]] || '') + '">' + (ACT[c[0]] || c[0]) + '</span><div class="grow" style="min-width:0"><div class="sm">' + esc(ba ? ba[1] : c[1]) + '</div><div class="xs faint">' + esc(c[2]) + (ba ? ' · <del>' + esc(ba[2]) + '</del> → <ins>' + esc(ba[3]) + '</ins>' : '') + '</div></div>' + (c[3] ? '<span class="mono xs faint">' + c[3] + '</span>' : '') + '</div>';
+            return '<div class="vrow" role="button" tabindex="0" data-vci="' + ci + '" title="View change"><span class="pill ' + (PILL[c[0]] || '') + '">' + (ACT[c[0]] || c[0]) + '</span><div class="grow" style="min-width:0"><div class="sm">' + esc(ba ? ba[1] : c[1]) + '</div><div class="xs faint">' + esc(c[2]) + (ba ? ' · <del>' + esc(ba[2]) + '</del> → <ins>' + esc(ba[3]) + '</ins>' : '') + '</div></div>' + (c[3] ? '<span class="mono xs faint">' + c[3] + '</span>' : '') + '</div>';
           }).join('');
-          var chRows = chg.map(function (c, i) { return '<div class="vrow"><span class="pill ' + (PILL[c[0]] || '') + '">' + (ACT[c[0]] || c[0]) + '</span><div class="grow" style="min-width:0"><div class="sm">' + esc(c[1]) + '</div><div class="xs faint">' + esc(c[2]) + ' · ' + esc(U.user(sel.by).name) + ' · ' + window.UPF(new Date(at0 - (i + 1) * 9 * 60000).toISOString()) + '</div></div></div>'; }).join('');
+          var chRows = chg.map(function (c, i) { return '<div class="vrow" role="button" tabindex="0" data-vci="' + i + '" title="View change"><span class="pill ' + (PILL[c[0]] || '') + '">' + (ACT[c[0]] || c[0]) + '</span><div class="grow" style="min-width:0"><div class="sm">' + esc(c[1]) + '</div><div class="xs faint">' + esc(c[2]) + ' · ' + esc(U.user(sel.by).name) + ' · ' + window.UPF(new Date(at0 - (i + 1) * 9 * 60000).toISOString()) + '</div></div></div>'; }).join('');
           body.innerHTML = '<div class="split l vsplit"><section class="panel" style="padding:8px"><div class="panel-h" style="padding:6px 8px 10px"><h2 class="sec grow">Version history</h2></div><ol class="tl vtl">' + vs.map(function (v) {
             return '<li class="' + (v === sel ? 'is-sel ' : '') + (v.st === 'Current' ? 'is-cur' : '') + '"><span class="pt"></span><button type="button" data-vs="' + v.v + '"><span class="row" style="gap:8px"><b class="mono" style="font-size:13px">' + v.v + '</b>' + (v.st === 'Current' ? '<span class="pill ok">Current</span>' : '') + '<span class="grow"></span><span class="xs faint">' + U.rel(v.at) + '</span></span><span class="sm vtl-n">' + esc(v.note) + '</span></button></li>';
           }).join('') + '</ol></section>' +
             '<section class="panel"><div class="panel-h vhd"><div class="grow" style="min-width:0"><div class="row" style="gap:8px"><h2 class="sec">Version ' + sel.v + '</h2>' + (cur ? '<span class="pill ok">Current</span>' : '') + '</div><div class="xs faint">' + window.UPF(sel.at) + ' · ' + esc(U.user(sel.by).name) + '</div></div>' +
             (vs.length > 1 ? '<select class="sel sel-sm" id="kv-cmp" aria-label="Compare with version"><option value="">Compare with…</option>' + vs.filter(function (v) { return v !== sel; }).map(function (v) { return '<option>' + v.v + '</option>'; }).join('') + '</select>' : '') +
             '<a class="btn btn-g btn-i btn-sm" href="#kb-' + k.id + '-playground" title="Open Explorer" aria-label="Open Explorer">' + I('compass') + '</a>' + (!cur && canEdit(k) ? '<button type="button" class="btn btn-sm" data-vrestore="' + sel.v + '">' + I('undo') + 'Restore</button>' : '') + '</div>' +
-            '<div class="panel-b vbody"><p class="vnote">' + esc(sel.note) + '</p><div class="vstats">' + stat('documents', sel.ch.docs) + stat('entities', sel.ch.ents) + stat('relationships', sel.ch.rels) + '<span class="grow"></span><button type="button" class="btn btn-g btn-sm" data-vall>' + (VOPEN.kg && VOPEN.chg && VOPEN.det ? 'Collapse all' : 'Expand all') + '</button></div>' +
+            '<div class="panel-b vbody"><p class="vnote">' + esc(sel.note) + '</p><div class="vstats">' + vcounts(sel.ch) + '<span class="grow"></span><button type="button" class="btn btn-g btn-sm" data-vall>' + (VOPEN.kg && VOPEN.chg && VOPEN.det ? 'Collapse all' : 'Expand all') + '</button></div>' +
             (kg.length ? sec('kg', 'Knowledge Graph changes', kg.length, kgRows) : '') +
             sec('chg', 'Changes in this version', chg.length, (chg.length ? chRows : '<p class="sm muted" style="margin:0;padding:10px 12px">No itemised changes for this version.</p>') + '<a class="lnk xs vlog" href="#kb-' + k.id + '-versions" data-vlog>Open in change log</a>') +
             sec('det', 'Version details', null, '<dl class="dl" style="grid-template-columns:150px 1fr;padding:10px 12px"><dt>Changed components</dt><dd>' + comp.join(', ') + '</dd><dt>Processed</dt><dd>' + esc(vproc(comp)) + '</dd><dt>Published graph</dt><dd><span class="mono">' + gi(sel) + '</span></dd><dt>Used by</dt><dd>' + (cur ? 'Explorer, the APIs and Evaluation' : 'Not in use') + ' · read only</dd></dl>') +
             '</div></section></div>';
           body.querySelectorAll('[data-vsec]').forEach(function (d) { d.addEventListener('toggle', function () { VOPEN[d.getAttribute('data-vsec')] = d.open; var all = body.querySelector('[data-vall]'); if (all) all.textContent = VOPEN.kg && VOPEN.chg && VOPEN.det ? 'Collapse all' : 'Expand all'; }); });
-          var cs = body.querySelector('#kv-cmp'); if (cs) cs.onchange = function (e) { if (e.target.value) vcompare(sel, vs.filter(function (v) { return v.v === e.target.value; })[0], gi, MAP); e.target.value = ''; };
+          var cs = body.querySelector('#kv-cmp'); if (cs) cs.onchange = function (e) { if (e.target.value) vcompare(k, sel, vs.filter(function (v) { return v.v === e.target.value; })[0], gi); e.target.value = ''; };
         } else {
           var q = VF.q.toLowerCase(), list = D.CLOG.filter(function (c) { return k.id === 'credit' && (!q || c.target.toLowerCase().indexOf(q) !== -1) && (!VF.obj || c.obj === VF.obj) && (!VF.by || c.by === VF.by); });
           var objs = {}, bys = {}; D.CLOG.forEach(function (c) { objs[c.obj] = 1; bys[c.by] = 1; });
@@ -1093,11 +1127,13 @@
         }
       }
       draw();
+      root.addEventListener('keydown', function (e) { var b = (e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-vci]'); if (b) { e.preventDefault(); b.click(); } });
       root.addEventListener('click', function (e) {
         var b;
         if ((b = e.target.closest('[data-vt]'))) { VTAB = b.getAttribute('data-vt'); draw(); return; }
         if (e.target.closest('[data-vlog]')) { VTAB = 'log'; VF.obj = ''; draw(); return; }
         if ((b = e.target.closest('[data-vs]'))) { VSEL = b.getAttribute('data-vs'); draw(); return; }
+        if ((b = e.target.closest('[data-vci]'))) { var sv = vs.filter(function (v) { return v.v === VSEL; })[0] || vs[0], iv = vs.indexOf(sv); vcompare(k, vs[iv + 1] || sv, sv, function (v) { return 'g' + (vs.length - vs.indexOf(v)); }, +b.getAttribute('data-vci')); return; }
         if (e.target.closest('[data-vall]')) { var on = !(VOPEN.kg && VOPEN.chg && VOPEN.det); VOPEN.kg = VOPEN.chg = VOPEN.det = on; draw(); return; }
         if ((b = e.target.closest('[data-vrestore]'))) {
           var v = b.getAttribute('data-vrestore'), next = bump(k.ver);
