@@ -817,7 +817,7 @@
   var CTAB = 'running', CF = { q: '', st: '', from: '', to: '' }, CEXP = {};
   var CERR = ['Timed out while creating embeddings', 'OCR failed: blurry scan', 'File is corrupted', 'File is larger than 50 MB'];
   var CST = { Review: 'Waiting for review', Completed: 'Completed', Failed: 'Failed', Partial: 'Partially failed', Cancelled: 'Cancelled', Running: 'Running' };
-  function trigOf(j) { var n = j.name.toLowerCase(); return n.indexOf('sync') !== -1 ? 'Sync' : n.indexOf('upload') !== -1 ? 'Upload' : n.indexOf('reprocess') !== -1 || n.indexOf('re-extract') !== -1 ? 'Reprocess' : j.trig || 'Manual'; }
+  function trigOf(j) { var n = j.name.toLowerCase(); return n.indexOf('sync') !== -1 ? 'Sync' : n.indexOf('upload') !== -1 ? 'Upload' : n.indexOf('reprocess') !== -1 || n.indexOf('re-extract') !== -1 ? 'Manual' : j.trig || 'Manual'; }
   function jobFiles(k, j, running) {
     var ds = docs(k), list = j.docs || ds.slice(0, j.n).map(function (d, i) { return [d.name, i < j.ok ? 'Done' : j.st === 'Cancelled' ? 'Cancelled' : 'Failed']; });
     return list.map(function (x, i) {
