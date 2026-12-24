@@ -593,6 +593,22 @@
   /* expanded graph of a result: layer, document, surrounding hops, hidden node types, selected node or relationship */
   var BG = { layer: 'sem', doc: '', hops: 1, off: {}, sel: null };
   var API = 'generate', PQ = {}, PK = 5, PHOP = 2, PGRAPH = true, PRES = {}, PTAB = 'response';
+  /* run history: every Explorer run of the signed-in user on a KB is kept (newest first) and can be reopened without calling the API again */
+  var PHIS = [], PHQ = '', PHSEQ = 0, PINIT = {};
+  function hisAdd(k, api, q, topk, ver, res, at) {
+    var ms = (res.steps || []).reduce(function (a, s) { return a + s[2]; }, 0), n = res.empty ? 0 : (res.chunks || res.rels || res.cites || []).length;
+    var h = { id: 'RN-' + String(++PHSEQ).padStart(3, '0'), kb: k.id, api: api, q: q, k: topk, ver: ver, at: at || D.NOW.toISOString(), st: res.empty ? 'empty' : 'ok', n: n, ms: ms, res: res };
+    PHIS.unshift(h); return h;
+  }
+  function hisOf(k) { return PHIS.filter(function (h) { return h.kb === k.id; }); }
+  /* sample history for the mockup: two runs on the version in use, one on the previous version */
+  function hisSeed(k) {
+    if (PHIS.some(function (h) { return h.kb === k.id; })) return;
+    var pv = 'v' + Math.max(0.1, parseFloat(String(k.ver).slice(1)) - 0.1).toFixed(1);
+    [['hybrid', 'hạn mức tín dụng SME', 3, pv, 2880], ['hybrid', 'thẩm quyền phê duyệt khoản vay', 5, k.ver, 1440], ['hybrid', 'hồ sơ vay vốn lưu động', 5, k.ver, 95]].forEach(function (x) {
+      var keep = PK; PK = x[2]; var r = run(x[0], x[1]); PK = keep; hisAdd(k, x[0], x[1], x[2], x[3], r, D.ago(x[4]));
+    });
+  }
   var STOP = ['la', 'gi', 'nao', 'bao', 'nhieu', 'cho', 'cua', 'do', 'cap', 'co', 'khong', 'va', 'voi', 'nhu', 'duoc', 'trong', 've', 'mot', 'cac', 'nhung', 'ai', 'tu', 'khi'];
   function keys(q) { return norm(q).split(/[^a-z0-9%]+/).filter(function (w) { return w.length > 1 && STOP.indexOf(w) === -1; }); }
   function score(text, ks) { var t = norm(text); return ks.filter(function (w) { return t.indexOf(w) !== -1; }).length / Math.max(1, ks.length); }
@@ -659,9 +675,9 @@
         var params = API === 'generate' ? '<label class="fld" style="flex-direction:row;align-items:center;gap:8px">Top K<select class="sel sel-sm" id="pp-k">' + opts(['3', '5', '8'], String(PK)) + '</select></label><span class="row sm" style="gap:8px">Use Knowledge Graph<button type="button" class="switch" role="switch" id="pp-g" aria-checked="' + PGRAPH + '" aria-label="Use Knowledge Graph context"></button></span>' :
           API === 'hybrid' ? '<label class="fld" style="flex-direction:row;align-items:center;gap:8px">Top K<select class="sel sel-sm" id="pp-k">' + opts(['3', '5', '8'], String(PK)) + '</select></label>' :
           API === 'explore' ? '<label class="fld" style="flex-direction:row;align-items:center;gap:8px">Depth<select class="sel sel-sm" id="pp-h">' + opts([['1', '1 hop'], ['2', '2 hops']], String(PHOP)) + '</select></label>' : '';
-        box.innerHTML = '<section class="panel"><div class="panel-h" style="flex-wrap:wrap;row-gap:8px"><label class="pg-api"><span class="sr">API</span><select class="sel" id="pp-api" aria-label="API">' + Object.keys(groups).map(function (g) { return '<optgroup label="' + esc(g) + '">' + groups[g].map(function (id) { return '<option value="' + id + '"' + (id === API ? ' selected' : '') + '>' + esc(D.APIS[id].n) + '</option>'; }).join('') + '</optgroup>'; }).join('') + '</select></label><span class="grow mono faint trunc" style="min-width:0">' + a.path.replace('{kb}', k.id) + '</span><button type="button" class="btn btn-sm" data-curl>' + I('copy') + 'Copy cURL</button></div><div class="panel-b form"><p class="sm muted">' + a.d + '</p>' +
+        box.innerHTML = '<section class="panel"><div class="panel-h" style="flex-wrap:wrap;row-gap:8px"><label class="pg-api"><span class="sr">API</span><select class="sel" id="pp-api" aria-label="API">' + Object.keys(groups).map(function (g) { return '<optgroup label="' + esc(g) + '">' + groups[g].map(function (id) { return '<option value="' + id + '"' + (id === API ? ' selected' : '') + '>' + esc(D.APIS[id].n) + '</option>'; }).join('') + '</optgroup>'; }).join('') + '</select></label><span class="grow mono faint trunc" style="min-width:0">' + a.path.replace('{kb}', k.id) + '</span><button type="button" class="btn btn-sm" data-curl>' + I('copy') + 'Copy cURL</button><button type="button" class="btn btn-sm" data-phis aria-haspopup="dialog">' + I('clock') + 'History <span class="cnt-chip">' + hisOf(k).length + '</span></button></div><div class="panel-b form"><p class="sm muted">' + a.d + '</p>' +
           '<label class="fld">' + (API === 'generate' || API === 'hybrid' ? 'Question or keywords' : 'Concept') + '<' + (API === 'generate' ? 'textarea class="ta" style="min-height:60px"' : 'input class="inp"') + ' id="pp-q" placeholder="' + esc(a.ph) + '"' + (API === 'generate' ? '>' + esc(q) + '</textarea>' : ' value="' + esc(q) + '">') + '</label>' +
-          '<div class="row wrap" style="gap:16px">' + params + '<span class="grow"></span><button type="button" class="btn btn-p" data-run>' + I('play') + 'Run</button></div></div></section>' + (res ? result(res, k) : '<div class="panel empty sm"><b>Run the API to see its response</b><span>Processing steps, citations and the raw request and response appear here.</span></div>');
+          '<div class="row wrap" style="gap:16px">' + params + '<span class="grow"></span><button type="button" class="btn btn-p" data-run>' + I('play') + 'Run</button></div></div></section>' + (res && res.his && res.his.ver !== k.ver ? '<div class="note info sm rh-old">' + I('alert') + '<span class="grow">This result ran on version ' + res.his.ver + '. The Knowledge Base now uses ' + k.ver + '.</span><button type="button" class="btn btn-sm" data-phre="' + res.his.id + '">' + I('refresh') + 'Run again</button></div>' : '') + (res ? result(res, k) : '<div class="panel empty sm"><b>Run the API to see its response</b><span>Processing steps, citations and the raw request and response appear here.</span></div>');
       }
       function result(res, k) {
         var tabs = [['response', 'Response'], ['steps', 'Steps'], ['citations', 'Citations' + (res.cites.length ? ' <span class="cnt-chip">' + res.cites.length + '</span>' : '')], ['raw', 'JSON']], b = '', mv = res.empty ? null : runMetrics(res).verdict;
@@ -797,6 +813,39 @@
           });
         } });
       }
+      /* open a saved run: fill the input and show the stored result, no API call */
+      function hisShow(h) { API = h.api; PQ[API] = h.q; PK = h.k; PRES[API] = Object.assign({}, h.res, { his: h }); PTAB = 'response'; draw(); }
+      /* deleting a run keeps the result on screen but drops its link to the saved run */
+      function hisDel(ids) { PHIS = PHIS.filter(function (x) { return ids.indexOf(x.id) === -1; }); Object.keys(PRES).forEach(function (a) { if (PRES[a] && PRES[a].his && ids.indexOf(PRES[a].his.id) !== -1) delete PRES[a].his; }); }
+      function hisRerun(h) { hisShow(h); PRES[API] = null; draw(); box.querySelector('[data-run]').click(); }
+      function hisOpen() {
+        U.modal({ drawer: true, title: 'Run history', sub: 'Your runs on this Knowledge Base, newest first. Open a run to see its saved result.', body: '<div class="rh"><label class="search"><span class="sr">Search runs</span>' + I('search') + '<input class="inp" id="rh-q" placeholder="Search questions" value="' + esc(PHQ) + '"></label><div data-rhl></div></div>', buttons: [{ label: 'Close' }], mount: function (sc, close) {
+          var list = sc.querySelector('[data-rhl]');
+          function paint() {
+            var all = hisOf(k), xs = all.filter(function (h) { return !PHQ || norm(h.q).indexOf(norm(PHQ)) !== -1; });
+            if (!all.length) { list.innerHTML = '<div class="empty sm"><b>No runs yet</b><span>Your API runs on this Knowledge Base appear here.</span></div>'; return; }
+            if (!xs.length) { list.innerHTML = '<div class="empty sm"><b>No runs match</b></div>'; return; }
+            list.innerHTML = '<div class="row rh-n"><span class="xs faint grow">Runs: ' + xs.length + '</span><button type="button" class="btn btn-g btn-sm btn-d" data-rhall>' + I('trash') + 'Delete all</button></div>' + xs.map(function (h) {
+              var stl = h.st === 'ok' ? '<span class="st ok">With results</span>' : h.st === 'err' ? '<span class="st err">Failed</span>' : '<span class="st">No results</span>';
+              return '<div class="rh-row"><button type="button" class="rh-open" data-rho="' + h.id + '"><span class="rh-q">' + esc(h.q) + '</span><span class="xs faint">' + esc(D.APIS[h.api].n) + ' · Top K ' + h.k + ' · ' + h.ver + (h.ver !== k.ver ? ' (older version)' : '') + ' · Passages: ' + h.n + ' · ' + h.ms + ' ms</span><span class="row xs faint" style="gap:10px">' + U.dtime(h.at) + stl + '</span></button><button type="button" class="btn btn-g btn-i btn-sm" data-rhr="' + h.id + '" title="Run again" aria-label="Run again">' + I('refresh') + '</button><button type="button" class="btn btn-g btn-i btn-sm" data-rhd="' + h.id + '" title="Delete run" aria-label="Delete run">' + I('trash') + '</button></div>';
+            }).join('');
+          }
+          paint();
+          sc.querySelector('#rh-q').addEventListener('input', function (e) { PHQ = e.target.value; paint(); });
+          list.addEventListener('click', function (e) {
+            var b, h;
+            if ((b = e.target.closest('[data-rhr]'))) { h = PHIS.filter(function (x) { return x.id === b.getAttribute('data-rhr'); })[0]; close(); hisRerun(h); return; }
+            if ((b = e.target.closest('[data-rhd]'))) { h = PHIS.filter(function (x) { return x.id === b.getAttribute('data-rhd'); })[0];
+              U.confirm({ title: 'Delete this run?', text: '“' + esc(h.q) + '” and its saved result are removed from your run history. This cannot be undone.', ok: 'Delete', danger: true, fn: function () { hisDel([h.id]); U.toast('Run deleted'); paint(); draw(); } }); return; }
+            if (e.target.closest('[data-rhall]')) {
+              U.confirm({ title: 'Delete all runs?', text: 'All ' + hisOf(k).length + ' runs and their saved results on this Knowledge Base are removed from your run history. This cannot be undone.', ok: 'Delete all', danger: true, fn: function () { var n = hisOf(k).length; hisDel(hisOf(k).map(function (x) { return x.id; })); PHQ = ''; sc.querySelector('#rh-q').value = ''; U.toast(n + ' runs deleted'); paint(); draw(); } }); return; }
+            if ((b = e.target.closest('[data-rho]'))) { h = PHIS.filter(function (x) { return x.id === b.getAttribute('data-rho'); })[0]; close(); hisShow(h); }
+          });
+        } });
+      }
+      /* the first time Explorer opens for a KB it shows the latest saved run */
+      hisSeed(k);
+      if (!PINIT[k.id]) { PINIT[k.id] = 1; var last = hisOf(k)[0]; if (last) { API = last.api; PQ[API] = last.q; PK = last.k; PRES[API] = Object.assign({}, last.res, { his: last }); } }
       draw();
       function regraph() { var el = root.querySelector('[data-pgg]'); if (el && PRES[API]) el.outerHTML = focusGraph(PRES[API]); }
       root.addEventListener('click', function (e) {
@@ -809,7 +858,9 @@
         if ((b = e.target.closest('[data-tocrit]'))) { RAPI = b.getAttribute('data-tocrit'); return; }
         if ((b = e.target.closest('[data-pt]'))) { PTAB = b.getAttribute('data-pt'); var qv = box.querySelector('#pp-q').value; draw(); box.querySelector('#pp-q').value = qv; return; }
         if (e.target.closest('#pp-g')) { PGRAPH = !PGRAPH; e.target.closest('#pp-g').setAttribute('aria-checked', PGRAPH); return; }
-        if (e.target.closest('[data-run]')) { var q = box.querySelector('#pp-q').value.trim(); PQ[API] = q; var rb = e.target.closest('[data-run]'); rb.disabled = true; rb.innerHTML = I('refresh') + 'Running…'; setTimeout(function () { PRES[API] = run(API, q); PTAB = 'response'; draw(); }, 450); return; }
+        if (e.target.closest('[data-run]')) { var q = box.querySelector('#pp-q').value.trim(); PQ[API] = q; var rb = e.target.closest('[data-run]'); rb.disabled = true; rb.innerHTML = I('refresh') + 'Running…'; setTimeout(function () { PRES[API] = run(API, q); hisAdd(k, API, q, PK, k.ver, PRES[API]); PTAB = 'response'; draw(); }, 450); return; }
+        if (e.target.closest('[data-phis]')) return hisOpen();
+        if ((b = e.target.closest('[data-phre]'))) { var h0 = PHIS.filter(function (x) { return x.id === b.getAttribute('data-phre'); })[0]; if (h0) hisRerun(h0); return; }
         if (e.target.closest('[data-curl]')) { var q2 = box.querySelector('#pp-q').value.trim(), a = D.APIS[API]; COPY('curl -X ' + a.path.split(' ')[0] + ' "https://ecp.msb.com.vn/api' + a.path.split(' ')[1].replace('{kb}', k.id) + '" \\\n  -H "Authorization: Bearer $ECP_TOKEN" -H "Content-Type: application/json" \\\n  -d \'' + JSON.stringify(payload(k, API, q2)) + '\'', 'cURL copied'); }
       });
       root.addEventListener('change', function (e) { if (e.target.id === 'pp-api') { var qi = box.querySelector('#pp-q'); if (qi) PQ[API] = qi.value; API = e.target.value; PTAB = 'response'; draw(); return; } if (e.target.id === 'pp-k') PK = +e.target.value; if (e.target.id === 'pp-h') PHOP = +e.target.value; });
