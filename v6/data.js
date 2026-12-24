@@ -171,6 +171,8 @@
   ];
   var HIST = [
     { id: 'JOB-1287', name: 'Upload · 1 document', st: 'Failed', n: 1, ok: 0, start: ago(95), dur: '0m 42s', by: 'nl', note: 'Quyết định sửa đổi hạn mức SME 2026: scanned PDF without a text layer.' },
+    { id: 'JOB-1286', kb: 'credit', name: 'Index · 3 documents', kind: 'index', wait: 'lex', st: 'Completed', n: 3, ok: 3, start: ago(120), dur: '3m 12s', by: 'nl', docs: [['Hướng dẫn phân loại nợ và trích lập dự phòng', 'Done'], ['Chính sách khách hàng FDI', 'Done'], ['Danh mục ngành hạn chế cấp tín dụng', 'Done']] },
+    { id: 'JOB-1285', kb: 'credit', name: 'Index · 2 documents', kind: 'index', wait: 'lex', st: 'Completed', n: 2, ok: 2, start: ago(180), dur: '2m 05s', by: 'bt', docs: [['Quy định tài sản bảo đảm', 'Done'], ['Quy định cho vay hợp vốn', 'Done']] },
     { id: 'JOB-1284', name: 'Incremental sync · ECM /Tín dụng/KHDN', st: 'Completed', n: 6, ok: 6, start: ago(1450), dur: '4m 10s', by: 'sys' },
     { id: 'JOB-1279', name: 'Re-extract knowledge · ontology v3', st: 'Completed', n: 24, ok: 24, start: ago(2900), dur: '18m 05s', by: 'nl' },
     { id: 'JOB-1271', name: 'Incremental sync · ECM /Tín dụng/KHDN', st: 'Partial', n: 8, ok: 7, start: ago(4350), dur: '6m 31s', by: 'sys', note: '1 document timed out during extraction and was retried in JOB-1272.' },
@@ -444,11 +446,12 @@
   ] };
   var LTYPES = { Document: { label: 'Document', k: 'k5' }, Section: { label: 'Section', k: 'k2' }, Chunk: { label: 'Chunk', k: 'k4' } };
   /* graph state per layer: published | edited (unsaved changes) | running (job) | review (job done, waiting for confirm) */
-  var KG = { lex: { st: 'published', chg: [], ont: [] }, sem: { st: 'published', chg: [], ont: [] } };
+  /* sample: two index runs finished and 5 documents wait for the lexical graph review (one of them is being processed again in JOB-1288) */
+  var KG = { lex: { st: 'review', chg: [], ont: [], docs: ['Hướng dẫn phân loại nợ và trích lập dự phòng', 'Chính sách khách hàng FDI', 'Danh mục ngành hạn chế cấp tín dụng', 'Quy định tài sản bảo đảm', 'Quy định cho vay hợp vốn'] }, sem: { st: 'published', chg: [], ont: [] } };
   /* job kinds: ingest = validate › processing › chunking (then the user reviews chunks); index = indexing ∥ lexical graph;
      semantic = semantic graph from the ontology; graph = re-run after instance edits */
   JOBS[0].kind = 'ingest'; JOBS[1].kind = 'semantic'; JOBS[1].layer = 'sem';
-  HIST.forEach(function (j) { j.kind = /extract/i.test(j.name) ? 'semantic' : /rebuild/i.test(j.name) ? 'index' : 'ingest'; if (j.kind === 'semantic') j.layer = 'sem'; });
+  HIST.forEach(function (j) { if (j.kind) return; j.kind = /extract/i.test(j.name) ? 'semantic' : /rebuild/i.test(j.name) ? 'index' : 'ingest'; if (j.kind === 'semantic') j.layer = 'sem'; });
   HIST.splice(1, 0, { id: 'JOB-1285', name: 'Indexing & lexical graph · 6 documents', kind: 'index', layer: 'lex', st: 'Completed', n: 6, ok: 6, start: ago(1400), dur: '3m 12s', by: 'nl' });
   DOCS.credit.forEach(function (d) { if (['d21', 'd22', 'd23', 'd24'].indexOf(d.id) !== -1) d.status = 'Review'; });
 
