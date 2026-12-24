@@ -4,7 +4,7 @@
   var PAGER = window.PAGER;
   /* Sources lists a new document only once its first run has finished the whole pipeline: chunks confirmed and the graph
      review confirmed. Before that (Processing / Queued / Waiting for chunk or graph review / Failed / Cancelled) it is tracked in
-     Construction only, with a line on top of Sources linking there. Once listed it stays listed (new version keeps the previous one). */
+     Construction only. Once listed it stays listed (new version keeps the previous one). */
   var FIRST_RUN = { Processing: 1, Queued: 1, Failed: 1, Review: 1, Cancelled: 1 };
   function docs(k) { var a = D.DOCS[k.id] || (D.DOCS[k.id] = []); a.forEach(function (d) { if (FIRST_RUN[d.status] || graphWaits(d)) return; d.listed = true;
       /* an upload counts as an unpublished change only once its pipeline is done (chunk and graph reviews confirmed); a cancelled run logs nothing */
@@ -253,8 +253,6 @@
       '<select class="sel" id="sr-by" aria-label="Uploaded by"><option value="">Uploaded by: anyone</option>' + Object.keys(ups).map(function (u) { return '<option value="' + u + '"' + (SF.by === u ? ' selected' : '') + '>' + esc(U.user(u).name) + '</option>'; }).join('') + '</select>' +
       '<div class="drange" role="group" aria-label="Updated between"><span class="xs muted">Updated</span><input class="inp" type="date" id="sr-from" aria-label="Updated from" value="' + SF.from + '"><span class="faint">–</span><input class="inp" type="date" id="sr-to" aria-label="Updated to" value="' + SF.to + '"></div>' +
       '<span data-sr-proc></span><button type="button" class="btn btn-g btn-sm" data-srclear>Clear filters</button><span class="grow"></span><span class="muted sm" data-sr-n></span></div>' +
-      (function () { var w = docs(k).filter(function (d) { return !d.listed && d.status !== 'Cancelled'; }), c = function (st) { return w.filter(function (d) { return st.indexOf(d.status) !== -1; }).length; }, p = c(['Processing', 'Queued']), rv = c(['Review']), g = c(['Published']), f = c(['Failed']);
-        return w.length ? '<div class="panel row sr-wait" style="padding:10px 14px;gap:10px;margin-bottom:12px">' + I('clock') + '<span class="sm grow"><b>' + w.length + '</b> ' + (w.length > 1 ? 'new documents are still in Construction:' : 'new document is still in Construction:') + ' ' + [p ? p + ' <span>still processing</span>' : '', rv ? rv + ' <span>waiting for chunk review</span>' : '', g ? g + ' <span>waiting for graph review</span>' : '', f ? f + ' <span>failed to process</span>' : ''].filter(Boolean).join(' · ') + '. <span class="muted">They appear here after the chunk and graph reviews are confirmed.</span></span><a class="btn btn-sm" href="#kb-' + k.id + '-construction">Open Construction</a></div>' : ''; })() +
       '<div class="bulk" data-bulk hidden></div><div class="panel" data-sr-res></div>';
     return { html: h, mount: function (root) {
       var box = root.querySelector('[data-sr-res]'), bulk = root.querySelector('[data-bulk]');
